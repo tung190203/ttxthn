@@ -528,114 +528,315 @@ DashBoard
 
 <!-- Project Data Details Modal -->
 <div class="modal fade" id="projectDataDetailsModal" tabindex="-1" role="dialog" aria-labelledby="projectDataDetailsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-info text-white">
-                <h5 class="modal-title" id="projectDataDetailsModalLabel"><i class="fas fa-chart-pie mr-2"></i>Chi tiết tiến độ cập nhật dữ liệu dự án</h5>
+            <div class="modal-header bg-info text-white py-3">
+                <h5 class="modal-title font-weight-bold" id="projectDataDetailsModalLabel">
+                    <i class="fas fa-chart-pie mr-2"></i>Chi tiết tiến độ cập nhật dữ liệu dự án
+                </h5>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body p-0">
-                <table class="table table-striped table-hover mb-0">
-                    <thead class="thead-light">
-                        <tr>
-                            <th>Loại dữ liệu</th>
-                            <th class="text-center">Đã có dữ liệu</th>
-                            <th class="text-center">Chưa có (Cần bổ sung)</th>
-                            <th class="text-center">Tỷ lệ hoàn thành</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @php
-                            $total = $projectStats['total'] ?? 0;
-                            $fields = [
-                                ['id' => 'general_info', 'label' => 'Thông tin chung', 'count' => $projectStats['has_general_info'] ?? 0],
-                                ['id' => 'location', 'label' => 'Tọa độ', 'count' => $projectStats['has_location'] ?? 0],
-                                ['id' => 'vrtour', 'label' => 'VR Tour 360', 'count' => $projectStats['has_vrtour'] ?? 0],
-                                ['id' => 'legal', 'label' => 'Văn bản pháp quy', 'count' => $projectStats['has_legal'] ?? 0],
-                                ['id' => 'investor', 'label' => 'Đã có chủ đầu tư', 'count' => $projectStats['has_investor'] ?? 0],
-                            ];
-                        @endphp
-                        @foreach($fields as $field)
-                            @php
-                                $hasCount = $field['count'];
-                                $missingCount = max(0, $total - $hasCount);
-                                $percent = $total > 0 ? round(($hasCount / $total) * 100, 1) : 0;
-                                $progressClass = $percent >= 80 ? 'bg-success' : ($percent >= 50 ? 'bg-warning' : 'bg-danger');
-                                $hasList = $hasProjects[$field['id']] ?? collect();
-                                $missingList = $missingProjects[$field['id']] ?? collect();
-                                $showHasList = $hasCount > 0;
-                                $showMissingList = $missingCount > 0;
-                            @endphp
+            <div class="modal-body p-0" id="projectDataProgressAccordion">
+                @php
+                    $total = $projectStats['total'] ?? 0;
+                    $dataFields = [
+                        ['id' => 'general_info', 'icon' => 'fa-info-circle text-primary', 'label' => 'Thông tin chung', 'count' => $projectStats['has_general_info'] ?? 0],
+                        ['id' => 'location', 'icon' => 'fa-map-marker-alt text-danger', 'label' => 'Tọa độ', 'count' => $projectStats['has_location'] ?? 0],
+                        ['id' => 'vrtour', 'icon' => 'fa-vr-cardboard text-purple', 'label' => 'VR Tour 360', 'count' => $projectStats['has_vrtour'] ?? 0],
+                        ['id' => 'legal', 'icon' => 'fa-file-contract text-info', 'label' => 'Văn bản pháp quy', 'count' => $projectStats['has_legal'] ?? 0],
+                    ];
+
+                    $investStatuses = [
+                        [
+                            'id' => 'calling_investment',
+                            'label' => 'Đang kêu gọi đầu tư',
+                            'full_label' => 'Dự án đang kêu gọi đầu tư',
+                            'count' => $projectStats['has_calling_investment'] ?? 0,
+                            'color' => '#28a745',
+                            'badge_class' => 'badge-success',
+                            'btn_class' => 'btn-outline-success',
+                            'bar_class' => 'bg-success',
+                            'icon' => 'fa-bullhorn',
+                        ],
+                        [
+                            'id' => 'investor',
+                            'label' => 'Đã có chủ đầu tư',
+                            'full_label' => 'Dự án đã có chủ đầu tư',
+                            'count' => $projectStats['has_investor'] ?? 0,
+                            'color' => '#dc3545',
+                            'badge_class' => 'badge-danger',
+                            'btn_class' => 'btn-outline-danger',
+                            'bar_class' => 'bg-danger',
+                            'icon' => 'fa-check-circle',
+                        ],
+                        [
+                            'id' => 'proposed_investor',
+                            'label' => 'Có NĐT đề xuất chủ trương',
+                            'full_label' => 'Dự án đã có nhà đầu tư đề xuất chấp thuận chủ trương đầu tư',
+                            'count' => $projectStats['has_proposed_investor'] ?? 0,
+                            'color' => '#f39c12',
+                            'badge_class' => 'badge-warning',
+                            'btn_class' => 'btn-outline-warning',
+                            'bar_class' => 'bg-warning',
+                            'icon' => 'fa-handshake',
+                        ],
+                    ];
+                @endphp
+
+                {{-- PHẦN 1: TIẾN ĐỘ HOÀN THIỆN DỮ LIỆU --}}
+                <div class="px-3 pt-3 pb-2 d-flex align-items-center justify-content-between bg-white">
+                    <span class="text-uppercase font-weight-bold text-secondary" style="font-size: 12px; letter-spacing: 0.4px;">
+                        <i class="fas fa-database mr-1"></i>1. Tiến độ hoàn thiện dữ liệu
+                    </span>
+                    <span class="badge badge-light border text-dark px-2 py-1">Tổng số: {{ $total }} dự án</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="table-layout: fixed;">
+                        <thead class="thead-light">
                             <tr>
-                                <td class="font-weight-bold">{{ $field['label'] }}</td>
-                                <td class="text-center text-success font-weight-bold">
-                                    {{ $hasCount }}
-                                    @if($showHasList)
-                                        <br>
-                                        <button class="btn btn-xs btn-outline-success mt-1" type="button" data-toggle="collapse" data-target="#has-{{ $field['id'] }}" aria-expanded="false" aria-controls="has-{{ $field['id'] }}">
-                                            Xem danh sách
-                                        </button>
-                                    @endif
-                                </td>
-                                <td class="text-center text-danger font-weight-bold">
-                                    {{ $missingCount }}
-                                    @if($showMissingList)
-                                        <br>
-                                        <button class="btn btn-xs btn-outline-danger mt-1" type="button" data-toggle="collapse" data-target="#missing-{{ $field['id'] }}" aria-expanded="false" aria-controls="missing-{{ $field['id'] }}">
-                                            Xem danh sách
-                                        </button>
-                                    @endif
-                                </td>
-                                <td class="align-middle">
-                                    <div class="progress progress-sm">
-                                        <div class="progress-bar {{ $progressClass }}" role="progressbar" style="width: {{ $percent }}%" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100"></div>
-                                    </div>
-                                    <small class="text-muted d-block text-center mt-1">{{ $percent }}%</small>
-                                </td>
+                                <th style="width: 28%;">Loại dữ liệu</th>
+                                <th class="text-center" style="width: 23%;">Đã có dữ liệu</th>
+                                <th class="text-center" style="width: 23%;">Chưa có (Cần bổ sung)</th>
+                                <th class="text-center" style="width: 26%;">Tỷ lệ hoàn thành</th>
                             </tr>
-                            @if($showHasList)
-                            <tr>
-                                <td colspan="4" class="p-0 border-0">
-                                    <div class="collapse" id="has-{{ $field['id'] }}">
-                                        <div class="p-3 bg-light" style="max-height: 200px; overflow-y: auto;">
-                                            <ul class="list-unstyled mb-0" style="font-size: 13px;">
-                                                @foreach($hasList as $proj)
-                                                    <li class="mb-1"><a href="{{ route('backend_project_edit', $proj->id) }}" target="_blank" class="text-dark"><i class="fas fa-caret-right mr-1 text-muted"></i>{{ $proj->name ?? 'Dự án chưa có tên' }} <i class="fas fa-external-link-alt text-muted ml-1" style="font-size: 10px;"></i></a></li>
-                                                @endforeach
-                                            </ul>
+                        </thead>
+                        <tbody>
+                            @foreach($dataFields as $field)
+                                @php
+                                    $hasCount = $field['count'];
+                                    $missingCount = max(0, $total - $hasCount);
+                                    $percent = $total > 0 ? round(($hasCount / $total) * 100, 1) : 0;
+                                    $progressClass = $percent >= 80 ? 'bg-success' : ($percent >= 50 ? 'bg-warning' : 'bg-danger');
+                                    $showHasList = $hasCount > 0;
+                                    $showMissingList = $missingCount > 0;
+                                @endphp
+                                <tr>
+                                    <td class="align-middle font-weight-bold text-dark">
+                                        <i class="fas {{ $field['icon'] }} mr-2" style="width: 16px; text-align: center;"></i>{{ $field['label'] }}
+                                    </td>
+                                    <td class="text-center align-middle">
+                                        <div class="text-success font-weight-bold" style="font-size: 15px;">{{ $hasCount }}</div>
+                                        @if($showHasList)
+                                            <button class="btn btn-xs btn-outline-success text-nowrap mt-1 px-2 js-open-project-list" type="button"
+                                                data-list-key="has_{{ $field['id'] }}"
+                                                data-title="{{ $field['label'] }} — Đã có dữ liệu"
+                                                data-color="#28a745">
+                                                Xem danh sách
+                                            </button>
+                                        @endif
+                                    </td>
+                                    <td class="text-center align-middle">
+                                        <div class="{{ $missingCount > 0 ? 'text-danger' : 'text-muted' }} font-weight-bold" style="font-size: 15px;">{{ $missingCount }}</div>
+                                        @if($showMissingList)
+                                            <button class="btn btn-xs btn-outline-danger text-nowrap mt-1 px-2 js-open-project-list" type="button"
+                                                data-list-key="missing_{{ $field['id'] }}"
+                                                data-title="{{ $field['label'] }} — Chưa có dữ liệu"
+                                                data-color="#dc3545">
+                                                Xem danh sách
+                                            </button>
+                                        @endif
+                                    </td>
+                                    <td class="align-middle px-3">
+                                        <div class="progress progress-sm rounded-pill" style="height: 8px;">
+                                            <div class="progress-bar {{ $progressClass }}" role="progressbar" style="width: {{ $percent }}%" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100"></div>
                                         </div>
-                                    </div>
-                                </td>
-                            </tr>
-                            @endif
-                            @if($showMissingList)
-                            <tr>
-                                <td colspan="4" class="p-0 border-0">
-                                    <div class="collapse" id="missing-{{ $field['id'] }}">
-                                        <div class="p-3 bg-light" style="max-height: 200px; overflow-y: auto;">
-                                            <ul class="list-unstyled mb-0" style="font-size: 13px;">
-                                                @foreach($missingList as $proj)
-                                                    <li class="mb-1"><a href="{{ route('backend_project_edit', $proj->id) }}" target="_blank" class="text-dark"><i class="fas fa-caret-right mr-1 text-muted"></i>{{ $proj->name ?? 'Dự án chưa có tên' }} <i class="fas fa-external-link-alt text-muted ml-1" style="font-size: 10px;"></i></a></li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
+                                        <small class="text-muted font-weight-bold d-block text-center mt-1">{{ $percent }}%</small>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                {{-- PHẦN 2: PHÂN BỔ THEO TRẠNG THÁI ĐẦU TƯ --}}
+                <div class="p-3 border-top bg-white">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="text-uppercase font-weight-bold text-secondary" style="font-size: 12px; letter-spacing: 0.4px;">
+                            <i class="fas fa-layer-group mr-1"></i>2. Phân bổ theo trạng thái đầu tư
+                        </span>
+                        <small class="text-muted">Tổng tỷ trọng: 100%</small>
+                    </div>
+
+                    {{-- Thanh tỷ trọng tổng hợp 3 màu --}}
+                    <div class="progress rounded-pill mb-3" style="height: 10px; background: #e9ecef;">
+                        @foreach($investStatuses as $st)
+                            @php $stPercent = $total > 0 ? round(($st['count'] / $total) * 100, 1) : 0; @endphp
+                            @if($stPercent > 0)
+                                <div class="progress-bar {{ $st['bar_class'] }}" role="progressbar" style="width: {{ $stPercent }}%;" title="{{ $st['full_label'] }}: {{ $st['count'] }} ({{ $stPercent }}%)"></div>
                             @endif
                         @endforeach
-                    </tbody>
-                </table>
+                    </div>
+
+                    {{-- 3 thẻ trạng thái ngang hàng --}}
+                    <div class="row">
+                        @foreach($investStatuses as $st)
+                            @php
+                                $stPercent = $total > 0 ? round(($st['count'] / $total) * 100, 1) : 0;
+                            @endphp
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between bg-light" style="border-top: 3px solid {{ $st['color'] }} !important;">
+                                    <div>
+                                        <div class="d-flex align-items-start justify-content-between mb-2">
+                                            <span class="font-weight-bold text-dark" style="font-size: 13px; line-height: 1.35;" title="{{ $st['full_label'] }}">
+                                                <i class="fas {{ $st['icon'] }} mr-1" style="color: {{ $st['color'] }};"></i>{{ $st['label'] }}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex align-items-baseline justify-content-between mb-2">
+                                            <span class="font-weight-bold" style="font-size: 24px; color: {{ $st['color'] }};">{{ $st['count'] }}</span>
+                                            <span class="badge {{ $st['badge_class'] }} px-2 py-1" style="font-size: 11.5px;">{{ $stPercent }}%</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        @if($st['count'] > 0)
+                                            <button class="btn btn-xs {{ $st['btn_class'] }} btn-block text-nowrap js-open-project-list" type="button"
+                                                data-list-key="has_{{ $st['id'] }}"
+                                                data-title="{{ $st['full_label'] }}"
+                                                data-color="{{ $st['color'] }}">
+                                                <i class="fas fa-list-ul mr-1"></i>Xem danh sách
+                                            </button>
+                                        @else
+                                            <button class="btn btn-xs btn-outline-secondary btn-block text-nowrap" type="button" disabled>Chưa có dự án</button>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
             </div>
-            <div class="modal-footer bg-light">
+            <div class="modal-footer bg-light py-2">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Đóng</button>
                 <a href="{{ route('backend_project') }}" class="btn btn-primary"><i class="fas fa-edit mr-1"></i>Đi đến Quản lý dự án</a>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Popup Danh sách dự án theo từng tiêu chí -->
+<div class="modal fade" id="projectListPopupModal" tabindex="-1" role="dialog" aria-labelledby="projectListPopupTitle" aria-hidden="true" style="z-index: 1065;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document" style="max-width: 640px;">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white py-3" id="projectListPopupHeader" style="background-color: #17a2b8;">
+                <h6 class="modal-title font-weight-bold mb-0 d-flex align-items-center" id="projectListPopupTitle">
+                    <i class="fas fa-list-ul mr-2"></i>
+                    <span id="projectListPopupTitleText">Danh sách dự án</span>
+                    <span class="badge badge-light text-dark ml-2" id="projectListPopupCount">0</span>
+                </h6>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="p-3 border-bottom bg-light">
+                <div class="input-group input-group-sm">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                    </div>
+                    <input type="text" class="form-control" id="projectListSearchInput" placeholder="Tìm nhanh theo tên dự án...">
+                </div>
+            </div>
+            <div class="modal-body p-0" style="max-height: 55vh;">
+                <div class="list-group list-group-flush" id="projectListPopupBody"></div>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@php
+    $projectPopupPayload = [];
+    $allKeys = ['general_info', 'location', 'vrtour', 'legal', 'calling_investment', 'investor', 'proposed_investor'];
+    foreach ($allKeys as $k) {
+        $projectPopupPayload['has_' . $k] = ($hasProjects[$k] ?? collect())->map(function ($p) {
+            return [
+                'name' => $p->name ?? 'Dự án chưa có tên',
+                'url' => route('backend_project_edit', $p->id),
+            ];
+        })->values()->all();
+        $projectPopupPayload['missing_' . $k] = ($missingProjects[$k] ?? collect())->map(function ($p) {
+            return [
+                'name' => $p->name ?? 'Dự án chưa có tên',
+                'url' => route('backend_project_edit', $p->id),
+            ];
+        })->values()->all();
+    }
+@endphp
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const projectPopupLists = @json($projectPopupPayload);
+    let currentPopupItems = [];
+
+    function normalizeVn(str) {
+        return (str || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text || '';
+        return div.innerHTML;
+    }
+
+    function renderProjectPopupList(keyword = '') {
+        const container = document.getElementById('projectListPopupBody');
+        if (!container) return;
+
+        const q = normalizeVn(keyword.trim());
+        const filtered = q
+            ? currentPopupItems.filter(item => normalizeVn(item.name).includes(q))
+            : currentPopupItems;
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="text-center text-muted py-4 small">Không tìm thấy dự án phù hợp.</div>';
+            return;
+        }
+
+        container.innerHTML = filtered.map((item, idx) => `
+            <a href="${escapeHtml(item.url)}" target="_blank" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3" style="font-size: 13.5px;">
+                <span class="text-dark pr-2">
+                    <span class="text-muted mr-2" style="display:inline-block; min-width: 24px;">${idx + 1}.</span>${escapeHtml(item.name)}
+                </span>
+                <i class="fas fa-external-link-alt text-muted" style="font-size: 11px; flex-shrink: 0;"></i>
+            </a>
+        `).join('');
+    }
+
+    $(document).on('click', '.js-open-project-list', function() {
+        const key = $(this).data('list-key');
+        const title = $(this).data('title') || 'Danh sách dự án';
+        const color = $(this).data('color') || '#17a2b8';
+
+        currentPopupItems = projectPopupLists[key] || [];
+
+        $('#projectListPopupHeader').css('background-color', color);
+        $('#projectListPopupTitleText').text(title);
+        $('#projectListPopupCount').text(currentPopupItems.length);
+        $('#projectListSearchInput').val('');
+
+        renderProjectPopupList('');
+        $('#projectListPopupModal').modal('show');
+    });
+
+    $('#projectListSearchInput').on('input', function() {
+        renderProjectPopupList($(this).val());
+    });
+
+    // Đảm bảo backdrop của popup con nằm trên modal cha và không mất scroll khi đóng popup con
+    $('#projectListPopupModal').on('show.bs.modal', function() {
+        setTimeout(function() {
+            $('.modal-backdrop').last().css('z-index', 1060);
+        }, 10);
+    });
+    $('#projectListPopupModal').on('hidden.bs.modal', function() {
+        if ($('#projectDataDetailsModal').hasClass('show')) {
+            $('body').addClass('modal-open');
+        }
+    });
+});
+</script>
 
 <!-- Export Logs Modal -->
 <div class="modal fade" id="exportLogsModal" tabindex="-1" role="dialog" aria-labelledby="exportLogsModalLabel" aria-hidden="true">
