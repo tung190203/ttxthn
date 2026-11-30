@@ -761,7 +761,12 @@ class ProjectController extends Controller
                     $parent->setTranslations('slug', $parentSlugTranslations);
 
                     $parent->save();
-                    $this->notifyInterestedGuests($parent, 'vừa được cập nhật thông tin mới');
+                    $parent->refresh();
+                    try {
+                        $this->notifyInterestedGuests($parent, 'vừa được cập nhật thông tin mới');
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::error('Notify interested guests failed on project approve: ' . $e->getMessage());
+                    }
 
                     $parent->districts()->sync($draftDistricts);
 

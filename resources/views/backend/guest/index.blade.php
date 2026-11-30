@@ -191,16 +191,16 @@ Quản lý Tài khoản Nhà đầu tư
                                                 <i class="fa fa-edit"></i>
                                             </a>
 
-                                            {{-- Approve (Pending org/fdi) --}}
-                                            @if($g->status === 'pending' && in_array($g->investor_type, ['organization', 'fdi']))
+                                            {{-- Approve / Reject (Tất cả tài khoản Chờ duyệt) --}}
+                                            @if($g->status === 'pending')
                                             <button type="button" class="btn btn-xs btn-success js-approve-btn"
                                                 data-id="{{ $g->id }}" data-name="{{ $g->name }}"
-                                                title="Approve">
+                                                title="Duyệt tài khoản">
                                                 <i class="fa fa-check"></i>
                                             </button>
                                             <button type="button" class="btn btn-xs btn-warning js-reject-btn"
                                                 data-id="{{ $g->id }}" data-name="{{ $g->name }}"
-                                                title="Reject">
+                                                title="Từ chối">
                                                 <i class="fa fa-times"></i>
                                             </button>
                                             @endif
@@ -295,28 +295,34 @@ $(document).ready(function () {
             title: 'Xác nhận duyệt',
             text: `Bạn có chắc muốn duyệt tài khoản "${name}"? Hệ thống sẽ tự động gửi email thông báo cho nhà đầu tư.`,
             icon: 'question',
-            showHuỷButton: true,
+            showCancelButton: true,
             confirmButtonColor: '#28a745',
             cancelButtonColor: '#6c757d',
             confirmButtonText: 'Đồng ý duyệt',
-            cancelButtonText: 'Hủy'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: `{{ url('/backend/guest/approve') }}/${id}`,
+            cancelButtonText: 'Hủy',
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
+            preConfirm: () => {
+                return $.ajax({
+                    url: '{{ route("backend_guest_approve", ":id") }}'.replace(':id', id),
                     method: 'POST',
+                    headers: { 'Accept': 'application/json' },
                     data: { _token: '{{ csrf_token() }}' },
-                    dataType: 'json',
-                    success: function (res) {
-                        if (res.success) {
-                            toastr.success(res.message || 'Account approved.');
-                            setTimeout(() => location.reload(), 1200);
-                        }
-                    },
-                    error: function () {
-                        toastr.error('An error occurred. Please try again.');
-                    }
+                    dataType: 'json'
+                }).catch((xhr) => {
+                    const msg = xhr.responseJSON?.message || 'Có lỗi xảy ra. Vui lòng thử lại.';
+                    Swal.showValidationMessage(msg);
                 });
+            }
+        }).then((result) => {
+            if (result.isConfirmed && result.value) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Thành công',
+                    text: result.value.message || 'Đã phê duyệt tài khoản thành công.',
+                    timer: 900,
+                    showConfirmButton: false
+                }).then(() => location.reload());
             }
         });
     });
@@ -326,9 +332,42 @@ $(document).ready(function () {
         const id = $(this).data('id');
         const name = $(this).data('name');
         $('#rejectName').text(name);
-        $('#rejectForm').attr('action', `{{ url('/backend/guest/reject') }}/${id}`);
+        $('#rejectForm').attr('action', '{{ route("backend_guest_reject", ":id") }}'.replace(':id', id));
         $('#rejectModal textarea[name=reason]').val('');
         $('#rejectModal').modal('show');
+    });
+
+    // Reject – submit via AJAX cho phản hồi tức thì
+    $('#rejectForm').on('submit', function (e) {
+        e.preventDefault();
+        const $form = $(this);
+        const $btn = $form.find('button[type="submit"]');
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i>Đang xử lý...');
+
+        $.ajax({
+            url: $form.attr('action'),
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
+            data: $form.serialize(),
+            dataType: 'json',
+            success: function (res) {
+                $('#rejectModal').modal('hide');
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Đã từ chối',
+                    text: res?.message || 'Đã từ chối tài khoản nhà đầu tư.',
+                    timer: 900,
+                    showConfirmButton: false
+                }).then(() => location.reload());
+            },
+            error: function (xhr) {
+                const msg = xhr.responseJSON?.message || 'Có lỗi xảy ra. Vui lòng thử lại.';
+                Swal.fire('Lỗi', msg, 'error');
+            },
+            complete: function () {
+                $btn.prop('disabled', false).text('Xác nhận từ chối');
+            }
+        });
     });
 
     // Lock
@@ -390,7 +429,7 @@ $(document).ready(function () {
             title: 'Mở khóa tài khoản',
             text: `Bạn có chắc muốn mở khóa tài khoản "${name}"?`,
             icon: 'info',
-            showHuỷButton: true,
+            showCancelButton: true,
             confirmButtonColor: '#17a2b8',
             cancelButtonColor: '#6c757d',
             confirmButtonText: 'Đồng ý mở khóa',

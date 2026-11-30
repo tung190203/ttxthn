@@ -245,7 +245,7 @@
 
 @endsection
 
-@push('scripts')
+@section('script')
 <script>
     function showLockModal(id) {
         let url = '{{ route("backend_guest_lock", ":id") }}'.replace(':id', id);
@@ -256,8 +256,21 @@
     function unlockGuest(id) {
         if(confirm('Bạn có chắc chắn muốn mở khóa tài khoản này?')) {
             let url = '{{ route("backend_guest_unlock", ":id") }}'.replace(':id', id);
-            $.post(url, { _token: '{{ csrf_token() }}' }, function(res) {
-                if(res.success) location.reload();
+            $.ajax({
+                url: url,
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                data: { _token: '{{ csrf_token() }}' },
+                success: function(res) {
+                    if(res && res.success) {
+                        location.reload();
+                    } else {
+                        location.reload();
+                    }
+                },
+                error: function(xhr) {
+                    alert('Lỗi: ' + (xhr.responseJSON?.message || 'Không thể mở khóa tài khoản.'));
+                }
             });
         }
     }
@@ -265,8 +278,21 @@
     function approveGuest(id) {
         if(confirm('Phê duyệt tài khoản này? Hệ thống sẽ gửi email thông báo.')) {
             let url = '{{ route("backend_guest_approve", ":id") }}'.replace(':id', id);
-            $.post(url, { _token: '{{ csrf_token() }}' }, function(res) {
-                if(res.success) location.reload();
+            $.ajax({
+                url: url,
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                data: { _token: '{{ csrf_token() }}' },
+                success: function(res) {
+                    if(res && res.success) {
+                        location.reload();
+                    } else {
+                        location.reload();
+                    }
+                },
+                error: function(xhr) {
+                    alert('Lỗi: ' + (xhr.responseJSON?.message || 'Không thể phê duyệt tài khoản.'));
+                }
             });
         }
     }
@@ -274,16 +300,23 @@
     function resetPassword(id) {
         if(confirm('Gửi email cấp lại mật khẩu (có hiệu lực 24h) cho tài khoản này?')) {
             let url = '{{ route("backend_guest_reset_password", ":id") }}'.replace(':id', id);
-            $.post(url, { _token: '{{ csrf_token() }}' }, function(res) {
-                if(res.success) {
-                    alert(res.message);
-                } else {
-                    alert('Lỗi: ' + res.message);
+            $.ajax({
+                url: url,
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                data: { _token: '{{ csrf_token() }}' },
+                success: function(res) {
+                    if(res && res.success) {
+                        alert(res.message);
+                    } else {
+                        alert('Lỗi: ' + (res?.message || 'Không thể đặt lại mật khẩu.'));
+                    }
+                },
+                error: function() {
+                    alert('Có lỗi xảy ra trên máy chủ.');
                 }
-            }).fail(function() {
-                alert('Có lỗi xảy ra trên máy chủ.');
             });
         }
     }
 </script>
-@endpush
+@endsection

@@ -34,15 +34,40 @@ class ProjectUpdatedNotification extends Notification implements ShouldQueue
         return ['database', 'mail'];
     }
 
+    protected function resolveProjectName(): string
+    {
+        $name = $this->project->getTranslation('name', app()->getLocale(), false);
+        if (empty($name)) {
+            $name = $this->project->name;
+        }
+        if (is_array($name)) {
+            $name = $name[app()->getLocale()] ?? $name['vi'] ?? $name['en'] ?? reset($name) ?? '';
+        }
+        return (string) $name;
+    }
+
+    protected function resolveProjectSlug(): string
+    {
+        $slug = $this->project->getTranslation('slug', app()->getLocale(), false);
+        if (empty($slug)) {
+            $slug = $this->project->slug;
+        }
+        if (is_array($slug)) {
+            $slug = $slug[app()->getLocale()] ?? $slug['vi'] ?? $slug['en'] ?? reset($slug) ?? 'untitled';
+        }
+        return (string) ($slug ?: 'untitled');
+    }
+
     /**
      * Get the mail representation of the notification.
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $url = route('project_detail', ['slug' => $this->project->slug ?? 'untitled']);
+        $projectName = $this->resolveProjectName();
+        $url = route('project_detail', ['slug' => $this->resolveProjectSlug()]);
         
         return (new MailMessage)
-            ->subject('Thông báo cập nhật dự án: ' . $this->project->name)
+            ->subject('Thông báo cập nhật dự án: ' . $projectName)
             ->view('emails.project-updated', [
                 'project' => $this->project,
                 'guest' => $notifiable,
@@ -58,11 +83,13 @@ class ProjectUpdatedNotification extends Notification implements ShouldQueue
      */
     public function toArray(object $notifiable): array
     {
+        $projectName = $this->resolveProjectName();
+
         return [
             'project_id' => $this->project->id,
-            'project_name' => $this->project->name,
-            'message' => 'Dự án "' . $this->project->name . '" ' . $this->updateMessage,
-            'url' => route('project_detail', ['slug' => $this->project->slug ?? 'untitled']),
+            'project_name' => $projectName,
+            'message' => 'Dự án "' . $projectName . '" ' . $this->updateMessage,
+            'url' => route('project_detail', ['slug' => $this->resolveProjectSlug()]),
         ];
     }
 }

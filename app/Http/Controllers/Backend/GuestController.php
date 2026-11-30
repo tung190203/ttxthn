@@ -238,11 +238,14 @@ class GuestController extends Controller
             'locked_until' => null,
         ]);
 
-        try {
-            Mail::to($guest->email)->send(new InvestorApprovedMail($guest));
-        } catch (\Exception $e) {
-            Log::error('Gửi email phê duyệt NĐT thất bại: ' . $e->getMessage());
-        }
+        // Gửi email sau khi đã trả response để nút duyệt phản hồi tức thì
+        dispatch(function () use ($guest) {
+            try {
+                Mail::to($guest->email)->send(new InvestorApprovedMail($guest));
+            } catch (\Throwable $e) {
+                Log::error('Gửi email phê duyệt NĐT thất bại: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         \App\Models\AuditLog::create([
             'user_id'    => auth()->id(),
@@ -276,11 +279,14 @@ class GuestController extends Controller
             'status' => 'rejected',
         ]);
 
-        try {
-            Mail::to($guest->email)->send(new InvestorRejectedMail($guest, $reason));
-        } catch (\Exception $e) {
-            Log::error('Gửi email từ chối NĐT thất bại: ' . $e->getMessage());
-        }
+        // Gửi email sau khi đã trả response để nút từ chối phản hồi tức thì
+        dispatch(function () use ($guest, $reason) {
+            try {
+                Mail::to($guest->email)->send(new InvestorRejectedMail($guest, $reason));
+            } catch (\Throwable $e) {
+                Log::error('Gửi email từ chối NĐT thất bại: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         \App\Models\AuditLog::create([
             'user_id'    => auth()->id(),

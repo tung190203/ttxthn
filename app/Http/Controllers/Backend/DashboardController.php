@@ -65,6 +65,12 @@ class DashboardController extends Controller
             $has_investor_count = 0;
             $has_investor = collect();
             $missing_investor = collect();
+            $has_calling_investment_count = 0;
+            $has_calling_investment = collect();
+            $missing_calling_investment = collect();
+            $has_proposed_investor_count = 0;
+            $has_proposed_investor = collect();
+            $missing_proposed_investor = collect();
 
             foreach ($allProjects as $p) {
                 // General info
@@ -122,11 +128,27 @@ class DashboardController extends Controller
                 }
 
                 // Investor status
-                if ((int) $p->is_invest === 1) {
+                $investStatus = (int) ($p->is_invest ?? 0);
+
+                if ($investStatus === 0) {
+                    $has_calling_investment_count++;
+                    $has_calling_investment->push($p);
+                } else {
+                    $missing_calling_investment->push($p);
+                }
+
+                if ($investStatus === 1) {
                     $has_investor_count++;
                     $has_investor->push($p);
                 } else {
                     $missing_investor->push($p);
+                }
+
+                if ($investStatus === 2) {
+                    $has_proposed_investor_count++;
+                    $has_proposed_investor->push($p);
+                } else {
+                    $missing_proposed_investor->push($p);
                 }
             }
 
@@ -136,7 +158,9 @@ class DashboardController extends Controller
                 'has_location' => $has_location_count,
                 'has_vrtour' => $has_vrtour_count,
                 'has_legal' => $has_legal_count,
+                'has_calling_investment' => $has_calling_investment_count,
                 'has_investor' => $has_investor_count,
+                'has_proposed_investor' => $has_proposed_investor_count,
             ];
 
             $missingProjects = [
@@ -144,7 +168,9 @@ class DashboardController extends Controller
                 'location' => $missing_location,
                 'vrtour' => $missing_vrtour,
                 'legal' => $missing_legal,
+                'calling_investment' => $missing_calling_investment,
                 'investor' => $missing_investor,
+                'proposed_investor' => $missing_proposed_investor,
             ];
 
             $hasProjects = [
@@ -152,7 +178,9 @@ class DashboardController extends Controller
                 'location' => $has_location,
                 'vrtour' => $has_vrtour,
                 'legal' => $has_legal_projects,
+                'calling_investment' => $has_calling_investment,
                 'investor' => $has_investor,
+                'proposed_investor' => $has_proposed_investor,
             ];
 
             // Visitor Stats
