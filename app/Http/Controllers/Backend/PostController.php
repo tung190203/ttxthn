@@ -19,6 +19,7 @@ use andreskrey\Readability\Configuration;
 use App\Models\Group;
 use \GuzzleHttp\Psr7\Uri;
 use \GuzzleHttp\Psr7\UriResolver;
+use App\Services\ArticleImportService;
 use Illuminate\Support\Facades\Log;
 
 class PostController extends Controller
@@ -768,137 +769,31 @@ class PostController extends Controller
         return view('backend.post.import', compact('post'));
     }
 
-    public function importFromUrl(Request $request)
+    public function importFromUrl(Request $request, ArticleImportService $articleImportService)
     {
         if (!Gate::allows('post/import')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
 
-        $url = $request->input('url');
-        $client = new Client([
-            'headers' => [
-                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-            ],
-            'timeout' => 10,
-            'allow_redirects' => true,
-            'verify' => false,
+        $validated = $request->validate([
+            'url' => ['required', 'url'],
+        ], [
+            'url.required' => 'Vui lòng nhập đường dẫn bài viết.',
+            'url.url' => 'Đường dẫn bài viết không hợp lệ.',
         ]);
 
-        $response = $client->get($url);
-        $html = (string) $response->getBody();
+        try {
+            $data = $articleImportService->import($validated['url']);
+        } catch (\Throwable $e) {
+            Log::error('Import post from URL failed: ' . $e->getMessage(), [
+                'url' => $validated['url'],
+            ]);
 
-        $crawler = new Crawler($html);
-
-        // ---- Title ----
-        $title = $crawler->filter('title')->count() ? $crawler->filter('title')->text() : null;
-
-        // ---- Description ----
-        $description = null;
-        if ($crawler->filterXPath('//meta[@name="description"]')->count()) {
-            $description = $crawler->filterXPath('//meta[@name="description"]')->attr('content');
-        } elseif ($crawler->filterXPath('//meta[@property="og:description"]')->count()) {
-            $description = $crawler->filterXPath('//meta[@property="og:description"]')->attr('content');
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['url' => 'Không thể lấy nội dung từ đường dẫn này. Vui lòng kiểm tra lại link hoặc thử lại sau.']);
         }
-
-        $keywords = null;
-        if ($crawler->filterXPath('//meta[@name="keywords"]')->count()) {
-            $keywords = $crawler->filterXPath('//meta[@name="keywords"]')->attr('content');
-        }
-
-        // ---- Nội dung chính ----
-        $config = new Configuration();
-        $readability = new Readability($config);
-        $readability->parse($html);
-        $content = $readability->getContent();
-        $excerpt = $readability->getExcerpt();
-
-        if (!$description && $excerpt) {
-            $description = $excerpt;
-        }
-
-        $image = null;
-        if ($crawler->filterXPath('//meta[@property="og:image"]')->count()) {
-            $image = $crawler->filterXPath('//meta[@property="og:image"]')->attr('content');
-        } elseif ($crawler->filterXPath('//meta[@name="twitter:image"]')->count()) {
-            $image = $crawler->filterXPath('//meta[@name="twitter:image"]')->attr('content');
-        }
-
-        if ($image) {
-            try {
-                // Tải ảnh từ URL
-                $imageContents = file_get_contents($image);
-
-                // Lấy đuôi file (nếu không có thì mặc định jpg)
-                $ext = pathinfo(parse_url($image, PHP_URL_PATH), PATHINFO_EXTENSION);
-                if (!$ext) {
-                    $ext = 'jpg';
-                }
-
-                // Tạo tên file duy nhất
-                $fileName = 'imported_' . time() . '_' . uniqid() . '.' . $ext;
-
-                // Đường dẫn vật lý (trong public/uploads)
-                $savePath = public_path('uploads/' . $fileName);
-
-                // Đảm bảo thư mục tồn tại
-                if (!file_exists(dirname($savePath))) {
-                    mkdir(dirname($savePath), 0755, true);
-                }
-
-                // Ghi file
-                file_put_contents($savePath, $imageContents);
-
-                // Trả về path dạng /uploads/...
-                $image = '/uploads/' . $fileName;
-
-            } catch (\Exception $e) {
-                Log::error("Import image failed: " . $e->getMessage());
-            }
-        }
-
-        // ---- Fix ảnh trong content ----
-        $contentCrawler = new Crawler($content);
-        $contentCrawler->filter('img')->each(function (Crawler $node) use ($url) {
-            $img = $node->getNode(0);
-            if (!$img instanceof \DOMElement)
-                return;
-
-            $src = $img->getAttribute('src');
-            if ($src) {
-                // Nếu src là base64 → lấy data-src, data-original...
-                if (str_starts_with($src, 'data:image')) {
-                    $newSrc = $node->attr('data-src') ?: $node->attr('data-original') ?: $node->attr('data-lazy');
-                    if ($newSrc) {
-                        $img->setAttribute('src', $this->makeAbsoluteUrl($url, $newSrc));
-                    }
-                } else {
-                    $img->setAttribute('src', $this->makeAbsoluteUrl($url, $src));
-                }
-            }
-
-            // Xóa các giới hạn kích thước
-            $img->removeAttribute('width');
-            $img->removeAttribute('height');
-            $img->removeAttribute('style');
-
-            // Thêm style responsive cho an toàn
-            $img->setAttribute('style', 'max-width:100%;height:auto;');
-        });
-
-        // Lấy lại content sau khi xử lý
-        $content = $contentCrawler->html();
-
-       // ---- Chuẩn bị dữ liệu ----
-        $data = [
-            'name.vi' => $title,
-            'slug.vi' => $title ? Str::slug($title) : '',
-            'description.vi' => $description,
-            'content.vi' => $content,
-            'meta_title.vi' => $title,
-            'meta_keywords.vi' => $keywords,
-            'meta_description.vi' => $description,
-            'image' => $image,
-        ];
 
         return redirect()
             ->route('backend_post_create')
