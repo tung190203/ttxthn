@@ -302,17 +302,28 @@ $(document).ready(function () {
             cancelButtonText: 'Hủy',
             showLoaderOnConfirm: true,
             allowOutsideClick: () => !Swal.isLoading(),
-            preConfirm: () => {
-                return $.ajax({
-                    url: '{{ route("backend_guest_approve", ":id") }}'.replace(':id', id),
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json' },
-                    data: { _token: '{{ csrf_token() }}' },
-                    dataType: 'json'
-                }).catch((xhr) => {
-                    const msg = xhr.responseJSON?.message || 'Có lỗi xảy ra. Vui lòng thử lại.';
-                    Swal.showValidationMessage(msg);
-                });
+            preConfirm: async () => {
+                try {
+                    const response = await fetch('{{ route("backend_guest_approve", ":id") }}'.replace(':id', id), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ _token: '{{ csrf_token() }}' })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
+                    }
+                    return data;
+                } catch (err) {
+                    Swal.showValidationMessage(err.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
+                    return false;
+                }
             }
         }).then((result) => {
             if (result.isConfirmed && result.value) {

@@ -131,6 +131,21 @@
         animation: fadeInRight 0.5s ease-out forwards, floatingTooltip 3s ease-in-out infinite;
         position: relative;
         border: 1px solid var(--cb-border);
+        transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+    }
+
+    .chatbot-tooltip.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        animation: none;
+        transform: translateX(10px);
+    }
+
+    .chatbot-btn-container:hover .chatbot-tooltip.is-hidden {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(0);
     }
 
     .chatbot-tooltip::after {
@@ -1014,9 +1029,22 @@
                 expandBtn.title = chatbotLang.expandTitle;
                 expandBtn.querySelector('i').className = 'fal fa-expand-alt';
             }
-            if(tooltipEl) tooltipEl.style.display = 'block'; // Show tooltip when closed
+            if(tooltipEl) {
+                tooltipEl.style.display = '';
+                tooltipEl.classList.add('is-hidden');
+            }
         }
     }
+
+    // Tự động ẩn bong bóng gợi ý sau 6 giây để không chắn tầm nhìn bản đồ (di chuột vào nút AI sẽ hiện lại)
+    document.addEventListener('DOMContentLoaded', function() {
+        const tooltipEl = document.querySelector('.chatbot-tooltip');
+        if (tooltipEl) {
+            setTimeout(() => {
+                tooltipEl.classList.add('is-hidden');
+            }, 6000);
+        }
+    });
 
     function toggleExpandChatbot() {
         const windowEl = document.getElementById('ai-chatbot-window');
