@@ -2133,6 +2133,64 @@ html {
     top: 62px; /* điều chỉnh giá trị này nếu muốn cao/thấp hơn */
 }
 
+/* Desktop: căn thẳng trục dọc (tâm cách mép phải 60px) cho cả 3 cụm: nút lớp bản đồ xanh (52px), dock công cụ (42px) và nút AI (60px ở right: 30px) */
+@media (min-width: 1025px) {
+    .home-map-stage .leaflet-top.leaflet-right {
+        right: 24px; /* 24px + 10px margin Leaflet + 26px nửa nút = 60px */
+    }
+}
+
+/* Cụm nút chức năng bản đồ gom thành 1 thanh dock mảnh, đặt ngay trên nút Trợ lý AI */
+.home-map-stage .leaflet-bottom.leaflet-right {
+    bottom: 106px;
+    right: 39px; /* 39px + 21px nửa dock (40px + 2px border) = 60px */
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: #ffffff;
+}
+
+.home-map-stage .leaflet-bottom.leaflet-right:empty {
+    display: none;
+}
+
+.home-map-stage .leaflet-bottom.leaflet-right .leaflet-control-custom {
+    width: 40px !important;
+    height: 40px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.18s ease, color 0.18s ease;
+    float: none !important;
+    clear: none !important;
+}
+
+.home-map-stage .leaflet-bottom.leaflet-right .leaflet-control-custom:last-child {
+    border-bottom: none !important;
+}
+
+.home-map-stage .leaflet-bottom.leaflet-right .leaflet-control-custom:hover {
+    background: #f1f5f9 !important;
+    color: #1a6fc4 !important;
+}
+
+.home-map-stage .leaflet-bottom.leaflet-right .leaflet-control-custom:active {
+    background: #e2e8f0 !important;
+}
+
 /* Mobile: giữ nguyên mức đã chỉnh */
 @media (max-width: 768px) {
     .home-map-stage .leaflet-top.leaflet-left {
