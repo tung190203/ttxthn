@@ -51,6 +51,7 @@ class DatabaseSeeder extends Seeder
             10 => "CNTT và chuyển đổi số",
             11 => "Giáo dục",
             12 => "Bến xe",
+            13 => ['vi' => 'Khác', 'en' => 'Other'],
         ];
 
         foreach ($industries as $industry) {

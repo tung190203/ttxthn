@@ -74,7 +74,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['frontend.home.contact'], function ($view) {
-            $view->with('project_industries', ProjectIndustries::orderBy('created_at', 'desc')->get());
+            $view->with('project_industries', ProjectIndustries::orderBy('id', 'asc')->get());
         });
 
         // Group create/edit needs these global lists for permissions mapping
