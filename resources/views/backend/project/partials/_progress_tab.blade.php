@@ -142,11 +142,13 @@
     .cms-prog-ms-del:hover {
         background: #fecaca;
     }
-    .cms-prog-ms-item:hover .cms-prog-ms-count {
+    .cms-prog-ms-item:hover .cms-prog-ms-count,
+    .cms-prog-ms-item.is-deleting .cms-prog-ms-count {
         opacity: 0;
         transform: translateX(-8px);
     }
-    .cms-prog-ms-item:hover .cms-prog-ms-del {
+    .cms-prog-ms-item:hover .cms-prog-ms-del,
+    .cms-prog-ms-item.is-deleting .cms-prog-ms-del {
         transform: translateY(-50%) translateX(0);
         opacity: 1;
         pointer-events: auto;
@@ -486,18 +488,22 @@
             btn.addEventListener('click', async e => {
                 e.stopPropagation();
                 const idx = Number(btn.dataset.idx);
+                const row = btn.closest('.cms-prog-ms-item');
                 const m = state.milestones[idx];
+                if (row) row.classList.add('is-deleting');
                 if (state.milestones.length <= 1) {
                     notifyWarning(
                         'Không thể xoá mốc cuối cùng',
                         'Nếu muốn ẩn tiến độ dự án, hãy tắt công tắc "Hiển thị tiến độ" ở đầu tab.'
                     );
+                    if (row) row.classList.remove('is-deleting');
                     return;
                 }
                 const ok = await confirmAction(
                     'Xác nhận xoá mốc',
                     'Bạn có chắc muốn xoá mốc "' + (m.name.vi || ('Mốc ' + (idx + 1))) + '" không?'
                 );
+                if (row) row.classList.remove('is-deleting');
                 if (!ok) return;
                 state.milestones.splice(idx, 1);
                 if (state.selectedIndex >= state.milestones.length) {
@@ -515,7 +521,9 @@
             const idx = Number(row.dataset.idx);
             row.addEventListener('click', () => {
                 state.selectedIndex = idx;
-                renderMilestoneList();
+                elList.querySelectorAll('.cms-prog-ms-item').forEach(r => {
+                    r.classList.toggle('is-active', Number(r.dataset.idx) === idx);
+                });
                 renderEditor();
             });
             row.addEventListener('dragstart', e => {
