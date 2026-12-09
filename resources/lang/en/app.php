@@ -325,4 +325,20 @@ return [
     'noti_badge_guide_new' => 'New Investment Guide',
     'noti_guide_subtitle' => 'Investment promotion guidelines & procedures',
     'noti_guide_summary' => 'Procedures and guidance documents for investors',
+
+    // Project Progress module
+    'project_progress' => 'Project Progress',
+    'progress_in_progress_label' => 'In progress:',
+    'progress_updated_at' => 'Updated:',
+    'progress_note_label' => 'Progress narrative:',
+    'progress_milestones_label' => 'Progress milestones:',
+    'progress_status_done' => 'Completed',
+    'progress_status_doing' => 'In progress',
+    'progress_status_todo' => 'Not started',
+    'progress_milestone_prefix' => 'Milestone',
+    'progress_working_on' => 'Working on:',
+    'progress_no_items' => 'No updates available for this milestone yet.',
+    'progress_click_hint' => 'Click a milestone to view its details.',
+    'progress_view_btn' => 'View progress',
+    'progress_more_milestones' => '+:count more milestones',
 ];

@@ -10,6 +10,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\InvestMentGuideController;
 use App\Http\Controllers\TtxtWebhookController;
 use App\Http\Controllers\Api\MapLayerApiController;
+use App\Http\Controllers\ProjectProgressController;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__ . '/auth.php';
@@ -25,8 +26,10 @@ Route::get('/api/layers/data/railway', [MapLayerApiController::class, 'getRailwa
 Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->name('api_layers_test_connection');
 Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
 Route::get('/api/public/recent-updates', [HomeController::class, 'getRecentProjectUpdates'])->name('api_public_recent_updates_direct');
+Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow'])->name('api_project_progress');
 
 Route::localized(function () {
+    Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow']);
     Route::get('/api/layers', [MapLayerApiController::class, 'index']);
     Route::get('/layers', [MapLayerApiController::class, 'index']);
     Route::get('/api/layers/data/boundary', [MapLayerApiController::class, 'getBoundaryGeoJson']);

@@ -47,23 +47,391 @@
 
     /* Footer sẽ được bọc lại bằng JS để snap chuẩn 100vh mà không vỡ layout */
 
-    /* ===== NAV STICKY BOTTOM ===== */
+    /* ===== NAV STICKY TOP (dưới hero banner, dính ngay dưới header xanh khi cuộn) ===== */
     body.pj-detail-page .project-nav {
-        position: fixed !important;
-        bottom: 0;
-        top: auto !important;
+        position: sticky !important;
+        top: var(--pj-header-h, 64px) !important;
+        bottom: auto !important;
         left: 0;
         right: 0;
-        z-index: 9999;
+        z-index: 998;
         background: #fff;
-        box-shadow: 0 -2px 12px rgba(0,0,0,0.10);
-        padding: 8px 0;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        padding: 10px 0;
+    }
+
+    body.pj-detail-page .project-nav .container {
+        max-width: 1360px;
+    }
+
+    body.pj-detail-page .project-nav__list {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 6px;
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 2px 4px;
+        justify-content: flex-start;
+    }
+    body.pj-detail-page .project-nav__list::-webkit-scrollbar {
+        display: none;
+    }
+    body.pj-detail-page .project-nav__list li {
+        flex-shrink: 0;
+    }
+    body.pj-detail-page .project-nav__list a {
+        background: #D0ECFF;
+        color: #1E3A8A;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 13px;
+        padding: 8px 13px;
+        line-height: 1.25;
+        white-space: nowrap;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    body.pj-detail-page .project-nav__list a.active,
+    body.pj-detail-page .project-nav__list a:hover {
+        background: #2967FF !important;
+        color: #ffffff !important;
     }
 
     @media (max-width: 991px) {
         body.pj-detail-page .project-nav {
-            padding: 6px 0;
+            padding: 8px 0;
         }
+        body.pj-detail-page .project-nav__list {
+            justify-content: flex-start;
+        }
+    }
+
+    /* ===== CỤM TIÊU ĐỀ "THÔNG TIN CHUNG | TIẾN ĐỘ DỰ ÁN" ===== */
+    .pj-dual-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px 32px;
+        margin-bottom: 24px;
+        flex-shrink: 0;
+    }
+    .pj-dual-heading__btn {
+        background: none;
+        border: none;
+        padding: 0 0 8px 0;
+        margin: 0;
+        font-family: 'Montserrat', sans-serif;
+        font-weight: 700;
+        font-size: 28px;
+        line-height: 1.25;
+        color: #A3AFBF;
+        cursor: pointer;
+        position: relative;
+        transition: color 0.2s ease;
+    }
+    .pj-dual-heading__btn:hover {
+        color: #475569;
+    }
+    .pj-dual-heading__btn.is-active {
+        color: #1F2937;
+    }
+    .pj-dual-heading__btn.is-active::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 4px;
+        border-radius: 2px;
+        background: #2967FF;
+    }
+    @media (max-width: 575.98px) {
+        .pj-dual-heading {
+            gap: 10px 20px;
+            margin-bottom: 16px;
+        }
+        .pj-dual-heading__btn {
+            font-size: 22px;
+        }
+    }
+
+    /* ===== KHỐI TIẾN ĐỘ DỰ ÁN ===== */
+    .pj-progress-panel {
+        font-family: 'Montserrat', sans-serif;
+        font-size: 13.5px;
+        color: #1E293B;
+    }
+    .pj-progress-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        padding-bottom: 14px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #E2E8F0;
+    }
+    .pj-progress-topbar__left {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .pj-progress-label {
+        font-weight: 700;
+        color: #0F172A;
+        font-size: 13.5px;
+    }
+    .pj-doing-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 11px;
+        border-radius: 999px;
+        background: #FFFBEB;
+        border: 1px solid #F59E0B;
+        color: #B45309;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .pj-doing-pill__dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #F59E0B;
+        flex-shrink: 0;
+    }
+    .pj-progress-updated {
+        font-size: 12px;
+        color: #64748B;
+        white-space: nowrap;
+    }
+    .pj-progress-note-block {
+        margin-bottom: 20px;
+    }
+    .pj-progress-note-text {
+        margin-top: 6px;
+        line-height: 1.65;
+        color: #1E293B;
+        white-space: pre-line;
+    }
+    .pj-milestones-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 8px 4px 10px;
+        margin-top: 8px;
+    }
+    .pj-milestones-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        min-width: 100%;
+    }
+    @media (max-width: 739.98px) {
+        .pj-milestones-row {
+            min-width: max-content;
+            gap: 4px;
+        }
+        .pj-milestone-col {
+            min-width: 76px;
+        }
+    }
+    .pj-milestone-col {
+        flex: 1 1 0;
+        min-width: 68px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0 4px;
+        text-align: center;
+    }
+    .pj-milestone-col::before,
+    .pj-milestone-col::after {
+        content: '';
+        position: absolute;
+        top: 17px;
+        height: 3px;
+        z-index: 0;
+    }
+    .pj-milestone-col::before {
+        left: 0;
+        right: 50%;
+        background: var(--line-left, #CBD5E1);
+    }
+    .pj-milestone-col::after {
+        left: 50%;
+        right: 0;
+        background: var(--line-right, #CBD5E1);
+    }
+    .pj-milestone-col:first-child::before,
+    .pj-milestone-col:last-child::after {
+        display: none;
+    }
+    .pj-milestone-circle {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 700;
+        position: relative;
+        z-index: 1;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        flex-shrink: 0;
+    }
+    .pj-milestone-col:hover .pj-milestone-circle {
+        transform: scale(1.06);
+    }
+    .pj-milestone-circle--done {
+        background: #16A34A;
+        color: #FFFFFF;
+        border: 2px solid #16A34A;
+    }
+    .pj-milestone-circle--doing {
+        background: #F59E0B;
+        color: #FFFFFF;
+        border: 2px solid #F59E0B;
+    }
+    .pj-milestone-circle--todo {
+        background: #FFFFFF;
+        color: #64748B;
+        border: 2px solid #94A3B8;
+    }
+    .pj-milestone-col.is-selected .pj-milestone-circle {
+        box-shadow: 0 0 0 5px rgba(41, 103, 255, 0.24);
+    }
+    .pj-milestone-name {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #334155;
+        font-weight: 500;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        word-break: break-word;
+    }
+    .pj-milestone-col.is-selected .pj-milestone-name {
+        color: #2967FF;
+        font-weight: 700;
+    }
+    .pj-progress-legend {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 10px 0 16px;
+        font-size: 12px;
+        color: #475569;
+    }
+    .pj-progress-legend__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .pj-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .pj-dot--done { background: #16A34A; }
+    .pj-dot--doing { background: #F59E0B; }
+    .pj-dot--todo { background: #FFFFFF; border: 2px solid #94A3B8; }
+    .pj-milestone-detail {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 16px 20px;
+    }
+    .pj-milestone-detail__header {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .pj-milestone-detail__title {
+        font-weight: 700;
+        font-size: 14px;
+        color: #0F172A;
+    }
+    .pj-status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .pj-status-badge--done { background: #16A34A; color: #FFFFFF; }
+    .pj-status-badge--doing { background: #F59E0B; color: #FFFFFF; }
+    .pj-status-badge--todo { background: #E2E8F0; color: #475569; }
+    .pj-working-box {
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #1E293B;
+    }
+    .pj-working-box__label {
+        font-weight: 700;
+        color: #B45309;
+    }
+    .pj-items-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .pj-items-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 13.5px;
+        line-height: 1.5;
+    }
+    .pj-items-list li .pj-dot {
+        margin-top: 5px;
+    }
+    .pj-item-content {
+        font-weight: 600;
+        color: #1E293B;
+    }
+    .pj-item-meta {
+        color: #64748B;
+        font-weight: 400;
+        font-size: 12.5px;
+        margin-left: 4px;
+    }
+    .pj-progress-empty {
+        font-size: 13px;
+        color: #64748B;
+        font-style: italic;
+        margin: 0;
+    }
+    .pj-progress-hint {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #94A3B8;
     }
 
     /* Fix Lợi thế nổi bật: đảo chiều xen kẽ khi đã bọc vào slide */
@@ -554,13 +922,18 @@
     !empty(trim(strip_tags($project->plan->content3 ?? '')))
     );
     $hasNews = isset($posts) && count($posts) > 0;
+    $hasProgress = !empty($projectProgress) && !empty($projectProgress['enabled']) && !empty($projectProgress['milestones']);
+    $showGeneralSection = $hasGeneralInfo || $hasProgress;
     @endphp
 
     <nav class="project-nav" id="project-detail-nav">
         <div class="container">
             <ul class="project-nav__list">
                 @if($hasGeneralInfo)
-                <li><a class="active" href="#thong-tin-chung">{{ __('app.general_info') }}</a></li>
+                <li><a class="active" href="#thong-tin-chung" data-tab-switch="general">{{ __('app.general_info') }}</a></li>
+                @endif
+                @if($hasProgress)
+                <li><a class="{{ !$hasGeneralInfo ? 'active' : '' }}" href="#tien-do" data-tab-switch="progress">{{ __('app.project_progress') }}</a></li>
                 @endif
                 @if($hasLocation)
                 <li><a href="#vi-tri">{{ __('app.location') }}</a></li>
@@ -590,12 +963,27 @@
         </div>
     </nav>
 
-    @if($hasGeneralInfo)
-    <section class="section" id="thong-tin-chung" style="height: 100vh; padding-top: 100px; padding-bottom: 160px; display: flex; flex-direction: column; position: relative;">
+    @if($showGeneralSection)
+    <section class="section" id="thong-tin-chung" style="height: 100vh; padding-top: calc(var(--pj-header-h, 64px) + 68px); padding-bottom: 32px; display: flex; flex-direction: column; position: relative;">
         <img class="section__bg" src="{{ asset('./images/achitect-bg.png') }}" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;">
         <div class="container" style="flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; z-index: 1;">
-            <h2 class="section__title" style="flex-shrink: 0;">{{ __('app.general_info') }}</h2>
-            <div class="mx-auto" style="background: #fff; border-radius: 8px; padding: 30px; max-width: 1000px; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+            @if($hasGeneralInfo && $hasProgress)
+                <div class="pj-dual-heading" role="tablist" aria-label="{{ __('app.general_info') }} / {{ __('app.project_progress') }}">
+                    <button type="button" class="pj-dual-heading__btn is-active" id="pj-tab-btn-general" data-tab-switch="general" role="tab" aria-selected="true">
+                        {{ __('app.general_info') }}
+                    </button>
+                    <button type="button" class="pj-dual-heading__btn" id="pj-tab-btn-progress" data-tab-switch="progress" role="tab" aria-selected="false">
+                        {{ __('app.project_progress') }}
+                    </button>
+                </div>
+            @elseif($hasGeneralInfo)
+                <h2 class="section__title" style="flex-shrink: 0;">{{ __('app.general_info') }}</h2>
+            @else
+                <h2 class="section__title" style="flex-shrink: 0;">{{ __('app.project_progress') }}</h2>
+            @endif
+
+            @if($hasGeneralInfo)
+            <div id="pj-panel-general" class="mx-auto" style="background: #fff; border-radius: 8px; padding: 30px; max-width: 1000px; flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
                 <div class="pj-invest-status-bar">
                     <span class="pj-invest-status-bar__label">{{ __('app.status') }}:</span>
                     <span class="pj-invest-status-bar__pill" style="color: {{ $investStatusColor }}; background: {{ $investStatusBg }}; border: 1px solid {{ $investStatusColor }};">
@@ -607,6 +995,102 @@
                     {!! $project->description !!}
                 </div>
             </div>
+            @endif
+
+            @if($hasProgress)
+            @php
+                $progressMilestones = $projectProgress['milestones'] ?? [];
+                $doingMilestones = array_values(array_filter($progressMilestones, fn($m) => ($m['status'] ?? '') === 'doing'));
+                $progressNote = trim((string) ($projectProgress['note'] ?? ''));
+                $publishedDisplay = $projectProgress['published_date_display'] ?? null;
+
+                // Quy tắc chọn mốc mặc định (mục 3.2): mốc doing đầu tiên -> mốc done cuối -> mốc 1
+                $defaultMilestoneIdx = 0;
+                $foundDoing = false;
+                foreach ($progressMilestones as $idx => $ms) {
+                    if (($ms['status'] ?? '') === 'doing') {
+                        $defaultMilestoneIdx = $idx;
+                        $foundDoing = true;
+                        break;
+                    }
+                }
+                if (!$foundDoing) {
+                    for ($idx = count($progressMilestones) - 1; $idx >= 0; $idx--) {
+                        if (($progressMilestones[$idx]['status'] ?? '') === 'done') {
+                            $defaultMilestoneIdx = $idx;
+                            break;
+                        }
+                    }
+                }
+            @endphp
+            <div id="pj-panel-progress" class="mx-auto pj-progress-panel" style="background: #fff; border-radius: 8px; padding: 30px; max-width: 1000px; flex: 1; min-height: 0; display: {{ $hasGeneralInfo ? 'none' : 'flex' }}; flex-direction: column; width: 100%; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                <div class="custom-scrollbar" style="flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; width: 100%;">
+                    {{-- Dòng "Đang triển khai:" + "Cập nhật: dd/mm/yyyy" --}}
+                    <div class="pj-progress-topbar">
+                        <div class="pj-progress-topbar__left">
+                            <span class="pj-progress-label">{{ __('app.progress_in_progress_label') }}</span>
+                            @if(count($doingMilestones) > 0)
+                                @foreach($doingMilestones as $dm)
+                                    <span class="pj-doing-pill">
+                                        <span class="pj-doing-pill__dot"></span>
+                                        <span>{{ $dm['name'] }}</span>
+                                    </span>
+                                @endforeach
+                            @else
+                                <span style="color: #64748B; font-weight: 600;">—</span>
+                            @endif
+                        </div>
+                        @if($publishedDisplay)
+                            <div class="pj-progress-updated">{{ __('app.progress_updated_at') }} {{ $publishedDisplay }}</div>
+                        @endif
+                    </div>
+
+                    {{-- Thuyết minh tiến độ (ẩn cả nhãn nếu trống) --}}
+                    @if($progressNote !== '')
+                        <div class="pj-progress-note-block">
+                            <div class="pj-progress-label">{{ __('app.progress_note_label') }}</div>
+                            <div class="pj-progress-note-text">{{ $progressNote }}</div>
+                        </div>
+                    @endif
+
+                    {{-- Hàng các mốc tiến độ --}}
+                    <div class="pj-progress-label">{{ __('app.progress_milestones_label') }}</div>
+                    <div class="pj-milestones-scroll">
+                        <div class="pj-milestones-row" id="pj-milestones-row">
+                            @foreach($progressMilestones as $idx => $ms)
+                                @php
+                                    $st = $ms['status'] ?? 'todo';
+                                    $prevSt = $idx > 0 ? ($progressMilestones[$idx - 1]['status'] ?? 'todo') : null;
+                                    $nextSt = $idx < count($progressMilestones) - 1 ? ($progressMilestones[$idx + 1]['status'] ?? 'todo') : null;
+                                    $lineLeft  = ($prevSt === 'done' && $st === 'done') ? '#16A34A' : '#CBD5E1';
+                                    $lineRight = ($st === 'done' && $nextSt === 'done') ? '#16A34A' : '#CBD5E1';
+                                @endphp
+                                <button type="button"
+                                    class="pj-milestone-col {{ $idx === $defaultMilestoneIdx ? 'is-selected' : '' }}"
+                                    data-milestone-index="{{ $idx }}"
+                                    title="{{ $ms['name'] }}"
+                                    style="--line-left: {{ $lineLeft }}; --line-right: {{ $lineRight }};">
+                                    <span class="pj-milestone-circle pj-milestone-circle--{{ $st }}">{{ $idx + 1 }}</span>
+                                    <span class="pj-milestone-name">{{ $ms['name'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- Chú thích 3 màu (không số đếm, không %) --}}
+                    <div class="pj-progress-legend">
+                        <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--done"></span>{{ __('app.progress_status_done') }}</span>
+                        <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--doing"></span>{{ __('app.progress_status_doing') }}</span>
+                        <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--todo"></span>{{ __('app.progress_status_todo') }}</span>
+                    </div>
+
+                    {{-- Ô chi tiết mốc đang chọn --}}
+                    <div class="pj-milestone-detail" id="pj-milestone-detail"></div>
+
+                    <div class="pj-progress-hint">{{ __('app.progress_click_hint') }}</div>
+                </div>
+            </div>
+            @endif
         </div>
     </section>
     @endif
@@ -1131,51 +1615,188 @@
         const $scrollEl = $('.page');
         const $navLinks = $('.project-nav__list a');
         const $nav      = $('#project-detail-nav');
-        const navEl     = $nav[0];
-        const footer    = document.querySelector('footer');
+        const hasProgressTab = @json($hasProgress ?? false);
+        const hasGeneralTab  = @json($hasGeneralInfo ?? false);
+        let activeInfoTab    = hasGeneralTab ? 'general' : 'progress';
 
-        // Click: snap đến đúng section
-        $navLinks.on('click', function(e) {
-            e.preventDefault();
-            const targetId = $(this).attr('href');
-            const $target  = $(targetId);
+        function scrollToSectionEl($target) {
             if ($target.length && $scrollEl.length) {
                 const pageTop = $scrollEl[0].getBoundingClientRect().top;
                 const secTop  = $target[0].getBoundingClientRect().top;
                 const offset  = $scrollEl[0].scrollTop + (secTop - pageTop);
                 $scrollEl[0].scrollTo({ top: offset, behavior: 'smooth' });
             }
+        }
+
+        function switchGeneralProgressTab(tabName, shouldScroll = false) {
+            if (!hasProgressTab && tabName === 'progress') return;
+            if (!hasGeneralTab && tabName === 'general') return;
+
+            activeInfoTab = tabName;
+            const $panelGeneral  = $('#pj-panel-general');
+            const $panelProgress = $('#pj-panel-progress');
+            const $btnGeneral    = $('#pj-tab-btn-general');
+            const $btnProgress   = $('#pj-tab-btn-progress');
+
+            if (tabName === 'progress') {
+                $panelGeneral.css('display', 'none');
+                $panelProgress.css('display', 'flex');
+                $btnGeneral.removeClass('is-active').attr('aria-selected', 'false');
+                $btnProgress.addClass('is-active').attr('aria-selected', 'true');
+            } else {
+                $panelProgress.css('display', 'none');
+                $panelGeneral.css('display', 'flex');
+                $btnProgress.removeClass('is-active').attr('aria-selected', 'false');
+                $btnGeneral.addClass('is-active').attr('aria-selected', 'true');
+            }
+
+            // Đồng bộ nút menu mục
+            $navLinks.removeClass('active');
+            const activeHref = tabName === 'progress' ? '#tien-do' : '#thong-tin-chung';
+            $navLinks.filter('[href="' + activeHref + '"]').addClass('active');
+
+            if (shouldScroll) {
+                scrollToSectionEl($('#thong-tin-chung'));
+            }
+        }
+
+        // Bấm cụm tiêu đề "Thông tin chung | Tiến độ dự án"
+        $(document).on('click', '.pj-dual-heading__btn', function() {
+            const tabName = $(this).data('tab-switch');
+            switchGeneralProgressTab(tabName, false);
         });
 
-        // ===== NAV BOTTOM: đẩy lên khi qua hết .page__content =====
-        const pageContent = document.querySelector('.page__content');
+        // Click menu mục: snap đến đúng section (riêng Thông tin chung & Tiến độ dự án dùng chung section #thong-tin-chung)
+        $navLinks.on('click', function(e) {
+            e.preventDefault();
+            const tabSwitch = $(this).data('tab-switch');
+            if (tabSwitch === 'general' || tabSwitch === 'progress') {
+                switchGeneralProgressTab(tabSwitch, true);
+                return;
+            }
+            const targetId = $(this).attr('href');
+            scrollToSectionEl($(targetId));
+        });
 
-        function updateNavBottom() {
-            if (!pageContent || !navEl) return;
-            const contentBottom = pageContent.getBoundingClientRect().bottom;
-            const viewH = window.innerHeight;
-            // Nếu contentBottom < viewH, nghĩa là phần nội dung chính đã cuộn qua, 
-            // các thành phần sau nó (newsletter, partners, footer) đang xuất hiện
-            const overlap = viewH - contentBottom;
-            const newBottom = overlap > 0 ? Math.round(overlap) + 'px' : '0px';
-            navEl.style.setProperty('bottom', newBottom, 'important');
-        }
+        // Khởi tạo tương tác mốc tiến độ
+        @if($hasProgress)
+        (function initProjectProgressUI() {
+            const milestones = @json($projectProgress['milestones'] ?? []);
+            const defaultIdx = {{ $defaultMilestoneIdx ?? 0 }};
+            const detailBox  = document.getElementById('pj-milestone-detail');
+            const rowEl      = document.getElementById('pj-milestones-row');
 
-        // Dùng IntersectionObserver cho một element "cột mốc" (ví dụ .newsletter-wrapper hoặc chính footer)
-        // để kích hoạt updateNavBottom mượt hơn, nhưng tính toán thì vẫn dựa trên pageContent.
-        const firstFooterEl = document.querySelector('.newsletter-wrapper') || document.querySelector('footer');
-        if (firstFooterEl) {
-            const thresholds = Array.from({ length: 101 }, (_, i) => i / 100);
-            new IntersectionObserver(function(entries) {
-                updateNavBottom();
-            }, { threshold: thresholds }).observe(firstFooterEl);
-        }
+            const statusLabels = {
+                done:  @json(__('app.progress_status_done')),
+                doing: @json(__('app.progress_status_doing')),
+                todo:  @json(__('app.progress_status_todo'))
+            };
+            const milestonePrefix = @json(__('app.progress_milestone_prefix'));
+            const workingOnLabel  = @json(__('app.progress_working_on'));
+            const noItemsText     = @json(__('app.progress_no_items'));
+
+            function escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderMilestoneDetail(idx) {
+                const m = milestones[idx];
+                if (!m || !detailBox) return;
+
+                const st = m.status || 'todo';
+                const badgeText = statusLabels[st] || statusLabels.todo;
+                let html = `
+                    <div class="pj-milestone-detail__header">
+                        <span class="pj-milestone-detail__title">${escapeHtml(milestonePrefix)} ${idx + 1}: ${escapeHtml(m.name)}</span>
+                        <span class="pj-status-badge pj-status-badge--${st}">${escapeHtml(badgeText)}</span>
+                    </div>
+                `;
+
+                if (st === 'doing' && m.explanation) {
+                    html += `
+                        <div class="pj-working-box">
+                            <span class="pj-working-box__label">${escapeHtml(workingOnLabel)}</span> ${escapeHtml(m.explanation)}
+                        </div>
+                    `;
+                }
+
+                const items = Array.isArray(m.items) ? m.items : [];
+                if (items.length > 0) {
+                    html += '<ul class="pj-items-list">';
+                    items.forEach(function(item) {
+                        const ist = item.status || 'todo';
+                        const iLabel = statusLabels[ist] || statusLabels.todo;
+                        const metaParts = [];
+                        if (item.time_label) metaParts.push(item.time_label);
+                        metaParts.push(iLabel);
+                        html += `
+                            <li>
+                                <span class="pj-dot pj-dot--${ist}"></span>
+                                <div>
+                                    <span class="pj-item-content">${escapeHtml(item.content)}</span>
+                                    <span class="pj-item-meta">(${escapeHtml(metaParts.join(' · '))})</span>
+                                </div>
+                            </li>
+                        `;
+                    });
+                    html += '</ul>';
+                } else {
+                    html += `<p class="pj-progress-empty">${escapeHtml(noItemsText)}</p>`;
+                }
+
+                detailBox.innerHTML = html;
+
+                if (rowEl) {
+                    rowEl.querySelectorAll('.pj-milestone-col').forEach(function(btn) {
+                        btn.classList.toggle('is-selected', Number(btn.dataset.milestoneIndex) === idx);
+                    });
+                }
+            }
+
+            if (rowEl) {
+                rowEl.addEventListener('click', function(e) {
+                    const btn = e.target.closest('.pj-milestone-col');
+                    if (!btn) return;
+                    renderMilestoneDetail(Number(btn.dataset.milestoneIndex));
+                });
+            }
+
+            renderMilestoneDetail(defaultIdx);
+
+            // Nếu URL có #tien-do (từ popup bản đồ hoặc link chia sẻ) -> mở thẳng tab Tiến độ & cuộn tới khối
+            function checkHashForProgress() {
+                if (window.location.hash === '#tien-do') {
+                    switchGeneralProgressTab('progress', true);
+                }
+            }
+            setTimeout(checkHashForProgress, 120);
+            window.addEventListener('hashchange', checkHashForProgress);
+        })();
+        @endif
 
         // ===== STICKY HEADER (Vì .page là thẻ cuộn nên phải viết riêng) =====
         const $header = $('.header');
         const $headerWrapper = $('.header__wrapper');
+
+        function syncHeaderHeightVar() {
+            const h = ($headerWrapper.length && $headerWrapper.outerHeight())
+                ? $headerWrapper.outerHeight()
+                : ($header.length ? $header.outerHeight() : 64);
+            document.documentElement.style.setProperty('--pj-header-h', h + 'px');
+        }
+        syncHeaderHeightVar();
+        window.addEventListener('resize', syncHeaderHeightVar);
+
         function updateStickyHeader() {
-            if ($(window).width() < 1200) return;
+            if ($(window).width() < 1200) {
+                syncHeaderHeightVar();
+                return;
+            }
             if ($scrollEl[0].scrollTop > 80) {
                 if (!$header.hasClass('is-sticky')) {
                     $header.css('min-height', $headerWrapper.outerHeight() + 'px');
@@ -1187,6 +1808,7 @@
                     $header.css('min-height', '');
                 }
             }
+            syncHeaderHeightVar();
         }
 
         // Scroll + scrollend
@@ -1196,7 +1818,6 @@
                 if (!rafPending) {
                     rafPending = true;
                     requestAnimationFrame(function() {
-                        updateNavBottom();
                         updateScrollSpy();
                         updateStickyHeader();
                         rafPending = false;
@@ -1226,12 +1847,14 @@
             });
 
             if (currentId) {
+                if (currentId === '#thong-tin-chung' && hasProgressTab && activeInfoTab === 'progress') {
+                    currentId = '#tien-do';
+                }
                 $navLinks.removeClass('active');
                 $navLinks.filter('[href="' + currentId + '"]').addClass('active');
             }
         }
 
-        updateNavBottom();
         updateScrollSpy();
 
         // ===== Modal Bookmark Note =====

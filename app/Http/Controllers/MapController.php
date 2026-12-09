@@ -31,7 +31,7 @@ class MapController extends Controller
             $request->filled('district');
 
         if ($request->tab === 'project') {
-            $query = Project::with(['type', 'industry', 'districts']);
+            $query = Project::with(['type', 'industry', 'districts', 'progress.milestones']);
 
             if (!$hasFilters) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
@@ -39,7 +39,7 @@ class MapController extends Controller
 
             $query->filterByRequest($request);
         } else {
-            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects']);
+            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects', 'progress.milestones']);
 
             if (!$hasFilters) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
@@ -84,7 +84,7 @@ class MapController extends Controller
 
     public function getRailwayProjects()
     {
-        $projects = Project::with(['type', 'industry', 'districts'])
+        $projects = Project::with(['type', 'industry', 'districts', 'progress.milestones'])
             ->whereNull('parent_id')
             ->where('status', 'approved')
             ->where('industry_number', Project::RAILWAY_INDUSTRY_NUMBER)
@@ -120,6 +120,7 @@ class MapController extends Controller
                 'occupancy_rate' => $project->occupancy_rate,
                 'railway_lines' => $project->railway_lines ?? [],
                 'districts' => $project->districts->pluck('name')->toArray(),
+                'progress' => $project->progress ? $project->progress->toMapSummary() : null,
                 'industrial' => $project->industrialProjects->map(function ($industrialProject) {
                     return [
                         'id' => $industrialProject->id,

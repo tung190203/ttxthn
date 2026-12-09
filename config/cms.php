@@ -136,6 +136,10 @@ return [
                         'social' => [
                             'title' => 'Mạng xã hội',
                             'route' => 'backend_setting_social'
+                        ],
+                        'progress_template' => [
+                            'title' => 'Bộ mốc tiến độ mặc định',
+                            'route' => 'backend_setting_progress_template'
                         ]
                     ]
                 ],

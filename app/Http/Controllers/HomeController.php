@@ -367,7 +367,7 @@ class HomeController extends Controller
             ->get();
 
         $availableLocales = config('app.available_locales', ['vi', 'en']);
-        $project = Project::with(['type', 'industry', 'districts', 'plan'])
+        $project = Project::with(['type', 'industry', 'districts', 'plan', 'progress.milestones.items'])
             ->where(function ($query) use ($slug, $locate, $availableLocales) {
                 $query->where("slug->{$locate}", $slug);
                 foreach ($availableLocales as $loc) {
@@ -461,12 +461,18 @@ class HomeController extends Controller
                 ->exists();
         }
 
+        $projectProgress = null;
+        if ($project->progress && $project->progress->enabled && $project->progress->milestones->isNotEmpty()) {
+            $projectProgress = $project->progress->toPublicArray($locate);
+        }
+
         return view('frontend.home.project_detail', compact(
             'setting',
             'list_post_popular',
             'preferential',
             'posts',
             'project',
+            'projectProgress',
             'backUrl',
             'backLabel',
             'isBookmarked'
