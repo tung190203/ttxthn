@@ -89,6 +89,22 @@
                     </div>
                 </div>
             </div>
+            @if($project->exists && \Illuminate\Support\Facades\Gate::allows('project/edit', $project))
+                <ul class="nav nav-tabs mb-0" id="projectMainTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active font-weight-bold" data-toggle="tab" href="#project-tab-info" role="tab">
+                            <i class="fas fa-info-circle mr-1"></i> Thông tin dự án
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link font-weight-bold" data-toggle="tab" href="#project-tab-progress" role="tab">
+                            <i class="fas fa-tasks mr-1"></i> Tiến độ dự án
+                        </a>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="project-tab-info" role="tabpanel">
+            @endif
             <div class="card card-primary">
                 <form action="{{ route('backend_project_save', $project) }}" method="post" enctype="multipart/form-data"
                     class="form-horizontal" id="formDataGrid">
@@ -299,6 +315,17 @@
                     </div>
                 </form>
             </div>
+            @if($project->exists && \Illuminate\Support\Facades\Gate::allows('project/edit', $project))
+                    </div>
+                    <div class="tab-pane fade" id="project-tab-progress" role="tabpanel">
+                        <div class="card card-primary">
+                            <div class="card-body">
+                                @include('backend.project.partials._progress_tab', ['project' => $project])
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     </section>

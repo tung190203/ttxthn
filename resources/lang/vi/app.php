@@ -327,4 +327,20 @@ return [
     'noti_badge_guide_new' => 'Cẩm nang đầu tư mới',
     'noti_guide_subtitle' => 'Văn bản & Quy trình hướng dẫn xúc tiến đầu tư',
     'noti_guide_summary' => 'Tài liệu hướng dẫn quy trình, thủ tục dành cho nhà đầu tư',
+
+    // Module Tiến độ dự án
+    'project_progress' => 'Tiến độ dự án',
+    'progress_in_progress_label' => 'Đang triển khai:',
+    'progress_updated_at' => 'Cập nhật:',
+    'progress_note_label' => 'Thuyết minh tiến độ:',
+    'progress_milestones_label' => 'Các mốc tiến độ:',
+    'progress_status_done' => 'Hoàn thành',
+    'progress_status_doing' => 'Đang triển khai',
+    'progress_status_todo' => 'Chưa bắt đầu',
+    'progress_milestone_prefix' => 'Mốc',
+    'progress_working_on' => 'Đang làm:',
+    'progress_no_items' => 'Chưa có nội dung cập nhật cho mốc này.',
+    'progress_click_hint' => 'Bấm vào từng mốc để xem nội dung con.',
+    'progress_view_btn' => 'Xem tiến độ',
+    'progress_more_milestones' => '+:count mốc khác',
 ];

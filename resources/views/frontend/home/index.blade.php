@@ -5242,7 +5242,7 @@ function createProjectPopupContent(loc) {
     if (tourUrl) {
         if (tourUrl !== 'null' && tourUrl.trim() !== '') {
             tourButtonHtml =
-                `<a href="${tourUrl}" target="_blank" class="btn btn-sm btn-secondary text-white">{{ __('app.virtual_tour') }}</a>`;
+                `<a href="${tourUrl}" target="_blank" class="btn btn-sm btn-secondary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.virtual_tour') }}</a>`;
         }
     }
 
@@ -5275,8 +5275,57 @@ function createProjectPopupContent(loc) {
     else if (loc.is_invest == 2) investStatusHtml = '{{ __('app.status') }}: {{ __('app.projects_proposed') }}<br>';
     else investStatusHtml = '{{ __('app.status') }}: {{ __('app.projects_calling_for_investment') }}<br>';
 
+    // Khối Tiến độ dự án trong popup bản đồ (mục 4 — không hiển thị %, không hiện thuyết minh/nội dung con)
+    let progressHtml = '';
+    let progressButtonHtml = '';
+    if (loc.progress && Array.isArray(loc.progress.statuses) && loc.progress.statuses.length > 0) {
+        const escapePopupHtml = (str) => String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+        const colorMap = { done: '#16A34A', doing: '#F59E0B', todo: '#E2E8F0' };
+        const segmentsHtml = loc.progress.statuses.map((st) => {
+            const bg = colorMap[st] || '#E2E8F0';
+            return `<span style="flex:1; height:9px; border-radius:3px; background:${bg}; display:block;"></span>`;
+        }).join('');
+
+        let doingHtml = '';
+        const doingList = Array.isArray(loc.progress.doing) ? loc.progress.doing : [];
+        if (doingList.length > 0) {
+            const visibleDoing = doingList.slice(0, 2);
+            const lines = visibleDoing.map((d) => {
+                const nameText = escapePopupHtml(d.name);
+                const expText = escapePopupHtml(d.explanation);
+                return `<div style="font-size:11.5px; line-height:1.4; color:#334155; margin-top:4px;">` +
+                    `<span style="color:#B45309; font-weight:700;">● ${nameText}:</span> ${expText}</div>`;
+            }).join('');
+
+            let moreHtml = '';
+            if (doingList.length > 2) {
+                const extraCount = doingList.length - 2;
+                const moreTpl = @json(__('app.progress_more_milestones', ['count' => '__COUNT__']));
+                moreHtml = `<div style="font-size:11px; color:#64748B; margin-top:3px; font-weight:600;">${escapePopupHtml(moreTpl.replace('__COUNT__', extraCount))}</div>`;
+            }
+            doingHtml = `<div style="margin-top:6px;">${lines}${moreHtml}</div>`;
+        }
+
+        progressHtml = `
+            <div style="margin-top:8px; padding-top:8px; border-top:1px solid #E2E8F0;">
+                <div style="font-size:12px; font-weight:700; color:#0F172A; margin-bottom:6px;">{{ __('app.project_progress') }}</div>
+                <div style="display:flex; gap:3px; width:100%;">${segmentsHtml}</div>
+                ${doingHtml}
+            </div>
+        `;
+
+        const progressUrl = detailUrl ? `${detailUrl.split('#')[0]}#tien-do` : '#tien-do';
+        progressButtonHtml = `<a href="${progressUrl}" target="_blank" class="btn btn-sm" style="background:#ffffff; color:#2967FF; border:1px solid #2967FF; font-weight:600; font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.progress_view_btn') }}</a>`;
+    }
+
     return `
-                <div class='info-box' style="max-width:250px;">
+                <div class='info-box' style="min-width:270px; max-width:295px;">
                     <img src="${imageUrl}" alt="${loc.name}" style="width:100%; height:120px; object-fit:cover; border-radius:6px; margin-bottom:8px;">
                     <strong>${loc.name}</strong><br>
                     {{ __('app.investment_form') }}: ${getTypeName(loc.type_number)}<br>
@@ -5285,9 +5334,11 @@ function createProjectPopupContent(loc) {
                     ${areaHtml}
                     ${occupancyHtml}
                     ${investStatusHtml}
-                    <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
+                    ${progressHtml}
+                    <div style="margin-top:10px; display:flex; flex-wrap:nowrap; gap:5px; justify-content:flex-end;">
+                        ${progressButtonHtml}
                         ${tourButtonHtml}
-                        <a href="${detailUrl}" target="_blank" class="btn btn-sm btn-primary text-white">{{ __('app.information') }}</a>
+                        <a href="${detailUrl}" target="_blank" class="btn btn-sm btn-primary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.information') }}</a>
                     </div>
                 </div>
             `;

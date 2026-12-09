@@ -7,6 +7,7 @@ use App\Http\Controllers\Backend\PopupController;
 use App\Http\Controllers\Backend\PostController;
 use App\Http\Controllers\Backend\FileManagerController;
 use App\Http\Controllers\Backend\ProjectController;
+use App\Http\Controllers\ProjectProgressController;
 use App\Http\Controllers\Backend\SettingController;
 use App\Http\Controllers\Backend\ChatbotAdminController;
 use App\Http\Controllers\Backend\UserController;
@@ -136,6 +137,7 @@ Route::localized(function () {
             Route::get('/payment', [SettingController::class, 'payment'])->name('backend_setting_payment');
             Route::get('/social', [SettingController::class, 'social'])->name('backend_setting_social');
             Route::get('/seo', [SettingController::class, 'seo'])->name('backend_setting_seo');
+            Route::get('/progress-template', [ProjectProgressController::class, 'templatePage'])->name('backend_setting_progress_template');
             Route::get('/chatbot', [SettingController::class, 'chatbot'])->name('backend_setting_chatbot');
             Route::get('/chatbot/basic', [SettingController::class, 'chatbotBasic'])->name('backend_chatbot_basic');
             Route::get('/chatbot/sync', [SettingController::class, 'chatbotSync'])->name('backend_chatbot_sync');
@@ -221,6 +223,8 @@ Route::localized(function () {
             Route::post('/approve/{project}', [ProjectController::class, 'approve'])->name('backend_project_approve');
             Route::post('/reject/{project}', [ProjectController::class, 'reject'])->name('backend_project_reject');
             Route::get('/export', [ProjectController::class, 'exportCsv'])->name('backend_project_export');
+            Route::get('/{id}/progress', [ProjectProgressController::class, 'cmsShow'])->name('backend_project_progress_show');
+            Route::put('/{id}/progress', [ProjectProgressController::class, 'cmsUpdate'])->name('backend_project_progress_update');
         });
 
         Route::prefix('vrtour')->group(function () {
@@ -295,4 +299,12 @@ Route::localized(function () {
 Route::middleware(['auth', 'can:file_manager'])->group(function () {
     Route::any('/ckfinder/connector', '\CKSource\CKFinderBridge\Controller\CKFinderController@requestAction')->name('ckfinder_connector');
     Route::any('/ckfinder/browser', '\CKSource\CKFinderBridge\Controller\CKFinderController@browserAction')->name('ckfinder_browser');
+});
+
+// CMS Progress APIs (khớp đường dẫn spec /cms/api/... và dùng chung session auth CMS)
+Route::middleware(['web', 'auth'])->prefix('cms/api')->group(function () {
+    Route::get('/projects/{id}/progress', [ProjectProgressController::class, 'cmsShow'])->name('cms_api_project_progress_show');
+    Route::put('/projects/{id}/progress', [ProjectProgressController::class, 'cmsUpdate'])->name('cms_api_project_progress_update');
+    Route::get('/progress-template', [ProjectProgressController::class, 'getTemplate'])->name('cms_api_progress_template_get');
+    Route::put('/progress-template', [ProjectProgressController::class, 'updateTemplate'])->name('cms_api_progress_template_update');
 });

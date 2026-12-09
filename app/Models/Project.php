@@ -191,6 +191,18 @@ class Project extends Model
         return $this->hasOne(Plan::class, 'vrtour_id', 'id');
     }
 
+    public function progress()
+    {
+        return $this->hasOne(ProjectProgress::class, 'project_id', 'id');
+    }
+
+    public function milestones()
+    {
+        return $this->hasMany(ProjectMilestone::class, 'project_id', 'id')
+            ->orderBy('order', 'asc')
+            ->orderBy('id', 'asc');
+    }
+
     public function industrialProjects()
     {
         return $this->hasMany(IndustrialProject::class);
