@@ -72,6 +72,15 @@ class ContactController extends Controller
         return view('backend.contact.index', compact('contacts', 'industries', 'filter', 'stats'));
     }
 
+    public function show(Contact $contact)
+    {
+        $this->authorizeAction('contact');
+
+        $contact->load('projectIndustry');
+
+        return view('backend.contact.show', compact('contact'));
+    }
+
     public function toggleProcessed(Request $request, Contact $contact)
     {
         $this->authorizeAction('contact');
