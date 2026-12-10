@@ -117,7 +117,22 @@
                             <th style="min-width: 190px; white-space: nowrap;" class="text-nowrap">Email</th>
                             <th style="width: 125px; white-space: nowrap;" class="text-nowrap">Số điện thoại</th>
                             <th style="min-width: 240px; white-space: nowrap;" class="text-nowrap">Nội dung liên hệ</th>
-                            <th style="width: 155px; white-space: nowrap;" class="text-center text-nowrap">Tình trạng xử lý</th>
+                            <th style="width: 175px; white-space: nowrap;" class="text-center text-nowrap">
+                                @php
+                                    $allChecked = $contacts->count() > 0 && $contacts->every(fn ($c) => (bool) $c->is_processed);
+                                @endphp
+                                <div class="custom-control custom-checkbox d-inline-block" title="Tick để đánh dấu hoàn thành / chưa xử lý hàng loạt cho trang hiện tại">
+                                    <input type="checkbox"
+                                        class="custom-control-input"
+                                        id="js-toggle-processed-all"
+                                        data-url="{{ route('backend_contact_bulk_toggle_processed') }}"
+                                        {{ $allChecked ? 'checked' : '' }}
+                                        {{ $contacts->count() === 0 ? 'disabled' : '' }}>
+                                    <label class="custom-control-label font-weight-bold" for="js-toggle-processed-all" style="cursor: pointer;">
+                                        Tình trạng xử lý
+                                    </label>
+                                </div>
+                            </th>
                             <th style="width: 95px; white-space: nowrap;" class="text-center text-nowrap">Thao tác</th>
                         </tr>
                     </thead>
@@ -217,6 +232,82 @@
 @section('script')
 <script>
     $(document).ready(function () {
+        function syncSelectAllState() {
+            const $items = $('.js-toggle-processed');
+            const total = $items.length;
+            const checked = $items.filter(':checked').length;
+            const $all = $('#js-toggle-processed-all');
+            $all.prop('checked', total > 0 && checked === total);
+            $all.prop('indeterminate', checked > 0 && checked < total);
+        }
+
+        function updateRowUI($row, isProcessed, processedAt) {
+            const $label = $row.find('.js-status-label');
+            const $time = $row.find('.js-processed-at');
+            $row.find('.js-toggle-processed').prop('checked', !!isProcessed);
+
+            if (isProcessed) {
+                $row.addClass('table-success');
+                $label.removeClass('text-muted').addClass('text-success font-weight-bold').text('Đã xử lý');
+                $time.text(processedAt || '');
+            } else {
+                $row.removeClass('table-success');
+                $label.removeClass('text-success font-weight-bold').addClass('text-muted').text('Chưa xử lý');
+                $time.text('');
+            }
+        }
+
+        syncSelectAllState();
+
+        // Tick hàng loạt trên tiêu đề cột
+        $('#js-toggle-processed-all').on('change', function () {
+            const $all = $(this);
+            const url = $all.data('url');
+            const isProcessed = $all.is(':checked') ? 1 : 0;
+            const $items = $('.js-toggle-processed');
+            const ids = $items.map(function () { return $(this).data('id'); }).get();
+
+            if (ids.length === 0) return;
+
+            $all.prop('disabled', true);
+            $items.prop('disabled', true);
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    ids: ids,
+                    is_processed: isProcessed
+                },
+                success: function (res) {
+                    if (res && res.success) {
+                        $items.each(function () {
+                            const id = $(this).data('id');
+                            updateRowUI($('#contact-row-' + id), res.is_processed, res.processed_at);
+                        });
+
+                        if (res.stats) {
+                            $('#stat-total').text(res.stats.total);
+                            $('#stat-processed').text(res.stats.processed);
+                            $('#stat-unprocessed').text(res.stats.unprocessed);
+                        }
+                        syncSelectAllState();
+                    }
+                },
+                error: function () {
+                    $all.prop('checked', !isProcessed);
+                    syncSelectAllState();
+                    alert('Cập nhật hàng loạt thất bại. Vui lòng thử lại.');
+                },
+                complete: function () {
+                    $all.prop('disabled', false);
+                    $items.prop('disabled', false);
+                }
+            });
+        });
+
+        // Tick từng dòng
         $(document).on('change', '.js-toggle-processed', function () {
             const $checkbox = $(this);
             const id = $checkbox.data('id');
@@ -235,28 +326,19 @@
                 },
                 success: function (res) {
                     if (res && res.success) {
-                        const $label = $row.find('.js-status-label');
-                        const $time = $row.find('.js-processed-at');
-
-                        if (res.is_processed) {
-                            $row.addClass('table-success');
-                            $label.removeClass('text-muted').addClass('text-success font-weight-bold').text('Đã xử lý');
-                            $time.text(res.processed_at || '');
-                        } else {
-                            $row.removeClass('table-success');
-                            $label.removeClass('text-success font-weight-bold').addClass('text-muted').text('Chưa xử lý');
-                            $time.text('');
-                        }
+                        updateRowUI($row, res.is_processed, res.processed_at);
 
                         if (res.stats) {
                             $('#stat-total').text(res.stats.total);
                             $('#stat-processed').text(res.stats.processed);
                             $('#stat-unprocessed').text(res.stats.unprocessed);
                         }
+                        syncSelectAllState();
                     }
                 },
                 error: function () {
                     $checkbox.prop('checked', !isProcessed);
+                    syncSelectAllState();
                     alert('Cập nhật tình trạng xử lý thất bại. Vui lòng thử lại.');
                 },
                 complete: function () {

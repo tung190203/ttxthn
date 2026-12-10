@@ -96,6 +96,7 @@ Route::localized(function () {
             Route::get('/show/{contact}', [ContactController::class, 'show'])->name('backend_contact_show');
             Route::get('/export', [ContactController::class, 'export'])->name('backend_contact_export');
             Route::post('/toggle-processed/{contact}', [ContactController::class, 'toggleProcessed'])->name('backend_contact_toggle_processed');
+            Route::post('/bulk-toggle-processed', [ContactController::class, 'bulkToggleProcessed'])->name('backend_contact_bulk_toggle_processed');
             Route::get('/delete/{id}', [ContactController::class, 'delete'])->name('backend_contact_delete');
         });
 

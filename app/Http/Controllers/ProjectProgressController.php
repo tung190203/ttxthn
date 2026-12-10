@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 class ProjectProgressController extends Controller
 {
@@ -77,6 +78,12 @@ class ProjectProgressController extends Controller
         $progress = ProjectProgress::with(['milestones.items', 'updater'])
             ->where('project_id', $project->id)
             ->first();
+
+        if (!$progress && $project->parent_id) {
+            $progress = ProjectProgress::with(['milestones.items', 'updater'])
+                ->where('project_id', $project->parent_id)
+                ->first();
+        }
 
         $templates = ProgressTemplate::orderBy('order', 'asc')
             ->orderBy('id', 'asc')
@@ -335,12 +342,77 @@ class ProjectProgressController extends Controller
             }
         }
 
-        $userId = auth('web')->id();
+        $user = auth('web')->user();
+        $userId = $user ? $user->id : null;
+        $isSuperAdmin = $user && (bool) $user->is_super_admin;
         $now = now();
 
-        DB::transaction(function () use ($project, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $existing, $milestoneChanges, $request) {
+        // Xác định dự án đích theo đúng luồng phê duyệt:
+        // - Super Admin: xuất bản trực tiếp lên bản chính
+        // - Tài khoản thường (nhóm quản lý dự án...): lưu vào bản nháp (pending) để chờ duyệt, không xuất bản thẳng lên web
+        $targetProject = $project;
+        $createdNewDraft = false;
+
+        if ($isSuperAdmin) {
+            if ($project->parent_id) {
+                $targetProject = Project::withoutGlobalScopes()->find($project->parent_id) ?? $project;
+            }
+        } else {
+            if ($project->status === 'approved' && !$project->is_draft) {
+                $draft = $project->draft;
+                if (!$draft) {
+                    $locales = config('app.locales', ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh']);
+                    $draft = $project->replicate();
+                    $draft->parent_id = $project->id;
+                    $draft->is_draft = true;
+
+                    $draftSlugTranslations = [];
+                    foreach (array_keys($locales) as $loc) {
+                        $baseSlug = $project->getTranslation('slug', $loc, false)
+                            ?: Str::slug((string) $project->getTranslation('name', $loc, false));
+                        if (!Str::endsWith($baseSlug, '-draft')) {
+                            $baseSlug .= '-draft';
+                        }
+                        $slug = $baseSlug;
+                        $counter = 1;
+                        while (Project::withoutGlobalScopes()->where("slug->{$loc}", $slug)->exists()) {
+                            $slug = $baseSlug . '-' . $counter++;
+                        }
+                        $draftSlugTranslations[$loc] = $slug;
+                    }
+                    $draft->setTranslations('slug', $draftSlugTranslations);
+                    $createdNewDraft = true;
+                }
+
+                $draft->status = 'pending';
+                $draft->approval_level = $user && $user->is_approve ? 1 : 0;
+                $draft->save();
+
+                if ($createdNewDraft) {
+                    $draft->districts()->sync($project->districts()->pluck('districts.id')->all());
+                    if ($user && $user->group && Gate::allows('project/add')) {
+                        $group = $user->group;
+                        $projectScope = $group->project_scope ?? [];
+                        if (!in_array($draft->id, $projectScope)) {
+                            $projectScope[] = $draft->id;
+                            $group->project_scope = $projectScope;
+                            $group->save();
+                        }
+                    }
+                }
+
+                $targetProject = $draft;
+            } else {
+                $project->status = 'pending';
+                $project->approval_level = $user && $user->is_approve ? 1 : 0;
+                $project->save();
+                $targetProject = $project;
+            }
+        }
+
+        DB::transaction(function () use ($targetProject, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $existing, $milestoneChanges, $request, $isSuperAdmin) {
             $progress = ProjectProgress::updateOrCreate(
-                ['project_id' => $project->id],
+                ['project_id' => $targetProject->id],
                 [
                     'enabled'      => $enabled,
                     'note'         => ['vi' => $noteVi, 'en' => $noteEn],
@@ -351,11 +423,11 @@ class ProjectProgressController extends Controller
             $progress->touch();
 
             // Thay thế danh sách mốc & nội dung con theo thứ tự mới
-            ProjectMilestone::where('project_id', $project->id)->delete();
+            ProjectMilestone::where('project_id', $targetProject->id)->delete();
 
             foreach ($cleanMilestones as $cm) {
                 $milestone = ProjectMilestone::create([
-                    'project_id'  => $project->id,
+                    'project_id'  => $targetProject->id,
                     'order'       => $cm['order'],
                     'is_visible'  => $cm['is_visible'],
                     'name'        => $cm['name'],
@@ -377,9 +449,9 @@ class ProjectProgressController extends Controller
             // Ghi nhật ký thay đổi tiến độ (mục 6.2)
             AuditLog::create([
                 'user_id'    => $userId,
-                'action'     => 'update_progress',
+                'action'     => $isSuperAdmin ? 'update_progress' : 'submit_progress_for_approval',
                 'model_type' => Project::class,
-                'model_id'   => $project->id,
+                'model_id'   => $targetProject->id,
                 'changes'    => [
                     'enabled_from'      => $existing ? (bool) $existing->enabled : false,
                     'enabled_to'        => $enabled,
@@ -390,8 +462,8 @@ class ProjectProgressController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            // Ghi Spatie ActivityLog khi tiến độ được bật để đồng bộ Nhật ký hoạt động & popup thông báo đẩy
-            if ($enabled && function_exists('activity')) {
+            // Chỉ ghi Spatie ActivityLog (để lên popup thông báo đẩy ngoài web) khi Super Admin xuất bản trực tiếp
+            if ($isSuperAdmin && $enabled && function_exists('activity')) {
                 $changedNames = collect($milestoneChanges)
                     ->pluck('name')
                     ->filter()
@@ -402,7 +474,7 @@ class ProjectProgressController extends Controller
                     : 'Cập nhật tiến độ dự án';
 
                 activity()
-                    ->performedOn($project)
+                    ->performedOn($targetProject)
                     ->causedBy(auth('web')->user())
                     ->event('updated')
                     ->withProperties([
@@ -417,17 +489,113 @@ class ProjectProgressController extends Controller
             }
         });
 
-        self::clearCache($project->id);
+        self::clearCache($targetProject->id);
 
         $fresh = ProjectProgress::with(['milestones.items', 'updater'])
-            ->where('project_id', $project->id)
+            ->where('project_id', $targetProject->id)
             ->first();
 
         return response()->json([
-            'success' => true,
-            'message' => 'Đã lưu và xuất bản tiến độ dự án thành công.',
-            'data'    => $fresh->toCmsArray(),
+            'success'          => true,
+            'pending_approval' => !$isSuperAdmin,
+            'draft_project_id' => !$isSuperAdmin ? $targetProject->id : null,
+            'redirect_url'     => (!$isSuperAdmin && $targetProject->id !== $project->id)
+                ? route('backend_project_edit', $targetProject->id)
+                : null,
+            'message'          => $isSuperAdmin
+                ? 'Đã lưu và xuất bản tiến độ dự án thành công.'
+                : 'Đã lưu tiến độ và gửi yêu cầu phê duyệt! Thay đổi sẽ hiển thị trên website sau khi được duyệt.',
+            'data'             => $fresh->toCmsArray(),
         ]);
+    }
+
+    /**
+     * Gộp tiến độ dự án từ bản nháp sang bản chính khi Super Admin phê duyệt dự án.
+     */
+    public static function mergeDraftProgressIntoParent(Project $draft, Project $parent): bool
+    {
+        $draftProgress = ProjectProgress::with(['milestones.items'])
+            ->where('project_id', $draft->id)
+            ->first();
+
+        if (!$draftProgress) {
+            return false;
+        }
+
+        $now = now();
+
+        DB::transaction(function () use ($draft, $parent, $draftProgress, $now) {
+            $noteVi = (string) ($draftProgress->getTranslation('note', 'vi', false) ?? '');
+            $noteEn = (string) ($draftProgress->getTranslation('note', 'en', false) ?? '');
+
+            $parentProgress = ProjectProgress::updateOrCreate(
+                ['project_id' => $parent->id],
+                [
+                    'enabled'      => (bool) $draftProgress->enabled,
+                    'note'         => ['vi' => $noteVi, 'en' => $noteEn],
+                    'updated_by'   => $draftProgress->updated_by ?: auth('web')->id(),
+                    'published_at' => $now,
+                ]
+            );
+            $parentProgress->touch();
+
+            ProjectMilestone::where('project_id', $parent->id)->delete();
+
+            foreach ($draftProgress->milestones as $dm) {
+                $newMilestone = ProjectMilestone::create([
+                    'project_id'  => $parent->id,
+                    'order'       => $dm->order,
+                    'is_visible'  => $dm->is_visible,
+                    'name'        => [
+                        'vi' => (string) ($dm->getTranslation('name', 'vi', false) ?? ''),
+                        'en' => (string) ($dm->getTranslation('name', 'en', false) ?? ''),
+                    ],
+                    'status'      => $dm->status,
+                    'explanation' => [
+                        'vi' => (string) ($dm->getTranslation('explanation', 'vi', false) ?? ''),
+                        'en' => (string) ($dm->getTranslation('explanation', 'en', false) ?? ''),
+                    ],
+                ]);
+
+                foreach ($dm->items as $di) {
+                    MilestoneItem::create([
+                        'milestone_id' => $newMilestone->id,
+                        'order'        => $di->order,
+                        'content'      => [
+                            'vi' => (string) ($di->getTranslation('content', 'vi', false) ?? ''),
+                            'en' => (string) ($di->getTranslation('content', 'en', false) ?? ''),
+                        ],
+                        'time_label'   => $di->time_label,
+                        'status'       => $di->status,
+                    ]);
+                }
+            }
+
+            // Xoá tiến độ gắn với bản nháp sau khi đã gộp sang bản chính
+            ProjectMilestone::where('project_id', $draft->id)->delete();
+            $draftProgress->delete();
+
+            if ($parentProgress->enabled && function_exists('activity')) {
+                activity()
+                    ->performedOn($parent)
+                    ->causedBy(auth('web')->user())
+                    ->event('updated')
+                    ->withProperties([
+                        'attributes' => [
+                            'project_progress' => 'Đã duyệt cập nhật tiến độ dự án',
+                        ],
+                        'old' => [
+                            'project_progress' => '',
+                        ],
+                    ])
+                    ->log('updated');
+            }
+        });
+
+        self::clearCache($parent->id);
+        self::clearCache($draft->id);
+
+        return true;
     }
 
     /**
