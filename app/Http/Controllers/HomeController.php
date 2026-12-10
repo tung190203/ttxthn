@@ -384,10 +384,10 @@ class HomeController extends Controller
             $project->views_month_code = $currentMonth;
         }
         
-        // Tăng tổng lượt xem
+        // Tăng tổng lượt xem (không cập nhật updated_at và không ghi activity log)
         $project->views_month += 1;
         $project->view_num += 1;
-        $project->save();            
+        Project::withoutTimestamps(fn () => $project->saveQuietly());
 
         // Log view history if guest is logged in
         if (auth('guest')->check()) {

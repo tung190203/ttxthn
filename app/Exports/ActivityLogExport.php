@@ -24,7 +24,18 @@ class ActivityLogExport implements FromCollection, WithHeadings, WithMapping, Sh
 
     public function collection()
     {
-        $query = Activity::with(['causer', 'subject'])->whereNotNull('causer_id');
+        $query = Activity::with(['causer', 'subject'])
+            ->whereNotNull('causer_id')
+            ->where(function ($q) {
+                $q->where('event', '!=', 'updated')
+                  ->orWhere(function ($sub) {
+                      $sub->whereNotNull('properties')
+                          ->where('properties', '!=', '[]')
+                          ->where('properties', '!=', '{}')
+                          ->where('properties', '!=', '{"attributes":[],"old":[]}')
+                          ->where('properties', '!=', '{"old":[],"attributes":[]}');
+                  });
+            });
         
         if ($this->months != 0 && $this->months !== null) {
             $cutoffDate = now()->subMonths($this->months);

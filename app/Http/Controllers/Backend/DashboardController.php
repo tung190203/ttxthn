@@ -383,6 +383,16 @@ class DashboardController extends Controller
                                 ->where('properties', 'not like', '%"status_approve":"draft"%');
                           });
                 })
+                ->where(function ($query) {
+                    $query->where('event', '!=', 'updated')
+                          ->orWhere(function ($q) {
+                              $q->whereNotNull('properties')
+                                ->where('properties', '!=', '[]')
+                                ->where('properties', '!=', '{}')
+                                ->where('properties', '!=', '{"attributes":[],"old":[]}')
+                                ->where('properties', '!=', '{"old":[],"attributes":[]}');
+                          });
+                })
                 ->paginate(10, ['*'], 'activity_page')
                 ->appends($request->all());
 
