@@ -1081,7 +1081,6 @@
                     <div class="pj-progress-legend">
                         <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--done"></span>{{ __('app.progress_status_done') }}</span>
                         <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--doing"></span>{{ __('app.progress_status_doing') }}</span>
-                        <span class="pj-progress-legend__item"><span class="pj-dot pj-dot--todo"></span>{{ __('app.progress_status_todo') }}</span>
                     </div>
 
                     {{-- Ô chi tiết mốc đang chọn --}}
