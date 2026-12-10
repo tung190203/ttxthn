@@ -250,8 +250,11 @@
                 <button type="button" class="btn btn-outline-secondary active" data-prog-lang="vi">Tiếng Việt</button>
                 <button type="button" class="btn btn-outline-secondary" data-prog-lang="en">Tiếng Anh</button>
             </div>
+            @php
+                $isProgressSuperAdmin = auth('web')->check() && auth('web')->user()->is_super_admin;
+            @endphp
             <button type="button" class="btn btn-primary btn-sm font-weight-bold" id="cmsProgSaveBtn">
-                <i class="fas fa-save mr-1"></i> Lưu &amp; xuất bản
+                <i class="fas fa-save mr-1"></i> {{ $isProgressSuperAdmin ? 'Lưu & xuất bản' : 'Lưu & gửi duyệt' }}
             </button>
         </div>
     </div>
@@ -907,7 +910,13 @@
             renderNote();
             renderMilestoneList();
             renderEditor();
-            showAlert('success', json.message || 'Đã lưu và xuất bản tiến độ dự án thành công.');
+            showAlert('success', json.message || 'Đã lưu tiến độ dự án thành công.');
+
+            if (json.redirect_url) {
+                setTimeout(() => {
+                    window.location.href = json.redirect_url;
+                }, 900);
+            }
         } catch (err) {
             showAlert('danger', 'Lỗi kết nối khi lưu tiến độ dự án.');
         } finally {

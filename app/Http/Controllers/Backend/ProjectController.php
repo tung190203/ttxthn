@@ -581,9 +581,10 @@ class ProjectController extends Controller
                         $mainProject->districts()->detach();
                     }
 
-                    // Xoá toàn bộ nháp cũ
+                    // Xoá toàn bộ nháp cũ (gộp tiến độ từ nháp sang bản chính nếu có)
                     $drafts = Project::where('parent_id', $mainProject->id)->get();
                     foreach ($drafts as $draft) {
+                        \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($draft, $mainProject);
                         $this->removeProjectFromScope($draft->id);
                         $draft->delete();
                     }
@@ -735,6 +736,9 @@ class ProjectController extends Controller
                 if ($parent) {
                     $draftData = $project->toArray();
                     $draftDistricts = $project->districts->pluck('id')->toArray();
+
+                    // Gộp tiến độ dự án từ bản nháp sang bản chính trước khi xóa nháp
+                    \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($project, $parent);
 
                     $this->removeProjectFromScope($project->id);
                     $project->delete();

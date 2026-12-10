@@ -105,6 +105,36 @@ class ContactController extends Controller
         ]);
     }
 
+    public function bulkToggleProcessed(Request $request)
+    {
+        $this->authorizeAction('contact');
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:contacts,id',
+            'is_processed' => 'required|boolean',
+        ]);
+
+        $isProcessed = (bool) $validated['is_processed'];
+        $processedAt = $isProcessed ? now() : null;
+
+        Contact::whereIn('id', $validated['ids'])->update([
+            'is_processed' => $isProcessed,
+            'processed_at' => $processedAt,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'is_processed' => $isProcessed,
+            'processed_at' => $processedAt ? $processedAt->format('d/m/Y H:i') : null,
+            'stats' => [
+                'total' => Contact::count(),
+                'processed' => Contact::where('is_processed', true)->count(),
+                'unprocessed' => Contact::where('is_processed', false)->count(),
+            ],
+        ]);
+    }
+
     public function export(Request $request)
     {
         $this->authorizeAction('contact');
