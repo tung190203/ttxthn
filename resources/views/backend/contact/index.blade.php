@@ -111,15 +111,15 @@
                 <table class="table table-bordered table-hover table-striped mb-0">
                     <thead class="thead-light">
                         <tr>
-                            <th style="width: 135px;" class="text-nowrap">Thời gian nhận</th>
-                            <th style="width: 180px;">Lĩnh vực quan tâm</th>
-                            <th style="width: 165px;">Họ và tên</th>
-                            <th style="width: 200px;">Email</th>
-                            <th style="width: 125px;" class="text-nowrap">Số điện thoại</th>
-                            <th>Nội dung liên hệ</th>
-                            <th style="width: 155px;" class="text-center text-nowrap">Tình trạng xử lý</th>
+                            <th style="width: 135px; white-space: nowrap;" class="text-nowrap">Thời gian nhận</th>
+                            <th style="min-width: 155px; white-space: nowrap;" class="text-nowrap">Lĩnh vực quan tâm</th>
+                            <th style="min-width: 165px; white-space: nowrap;" class="text-nowrap">Họ và tên</th>
+                            <th style="min-width: 190px; white-space: nowrap;" class="text-nowrap">Email</th>
+                            <th style="width: 125px; white-space: nowrap;" class="text-nowrap">Số điện thoại</th>
+                            <th style="min-width: 240px; white-space: nowrap;" class="text-nowrap">Nội dung liên hệ</th>
+                            <th style="width: 155px; white-space: nowrap;" class="text-center text-nowrap">Tình trạng xử lý</th>
                             @can('contact/delete')
-                                <th style="width: 65px;" class="text-center">Xóa</th>
+                                <th style="width: 65px; white-space: nowrap;" class="text-center text-nowrap">Xóa</th>
                             @endcan
                         </tr>
                     </thead>
