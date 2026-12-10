@@ -991,7 +991,13 @@ class HomeController extends Controller
         $guest = Auth::guard('guest')->user();
         $items = collect();
         $addedProjectIds = [];
-        $homeMapBaseUrl = route('home_page');
+        $homeMapBaseUrl = $locale === 'en' ? url('/en') : route('home_page');
+        $buildProjectDetailUrl = function ($p) use ($locale) {
+            $slug = $p->getTranslation('slug', $locale, false) ?: ($p->slug ?? 'untitled');
+            return $locale === 'en'
+                ? url('/en/project-detail/' . $slug)
+                : route('project_detail', ['slug' => $slug]);
+        };
 
         // Chỉ lấy các dữ liệu thực sự có biến động bởi quản trị viên trong vòng 30 ngày gần đây
         $since = now()->subDays(30);
@@ -1020,7 +1026,7 @@ class HomeController extends Controller
                     $info = $this->resolveProjectEventInfo($p, true, $latestLogsByProject[$p->id] ?? null);
                     $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
                     $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
-                    $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
+                    $detailUrl = $buildProjectDetailUrl($p);
                     $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
                     $isVrType = str_contains(mb_strtolower($info['badge'] ?? ''), 'vr');
                     $isProgressType = !empty($info['is_progress']);
@@ -1084,7 +1090,7 @@ class HomeController extends Controller
             $info = $this->resolveProjectEventInfo($p, false, $latestLogsByProject[$p->id] ?? null);
             $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
             $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
-            $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
+            $detailUrl = $buildProjectDetailUrl($p);
             $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
             $isVrType = str_contains(mb_strtolower($info['badge'] ?? ''), 'vr');
             $isProgressType = !empty($info['is_progress']);
@@ -1157,7 +1163,7 @@ class HomeController extends Controller
             $addedProjectIds[] = $p->id;
             $district = $p->districts->pluck('name')->first() ?? __('app.noti_hanoi_city');
             $vrUrl = $p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug]);
-            $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
+            $detailUrl = $buildProjectDetailUrl($p);
             $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
             $vrLog = $latestLogsByProject[$p->id] ?? null;
 
