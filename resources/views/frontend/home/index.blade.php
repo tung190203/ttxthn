@@ -5236,8 +5236,22 @@ function createDropIcon(bgColor = "#2f71ff", imgUrl = "") {
     });
 }
 
+function localizePopupUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+    const isEn = window.location.pathname === '/en' || window.location.pathname.startsWith('/en/') || document.documentElement.lang === 'en';
+    if (!isEn) return rawUrl;
+    try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.origin === window.location.origin && !parsed.pathname.startsWith('/en/') && parsed.pathname !== '/en') {
+            parsed.pathname = '/en' + (parsed.pathname.startsWith('/') ? parsed.pathname : '/' + parsed.pathname);
+            return parsed.toString();
+        }
+    } catch (e) {}
+    return rawUrl;
+}
+
 function createProjectPopupContent(loc) {
-    const detailUrl = loc.link;
+    const detailUrl = localizePopupUrl(loc.link);
     const tourUrl = loc.link_vrtour;
     let tourButtonHtml = '';
     if (tourUrl) {
