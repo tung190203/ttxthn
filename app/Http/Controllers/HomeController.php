@@ -237,7 +237,7 @@ class HomeController extends Controller
         ->toArray();
         $projects = Project::withRelations()->whereNull('parent_id')->where('status','approved')
             ->when($request->keyword, function ($query) use ($request) {
-                return $query->where("name", 'like', "%{$request->keyword}%");
+                return $query->searchByName($request->keyword);
             })            
             ->when($request->type_id, function ($query) use ($request) {
                 $query->where('type_number', $request->type_id);
@@ -745,7 +745,7 @@ class HomeController extends Controller
     {
         $setting = Setting::getAllSetting();
         $setting['menu_active'] = 'search';
-        $keyword = $request->input('keyword');
+        $keyword = \App\Supports\SearchQueryParser::normalizeKeyword($request->input('keyword'));
         $locale = app()->getLocale(); // lấy ngôn ngữ hiện tại
 
         if ($request->ajax() && $request->filled('ajax_type')) {
@@ -761,8 +761,8 @@ class HomeController extends Controller
             ->whereNull('parent_id')
             ->where('status_approve', 'approved')
             ->where('published_at', '<=', now())
-            ->when($keyword, function ($query, $keyword) use ($locale) {
-                return $query->where("name", 'like', "%{$keyword}%");
+            ->when($keyword, function ($query, $keyword) {
+                return $query->searchByName($keyword);
             })
             ->orderBy('published_at', 'desc')
             ->paginate($perPage, ['*'], 'post_page', $postPage)
@@ -786,8 +786,8 @@ class HomeController extends Controller
         $projects = Project::withRelations()
             ->whereNull('parent_id')
             ->where('status', 'approved')
-            ->when($keyword, function ($query, $keyword) use ($locale) {
-               return $query->where("name", 'like', "%{$keyword}%");
+            ->when($keyword, function ($query, $keyword) {
+                return $query->searchByName($keyword);
             })
             ->orderBy('updated_at', 'desc')
             ->paginate($perPage, ['*'], 'project_page', $projectPage)
@@ -813,8 +813,8 @@ class HomeController extends Controller
             ->whereNull('parent_id')
             ->where('status_approve', 'approved')
             ->where('published_at', '<=', now())
-            ->when($keyword, function ($query, $keyword) use ($locale) {
-                return $query->where("name", 'like', "%{$keyword}%");
+            ->when($keyword, function ($query, $keyword) {
+                return $query->searchByName($keyword);
             })
             ->orderBy('published_at', 'desc')
             ->paginate($perPage, ['*'], 'guide_page', $guidePage)
@@ -852,7 +852,7 @@ class HomeController extends Controller
             ->whereIn('industry_number', [6, 16]);
 
         if (!empty($keyword)) {
-            $query->where('name', 'like', '%' . $keyword . '%');
+            $query->searchByName($keyword);
         }
 
         $projects = $query->select('id', 'name', 'slug')
@@ -874,7 +874,7 @@ class HomeController extends Controller
 
     protected function ajaxSearch(Request $request)
     {
-        $keyword = $request->input('keyword');
+        $keyword = \App\Supports\SearchQueryParser::normalizeKeyword($request->input('keyword'));
         $ajax_type = $request->input('ajax_type');
         $perPage = 6;
         $locale = app()->getLocale();
@@ -907,18 +907,8 @@ class HomeController extends Controller
         }
 
         $results = $query
-            ->when($keyword, function ($q, $keyword) use ($ajax_type, $locale) {
-                if ($ajax_type === 'project') {
-                    // Project sử dụng JSON search như trong search() method
-                    $keyword = mb_strtolower($keyword);
-                    return $q->whereRaw(
-                        "LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, '$.\"{$locale}\"'))) LIKE ?",
-                        ["%{$keyword}%"]
-                    );
-                } else {
-                    // Post và Guide sử dụng JSON arrow syntax
-                    return $q->where("name->{$locale}", 'like', "%{$keyword}%");
-                }
+            ->when($keyword, function ($q, $keyword) {
+                return $q->searchByName($keyword);
             })
             ->orderBy($ajax_type == 'project' ? 'updated_at' : 'published_at', 'desc')
             ->paginate($perPage, ['*'], $ajax_type . '_page', $page)

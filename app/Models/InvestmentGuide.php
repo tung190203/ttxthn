@@ -18,6 +18,23 @@ class InvestmentGuide extends Model
 {
     use HasGlobalScopes, HasTranslations, LogsActivity;
 
+    public function scopeSearchByName($query, ?string $keyword)
+    {
+        $normalized = \App\Supports\SearchQueryParser::normalizeKeyword($keyword);
+        if ($normalized === '') {
+            return $query;
+        }
+
+        $like = '%' . mb_strtolower($normalized) . '%';
+        $col = $this->qualifyColumn('name');
+
+        return $query->where(function ($q) use ($col, $like) {
+            $q->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.vi'))) LIKE ?", [$like])
+                ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.en'))) LIKE ?", [$like])
+                ->orWhereRaw("LOWER({$col}) LIKE ?", [$like]);
+        });
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

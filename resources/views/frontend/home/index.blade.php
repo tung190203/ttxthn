@@ -423,13 +423,13 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                         <div class="pj-search__top">
                             <div class="pj-search__col">
                                 <div class="input-group">
-                                    <input class="form-control" type="text" id="searchInput"
+                                    <input class="form-control" type="text" id="searchInputMini"
                                         placeholder="{{ __('app.enter_project_name') }}">
                                     <div class="input-group-text"><i class="fal fa-lg fa-search"></i></div>
                                 </div>
                             </div>
                             <div class="pj-search__col">
-                            <button class="pj-search__btn" id="applyBtn" type="button">{{ __('app.search') }}</button>
+                            <button class="pj-search__btn" id="applyBtnMini" type="button">{{ __('app.search') }}</button>
                             </div>
                         </div>
                     </div>
@@ -5492,7 +5492,12 @@ function applyFiltersWithBounds() {
     const bounds = map.getBounds();
     const activeTab = $('#projectTabContent').css('display') === 'none' ? 'industrial' : 'project';
     const selectedDistrict = activeTab === 'industrial' ? $('#districtFilterSp').val() : $('#districtFilter').val();
-    const searchTerm = activeTab === 'industrial' ? $('#searchInputSp').val() : $('#searchInput').val();
+    const rawSearchTerm = activeTab === 'industrial' ? $('#searchInputSp').val() : $('#searchInput').val();
+    const searchTerm = String(rawSearchTerm || '')
+        .normalize('NFC')
+        .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+        .replace(/[\u00A0\s]+/g, ' ')
+        .trim();
     const priceRange = activeTab === 'industrial' ? $('#priceRangeSp').val() : $('#priceRange').val();
     const projectId = $('#project_id').val();
     const productType = $('#product_type').val();
@@ -5721,6 +5726,19 @@ $('#priceRangeSp').on("change", function() {
 $('#typeFilter, #districtFilter, #industryFilter').on("change", applyFiltersWithBounds);
 $('#project_id, #districtFilterSp, #product_type').on("change", applyFiltersWithBounds);
 $('#applyBtn,#applyBtnSp').on("click", applyFiltersWithBounds);
+$('#searchInput, #searchInputSp').on('keydown', function(e) {
+    if (e.key === 'Enter' || e.which === 13) {
+        e.preventDefault();
+        const cleaned = String($(this).val() || '')
+            .normalize('NFC')
+            .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+            .replace(/[\u00A0\s]+/g, ' ')
+            .trim();
+        $(this).val(cleaned);
+        $('#suggestionPopupSp').removeClass('active');
+        applyFiltersWithBounds();
+    }
+});
 
 // --- DROPDOWN QUẬN ---
 function renderDistrictDropdown(filtered = []) {
@@ -5906,16 +5924,44 @@ $(document).ready(function() {
         $('#projectTabContentMini').css('maxWidth', '70%');
     }
 
-    // Khi focus vào input bé → hiện cụm to
+    // Chuẩn hóa chuỗi tìm kiếm khi copy-paste (NFC, bỏ ký tự ẩn, gộp khoảng trắng)
+    function normalizeSearchInput(val) {
+        return String(val || '')
+            .normalize('NFC')
+            .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+            .replace(/[\u00A0\s]+/g, ' ')
+            .trim();
+    }
+
+    // Khi focus vào input bé → hiện cụm to và chuyển focus sang #searchInput
     $inputMini.on("focus", function() {
+        const miniVal = normalizeSearchInput($(this).val());
         $miniBox.hide();
         $fullBox.show();
 
         requestAnimationFrame(() => {
             $fullBox.addClass("show");
+            const $mainInput = $('#searchInput');
+            if (miniVal) {
+                $mainInput.val(miniVal);
+                $inputMini.val('');
+            }
+            $mainInput.trigger('focus');
         });
 
         ignoreNextDocClick = true;
+    });
+
+    // Đồng bộ nếu người dùng dán trực tiếp vào ô search (chống ký tự ẩn / NFD)
+    $('#searchInput, #searchInputSp').on('paste', function() {
+        const $el = $(this);
+        setTimeout(() => {
+            const cleaned = normalizeSearchInput($el.val());
+            if ($el.val() !== cleaned) {
+                $el.val(cleaned);
+            }
+            $el.trigger('input');
+        }, 0);
     });
 
     // Click ngoài → đóng cụm to, hiện lại cụm bé
@@ -6128,9 +6174,13 @@ $(document).ready(function() {
         });
     }
 
-    // Sự kiện khi gõ phím (Debounce)
-    $input.on('keyup', function() {
-        let keyword = $(this).val();
+    // Sự kiện khi gõ phím hoặc dán (Debounce)
+    $input.on('input', function() {
+        let keyword = String($(this).val() || '')
+            .normalize('NFC')
+            .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+            .replace(/[\u00A0\s]+/g, ' ')
+            .trim();
         clearTimeout(delayTimer);
 
         delayTimer = setTimeout(function() {
