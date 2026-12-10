@@ -3736,7 +3736,8 @@ window.portalFlyToProject = function(item) {
         has_occupancy_rate: item.has_occupancy_rate || false,
         occupancy_rate: item.occupancy_rate || 0,
         is_invest: (item.is_invest !== undefined) ? item.is_invest : 0,
-        boundary: item.boundary || null
+        boundary: item.boundary || null,
+        progress: item.progress || null
     };
 
     // 4. Đánh dấu đang focus dự án từ thông báo để tránh fitBounds kéo lệch camera
