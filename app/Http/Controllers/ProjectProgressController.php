@@ -390,13 +390,18 @@ class ProjectProgressController extends Controller
 
                 if ($createdNewDraft) {
                     $draft->districts()->sync($project->districts()->pluck('districts.id')->all());
-                    if ($user && $user->group && Gate::allows('project/add')) {
-                        $group = $user->group;
-                        $projectScope = $group->project_scope ?? [];
-                        if (!in_array($draft->id, $projectScope)) {
-                            $projectScope[] = $draft->id;
-                            $group->project_scope = $projectScope;
-                            $group->save();
+                    if ($user && $user->group_id) {
+                        $group = \App\Models\Group::find($user->group_id);
+                        if ($group) {
+                            $scopeData = $group->scope_data ?? [];
+                            if (is_string($scopeData)) {
+                                $scopeData = json_decode($scopeData, true) ?: [];
+                            }
+                            if (!empty($scopeData['project']) && is_array($scopeData['project']) && !in_array((string) $draft->id, $scopeData['project'])) {
+                                $scopeData['project'][] = (string) $draft->id;
+                                $group->scope_data = $scopeData;
+                                $group->save();
+                            }
                         }
                     }
                 }

@@ -641,9 +641,7 @@ class ProjectController extends Controller
                             $draft->districts()->sync($request->input('districts'));
                         }
 
-                        if (Gate::allows('project/add')) {
-                            $this->addProjectToScope($user, $draft->id);
-                        }
+                        $this->addProjectToScope($user, $draft->id);
 
                         $project = $draft;
                     } else {
@@ -815,10 +813,14 @@ class ProjectController extends Controller
         if (!$group) return;
 
         $scopeData = $group->scope_data ?? [];
+        if (is_string($scopeData)) {
+            $scopeData = json_decode($scopeData, true) ?: [];
+        }
         $resource = 'project';
 
-        if (!isset($scopeData[$resource])) {
-            $scopeData[$resource] = [];
+        // Nếu scope_data['project'] đang rỗng => nhóm có quyền toàn bộ dự án, không thêm ID lẻ để tránh khóa phạm vi
+        if (empty($scopeData[$resource]) || !is_array($scopeData[$resource])) {
+            return;
         }
 
         if (!in_array((string) $projectId, $scopeData[$resource])) {
