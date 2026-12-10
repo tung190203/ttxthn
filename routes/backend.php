@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Backend\CategoryController;
+use App\Http\Controllers\Backend\ContactController;
 use App\Http\Controllers\Backend\DashboardController;
 use App\Http\Controllers\Backend\MenuController;
 use App\Http\Controllers\Backend\PopupController;
@@ -90,6 +91,13 @@ Route::localized(function () {
             Route::post('/reset-password/{guest}', [GuestController::class, 'resetPassword'])->name('backend_guest_reset_password');
         });
         
+        Route::prefix('contact')->group(function () {
+            Route::get('/', [ContactController::class, 'index'])->name('backend_contact');
+            Route::get('/export', [ContactController::class, 'export'])->name('backend_contact_export');
+            Route::post('/toggle-processed/{contact}', [ContactController::class, 'toggleProcessed'])->name('backend_contact_toggle_processed');
+            Route::get('/delete/{id}', [ContactController::class, 'delete'])->name('backend_contact_delete');
+        });
+
         // Reports
         Route::prefix('reports')->group(function () {
             Route::get('/investor-behavior', [\App\Http\Controllers\Backend\ReportController::class, 'investorBehavior'])->name('backend.reports.investor_behavior');

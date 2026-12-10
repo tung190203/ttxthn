@@ -41,10 +41,31 @@ class AppServiceProvider extends ServiceProvider
         
         Paginator::useBootstrapFour();
 
-        // Chỉ log hành động của người dùng, bỏ qua system (không có causer)
+        // Chỉ log hành động của người dùng, bỏ qua system (không có causer) và các bản ghi updated rỗng
         \Spatie\Activitylog\Models\Activity::creating(function (\Spatie\Activitylog\Models\Activity $activity) {
             if (!$activity->causer_id) {
                 return false;
+            }
+
+            if ($activity->event === 'updated') {
+                $properties = $activity->properties ?? collect();
+                $attributes = $properties->get('attributes', []);
+                $old = $properties->get('old', []);
+                $otherProps = $properties->except(['attributes', 'old']);
+
+                $meaningfulChanges = collect(is_array($attributes) ? $attributes : [])
+                    ->except(['updated_at', 'created_at'])
+                    ->filter(function ($value, $key) use ($old) {
+                        if (!is_array($old) || !array_key_exists($key, $old)) {
+                            return true;
+                        }
+
+                        return $old[$key] != $value;
+                    });
+
+                if ($meaningfulChanges->isEmpty() && $otherProps->isEmpty()) {
+                    return false;
+                }
             }
         });
 
@@ -74,7 +95,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['frontend.home.contact'], function ($view) {
-            $view->with('project_industries', ProjectIndustries::orderBy('id', 'asc')->get());
+            $view->with('project_industries', ProjectIndustries::withOther()->orderBy('id', 'asc')->get());
         });
 
         // Group create/edit needs these global lists for permissions mapping
@@ -104,6 +125,15 @@ class AppServiceProvider extends ServiceProvider
                 $q->where('status', 'pending');
             })->count();
 
+            $contactPendingCount = 0;
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasColumn('contacts', 'is_processed')) {
+                    $contactPendingCount = \App\Models\Contact::where('is_processed', false)->count();
+                }
+            } catch (\Throwable $e) {
+                $contactPendingCount = 0;
+            }
+
             $pendingCounts = [
                 'approval' => $approvalCount,
                 'vr_tour' => $approvalCount,
@@ -114,6 +144,7 @@ class AppServiceProvider extends ServiceProvider
                 'popup' => Popup::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
                 'menu' => Menu::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
                 'investment_guide' => InvestmentGuide::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                'contact' => $contactPendingCount,
             ];
 
             $view->with('pendingCounts', $pendingCounts);

@@ -52,6 +52,11 @@ return [
                     'route' => 'backend_guest',
                     'title' => 'Người dùng',
                 ],
+                'contact' => [
+                    'icon' => 'fas fa-envelope',
+                    'route' => 'backend_contact',
+                    'title' => 'Liên hệ',
+                ],
                 'reports' => [
                     'icon' => 'fas fa-chart-pie',
                     'route' => 'backend.reports.investor_behavior',

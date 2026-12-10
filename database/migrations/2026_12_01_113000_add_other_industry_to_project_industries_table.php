@@ -10,7 +10,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $exists = ProjectIndustries::query()
+        $exists = ProjectIndustries::withOther()
             ->where('name->vi', 'Khác')
             ->orWhere('name->en', 'Other')
             ->orWhere('name', 'Khác')
@@ -31,7 +31,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        ProjectIndustries::query()
+        ProjectIndustries::withOther()
             ->where('name->vi', 'Khác')
             ->where('name->en', 'Other')
             ->delete();

@@ -24,7 +24,7 @@ class Project extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
-            ->dontLogIfAttributesChangedOnly(['view_num', 'views_month', 'views_month_code']);
+            ->dontLogIfAttributesChangedOnly(['view_num', 'views_month', 'views_month_code', 'updated_at']);
     }
 
     public function tapActivity(Activity $activity, string $eventName)

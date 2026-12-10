@@ -6,6 +6,7 @@ use App\Http\Requests\Guest\LoginRequest;
 use App\Http\Requests\Guest\RegisterRequest;
 use App\Http\Requests\Guest\UpdateRequest;
 use App\Mail\AccountLockedAlertMail;
+use App\Mail\NewInvestorRegisteredMail;
 use App\Mail\VerifyEmailMail;
 use App\Models\Guest;
 use Illuminate\Support\Facades\Auth;
@@ -122,6 +123,14 @@ class AuthController extends Controller
             Mail::to($guest->email)->send(new VerifyEmailMail($guest, $verifyUrl));
         } catch (\Exception $e) {
             Log::error('Gửi email xác thực đăng ký thất bại: ' . $e->getMessage());
+        }
+
+        // Gửi email thông báo cho quản trị viên để duyệt tài khoản NĐT
+        try {
+            $approvalEmail = config('contact.investor_approval_email', 'info@dautuhanoi.hanoi.gov.vn');
+            Mail::to($approvalEmail)->send(new NewInvestorRegisteredMail($guest));
+        } catch (\Exception $e) {
+            Log::error('Gửi email thông báo duyệt tài khoản NĐT thất bại: ' . $e->getMessage());
         }
 
         $isOrg = in_array($guest->investor_type, ['organization', 'fdi']);
@@ -421,6 +430,14 @@ class AuthController extends Controller
                     Mail::to($guest->email)->send(new VerifyEmailMail($guest, $verifyUrl));
                 } catch (\Exception $ex) {
                     Log::error('Gửi email xác thực Google thất bại: ' . $ex->getMessage());
+                }
+
+                // Gửi email thông báo cho quản trị viên để duyệt tài khoản NĐT
+                try {
+                    $approvalEmail = config('contact.investor_approval_email', 'info@dautuhanoi.hanoi.gov.vn');
+                    Mail::to($approvalEmail)->send(new NewInvestorRegisteredMail($guest));
+                } catch (\Exception $ex) {
+                    Log::error('Gửi email thông báo duyệt tài khoản NĐT (Google) thất bại: ' . $ex->getMessage());
                 }
 
                 return redirect()->route('home_page')->with('success', 'Đăng ký tài khoản qua Google thành công! Vui lòng kiểm tra hộp thư email (' . $guest->email . ') để xác thực trước khi đăng nhập.');

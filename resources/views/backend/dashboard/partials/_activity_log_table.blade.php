@@ -122,7 +122,13 @@
                         @endif
                     </td>
                     <td>
-                        @if ($activity->properties && count($activity->properties) > 0)
+                        @php
+                            $rowProperties = $activity->properties ?? collect();
+                            $rowAttributes = collect($rowProperties['attributes'] ?? [])->except(['updated_at', 'created_at']);
+                            $rowOtherProps = collect($rowProperties)->except(['attributes', 'old']);
+                            $hasDetailChanges = $rowAttributes->isNotEmpty() || $rowOtherProps->isNotEmpty();
+                        @endphp
+                        @if ($hasDetailChanges)
                             <button type="button" class="btn btn-xs btn-outline-warning" data-toggle="modal"
                                 data-target="#activity-{{ $activity->id }}">
                                 <i class="fas fa-exchange-alt"></i> Xem thay đổi
@@ -241,7 +247,7 @@
                                                             @endforeach
                                                         @else
                                                             @php
-                                                                $oVal = $old ? formatLogValue($old[$key]) : '';
+                                                                $oVal = (is_array($old) && array_key_exists($key, $old)) ? formatLogValue($old[$key]) : '';
                                                                 $nVal = formatLogValue($value);
                                                             @endphp
                                                             @if ($oVal != $nVal)

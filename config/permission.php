@@ -69,6 +69,14 @@ return [
         ],
         'super_admin_only' => false,
     ],
+    'contact' => [
+        'label' => 'Liên hệ',
+        'items' => [
+            'edit' => 'Cập nhật trạng thái',
+            'delete' => 'Xóa',
+        ],
+        'super_admin_only' => false,
+    ],
     'reports' => [
         'label' => 'Phân tích hành vi NĐT',
         'super_admin_only' => false,

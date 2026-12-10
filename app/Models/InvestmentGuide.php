@@ -24,7 +24,7 @@ class InvestmentGuide extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
-            ->dontLogIfAttributesChangedOnly(['view_num']);
+            ->dontLogIfAttributesChangedOnly(['view_num', 'updated_at']);
     }
 
     public function tapActivity(Activity $activity, string $eventName)
