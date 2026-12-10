@@ -1006,7 +1006,7 @@ class HomeController extends Controller
                 ->pluck('interestable_id');
 
             if ($interestedProjectIds->isNotEmpty()) {
-                $interestedProjects = Project::with(['industry', 'districts'])
+                $interestedProjects = Project::with(['industry', 'districts', 'progress.milestones'])
                     ->whereIn('id', $interestedProjectIds)
                     ->where('status', 'approved')
                     ->where('is_hidden', 0)
@@ -1052,6 +1052,7 @@ class HomeController extends Controller
                         'has_occupancy_rate' => (bool)($p->has_occupancy_rate ?? false),
                         'occupancy_rate' => $p->occupancy_rate ?? 0,
                         'boundary' => $p->boundary,
+                        'progress' => $p->progress ? $p->progress->toMapSummary($locale) : null,
                         'link_vrtour' => $p->link_vrtour,
                         'vr_url' => $vrUrl,
                         'detail_url' => $detailUrl,
@@ -1067,7 +1068,7 @@ class HomeController extends Controller
         // 2. Dự án có cập nhật thực tế từ ActivityLog trong vòng 30 ngày gần đây
         $remainingChangedIds = array_values(array_diff($recentlyChangedProjectIds, $addedProjectIds));
         $recentProjects = !empty($remainingChangedIds)
-            ? Project::with(['industry', 'districts'])
+            ? Project::with(['industry', 'districts', 'progress.milestones'])
                 ->whereNull('parent_id')
                 ->where('status', 'approved')
                 ->where('is_hidden', 0)
@@ -1115,6 +1116,7 @@ class HomeController extends Controller
                 'has_occupancy_rate' => (bool)($p->has_occupancy_rate ?? false),
                 'occupancy_rate' => $p->occupancy_rate ?? 0,
                 'boundary' => $p->boundary,
+                'progress' => $p->progress ? $p->progress->toMapSummary($locale) : null,
                 'link_vrtour' => $p->link_vrtour,
                 'vr_url' => $vrUrl,
                 'detail_url' => $detailUrl,
@@ -1138,7 +1140,7 @@ class HomeController extends Controller
         }
 
         $vrProjects = !empty($vrChangedProjectIds)
-            ? Project::with(['industry', 'districts'])
+            ? Project::with(['industry', 'districts', 'progress.milestones'])
                 ->whereNull('parent_id')
                 ->where('status', 'approved')
                 ->where('is_hidden', 0)
@@ -1184,6 +1186,7 @@ class HomeController extends Controller
                 'has_occupancy_rate' => (bool)($p->has_occupancy_rate ?? false),
                 'occupancy_rate' => $p->occupancy_rate ?? 0,
                 'boundary' => $p->boundary,
+                'progress' => $p->progress ? $p->progress->toMapSummary($locale) : null,
                 'link_vrtour' => $p->link_vrtour,
                 'vr_url' => $vrUrl,
                 'detail_url' => $detailUrl,
