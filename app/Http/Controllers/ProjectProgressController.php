@@ -389,6 +389,32 @@ class ProjectProgressController extends Controller
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
+
+            // Ghi Spatie ActivityLog khi tiến độ được bật để đồng bộ Nhật ký hoạt động & popup thông báo đẩy
+            if ($enabled && function_exists('activity')) {
+                $changedNames = collect($milestoneChanges)
+                    ->pluck('name')
+                    ->filter()
+                    ->take(3)
+                    ->implode(', ');
+                $progressSummary = $changedNames !== ''
+                    ? 'Cập nhật tiến độ: ' . $changedNames
+                    : 'Cập nhật tiến độ dự án';
+
+                activity()
+                    ->performedOn($project)
+                    ->causedBy(auth('web')->user())
+                    ->event('updated')
+                    ->withProperties([
+                        'attributes' => [
+                            'project_progress' => $progressSummary,
+                        ],
+                        'old' => [
+                            'project_progress' => '',
+                        ],
+                    ])
+                    ->log('updated');
+            }
         });
 
         self::clearCache($project->id);

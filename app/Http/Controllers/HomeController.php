@@ -993,13 +993,16 @@ class HomeController extends Controller
         $addedProjectIds = [];
         $homeMapBaseUrl = route('home_page');
 
-        // Chỉ lấy các dữ liệu thực sự có biến động trong vòng 30 ngày gần đây
+        // Chỉ lấy các dữ liệu thực sự có biến động bởi quản trị viên trong vòng 30 ngày gần đây
         $since = now()->subDays(30);
+        $latestLogsByProject = $this->getMeaningfulProjectLogsSince($since);
+        $recentlyChangedProjectIds = array_keys($latestLogsByProject);
 
-        // 1. NẾU ĐÃ ĐĂNG NHẬP: Lấy thông báo theo các dự án người đó đã bấm quan tâm CÓ CẬP NHẬT TRONG 30 NGÀY
-        if ($guest) {
+        // 1. NẾU ĐÃ ĐĂNG NHẬP: Lấy thông báo theo các dự án người đó đã bấm quan tâm CÓ CẬP NHẬT THẬT TRONG 30 NGÀY
+        if ($guest && !empty($recentlyChangedProjectIds)) {
             $interestedProjectIds = $guest->interests()
                 ->where('interestable_type', Project::class)
+                ->whereIn('interestable_id', $recentlyChangedProjectIds)
                 ->pluck('interestable_id');
 
             if ($interestedProjectIds->isNotEmpty()) {
@@ -1007,20 +1010,22 @@ class HomeController extends Controller
                     ->whereIn('id', $interestedProjectIds)
                     ->where('status', 'approved')
                     ->where('is_hidden', 0)
-                    ->where('updated_at', '>=', $since)
-                    ->orderBy('updated_at', 'desc')
-                    ->take(3)
-                    ->get();
+                    ->get()
+                    ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
+                    ->take(3);
 
                 foreach ($interestedProjects as $p) {
                     $addedProjectIds[] = $p->id;
                     $district = $p->districts->pluck('name')->first() ?? __('app.noti_hanoi_city');
-                    $info = $this->resolveProjectEventInfo($p, true);
+                    $info = $this->resolveProjectEventInfo($p, true, $latestLogsByProject[$p->id] ?? null);
                     $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
                     $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
                     $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
                     $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
                     $isVrType = str_contains(mb_strtolower($info['badge'] ?? ''), 'vr');
+                    $isProgressType = !empty($info['is_progress']);
+                    $targetUrl = $isProgressType ? ($detailUrl . '#tien-do') : (($isVrType && $vrUrl) ? $vrUrl : $detailUrl);
+                    $detailBtnText = $isProgressType ? __('app.noti_view_progress') : (($isVrType && $vrUrl) ? __('app.noti_explore_vr') : __('app.noti_project_detail'));
 
                     $items->push([
                         'id' => 'interested_' . $p->id,
@@ -1051,34 +1056,39 @@ class HomeController extends Controller
                         'vr_url' => $vrUrl,
                         'detail_url' => $detailUrl,
                         'map_url' => $mapUrl,
-                        'url' => ($isVrType && $vrUrl) ? $vrUrl : $detailUrl,
+                        'url' => $targetUrl,
                         'btn_action_text' => ($p->lat && $p->lng) ? __('app.noti_view_on_map') : null,
-                        'btn_detail_text' => ($isVrType && $vrUrl) ? __('app.noti_explore_vr') : __('app.noti_project_detail'),
+                        'btn_detail_text' => $detailBtnText,
                     ]);
                 }
             }
         }
 
-        // 2. Dự án có cập nhật thực tế trong vòng 30 ngày gần đây
-        $recentProjects = Project::with(['industry', 'districts'])
-            ->whereNull('parent_id')
-            ->where('status', 'approved')
-            ->where('is_hidden', 0)
-            ->where('updated_at', '>=', $since)
-            ->whereNotIn('id', $addedProjectIds)
-            ->orderBy('updated_at', 'desc')
-            ->take(4)
-            ->get();
+        // 2. Dự án có cập nhật thực tế từ ActivityLog trong vòng 30 ngày gần đây
+        $remainingChangedIds = array_values(array_diff($recentlyChangedProjectIds, $addedProjectIds));
+        $recentProjects = !empty($remainingChangedIds)
+            ? Project::with(['industry', 'districts'])
+                ->whereNull('parent_id')
+                ->where('status', 'approved')
+                ->where('is_hidden', 0)
+                ->whereIn('id', $remainingChangedIds)
+                ->get()
+                ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
+                ->take(4)
+            : collect();
 
         foreach ($recentProjects as $p) {
             $addedProjectIds[] = $p->id;
             $district = $p->districts->pluck('name')->first() ?? __('app.noti_hanoi_city');
-            $info = $this->resolveProjectEventInfo($p, false);
+            $info = $this->resolveProjectEventInfo($p, false, $latestLogsByProject[$p->id] ?? null);
             $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
             $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
             $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
             $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
             $isVrType = str_contains(mb_strtolower($info['badge'] ?? ''), 'vr');
+            $isProgressType = !empty($info['is_progress']);
+            $targetUrl = $isProgressType ? ($detailUrl . '#tien-do') : (($isVrType && $vrUrl) ? $vrUrl : $detailUrl);
+            $detailBtnText = $isProgressType ? __('app.noti_view_progress') : (($isVrType && $vrUrl) ? __('app.noti_explore_vr') : __('app.noti_project_detail'));
 
             $items->push([
                 'id' => 'pj_' . $p->id,
@@ -1109,25 +1119,37 @@ class HomeController extends Controller
                 'vr_url' => $vrUrl,
                 'detail_url' => $detailUrl,
                 'map_url' => $mapUrl,
-                'url' => ($isVrType && $vrUrl) ? $vrUrl : $detailUrl,
+                'url' => $targetUrl,
                 'btn_action_text' => ($p->lat && $p->lng) ? __('app.noti_view_on_map') : null,
-                'btn_detail_text' => ($isVrType && $vrUrl) ? __('app.noti_explore_vr') : __('app.noti_project_detail'),
+                'btn_detail_text' => $detailBtnText,
             ]);
         }
 
-        // 3. Dự án có VR Tour 360° có cập nhật trong 30 ngày gần đây
-        $vrProjects = Project::with(['industry', 'districts'])
-            ->whereNull('parent_id')
-            ->where('status', 'approved')
-            ->where('is_hidden', 0)
-            ->whereNotNull('link_vrtour')
-            ->where('link_vrtour', '!=', '')
-            ->where('hide_vrtour', 0)
-            ->where('updated_at', '>=', $since)
-            ->whereNotIn('id', $addedProjectIds)
-            ->orderBy('updated_at', 'desc')
-            ->take(2)
-            ->get();
+        // 3. Dự án THỰC SỰ mới thêm hoặc mới cập nhật VR Tour 360° trong 30 ngày gần đây
+        $vrChangedProjectIds = [];
+        foreach ($latestLogsByProject as $pid => $log) {
+            if (in_array($pid, $addedProjectIds, true)) {
+                continue;
+            }
+            $attrs = array_keys(($log->properties ? $log->properties->toArray() : [])['attributes'] ?? []);
+            if (in_array('link_vrtour', $attrs, true) || in_array('vrtour_code', $attrs, true)) {
+                $vrChangedProjectIds[] = $pid;
+            }
+        }
+
+        $vrProjects = !empty($vrChangedProjectIds)
+            ? Project::with(['industry', 'districts'])
+                ->whereNull('parent_id')
+                ->where('status', 'approved')
+                ->where('is_hidden', 0)
+                ->whereNotNull('link_vrtour')
+                ->where('link_vrtour', '!=', '')
+                ->where('hide_vrtour', 0)
+                ->whereIn('id', $vrChangedProjectIds)
+                ->get()
+                ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
+                ->take(2)
+            : collect();
 
         foreach ($vrProjects as $p) {
             $addedProjectIds[] = $p->id;
@@ -1135,6 +1157,7 @@ class HomeController extends Controller
             $vrUrl = $p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug]);
             $detailUrl = route('project_detail', ['slug' => $p->slug ?? 'untitled']);
             $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
+            $vrLog = $latestLogsByProject[$p->id] ?? null;
 
             $items->push([
                 'id' => 'vr_' . $p->id,
@@ -1146,7 +1169,7 @@ class HomeController extends Controller
                 'name' => $p->name,
                 'district' => $district . ($p->industry ? ' • ' . $p->industry->name : ''),
                 'summary' => __('app.noti_summary_vr_new'),
-                'time_ago' => $p->updated_at ? $p->updated_at->diffForHumans() : __('app.noti_just_updated'),
+                'time_ago' => ($vrLog && $vrLog->created_at) ? $vrLog->created_at->diffForHumans() : __('app.noti_just_updated'),
                 'image' => $p->banner_image ? asset($p->banner_image) : ($p->detail_image ? asset($p->detail_image) : asset('images/project-1.jpg')),
                 'detail_image' => $p->detail_image,
                 'lat' => $p->lat ? (float) $p->lat : null,
@@ -1221,27 +1244,80 @@ class HomeController extends Controller
     }
 
     /**
+     * Lấy bản ghi ActivityLog có thay đổi thực tế mới nhất của từng dự án trong khoảng thời gian chỉ định.
+     * Bỏ qua log hệ thống (không có causer) và log updated rỗng / chỉ thay đổi view_num, updated_at.
+     */
+    private function getMeaningfulProjectLogsSince(Carbon $since): array
+    {
+        if (!class_exists(\Spatie\Activitylog\Models\Activity::class)) {
+            return [];
+        }
+
+        $ignoredFields = ['updated_at', 'created_at', 'view_num', 'views_month', 'views_month_code'];
+        $latestByProject = [];
+
+        try {
+            $logs = \Spatie\Activitylog\Models\Activity::where('subject_type', Project::class)
+                ->whereNotNull('causer_id')
+                ->whereIn('event', ['created', 'updated'])
+                ->where('created_at', '>=', $since)
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
+
+            foreach ($logs as $log) {
+                $pid = (int) $log->subject_id;
+                if (!$pid || isset($latestByProject[$pid])) {
+                    continue;
+                }
+
+                $props = $log->properties ? $log->properties->toArray() : [];
+                $attrs = $props['attributes'] ?? [];
+                $old = $props['old'] ?? [];
+
+                if ($log->event === 'created') {
+                    if (!empty($attrs['is_draft']) || ($attrs['status'] ?? null) === 'draft') {
+                        continue;
+                    }
+                    $latestByProject[$pid] = $log;
+                    continue;
+                }
+
+                // event === 'updated': phải có ít nhất 1 trường thật sự thay đổi ngoài danh sách bỏ qua
+                $hasMeaningfulChange = false;
+                if (is_array($attrs)) {
+                    foreach ($attrs as $key => $value) {
+                        if (in_array($key, $ignoredFields, true)) {
+                            continue;
+                        }
+                        if (!is_array($old) || !array_key_exists($key, $old) || $old[$key] != $value) {
+                            $hasMeaningfulChange = true;
+                            break;
+                        }
+                    }
+                }
+
+                if ($hasMeaningfulChange) {
+                    $latestByProject[$pid] = $log;
+                }
+            }
+        } catch (\Exception $e) {
+            return [];
+        }
+
+        return $latestByProject;
+    }
+
+    /**
      * Phân tích sự kiện cập nhật thực tế của dự án từ ActivityLog hoặc dữ liệu model
      */
-    private function resolveProjectEventInfo($p, bool $isInterested = false): array
+    private function resolveProjectEventInfo($p, bool $isInterested = false, $latestLog = null): array
     {
         $investStatus = match((int)$p->is_invest) {
             1 => __('app.noti_status_has_investor'),
             2 => __('app.noti_status_proposed'),
             default => __('app.noti_status_attracting')
         };
-
-        // Tìm log cập nhật gần nhất của dự án trong Spatie Activitylog
-        $latestLog = null;
-        try {
-            if (class_exists(\Spatie\Activitylog\Models\Activity::class)) {
-                $latestLog = \Spatie\Activitylog\Models\Activity::where('subject_type', Project::class)
-                    ->where('subject_id', $p->id)
-                    ->where('event', 'updated')
-                    ->orderBy('id', 'desc')
-                    ->first();
-            }
-        } catch (\Exception $e) {}
 
         $prefix = $isInterested ? __('app.noti_interested_prefix') : '';
 
@@ -1250,8 +1326,20 @@ class HomeController extends Controller
             $attrs = array_keys($props['attributes'] ?? []);
             $timeAgo = $latestLog->created_at ? $latestLog->created_at->diffForHumans() : ($p->updated_at ? $p->updated_at->diffForHumans() : __('app.noti_just_updated'));
 
+            // 0. Cập nhật tiến độ dự án
+            if (in_array('project_progress', $attrs, true)) {
+                return [
+                    'badge' => $prefix . __('app.noti_badge_progress'),
+                    'icon' => 'fa-tasks',
+                    'color' => '#f59e0b',
+                    'summary' => __('app.noti_summary_progress'),
+                    'time_ago' => $timeAgo,
+                    'is_progress' => true,
+                ];
+            }
+
             // 1. Thay đổi trạng thái chủ đầu tư
-            if (in_array('is_invest', $attrs)) {
+            if (in_array('is_invest', $attrs, true)) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_investor_status'),
                     'icon' => 'fa-user-tie',
@@ -1262,7 +1350,7 @@ class HomeController extends Controller
             }
 
             // 2. Mới thêm hoặc cập nhật VR Tour 360°
-            if (in_array('link_vrtour', $attrs) || in_array('vrtour_code', $attrs)) {
+            if (in_array('link_vrtour', $attrs, true) || in_array('vrtour_code', $attrs, true)) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_vr_new'),
                     'icon' => 'fa-vr-cardboard',
@@ -1273,7 +1361,7 @@ class HomeController extends Controller
             }
 
             // 3. Cập nhật bản đồ, ranh giới, tuyến giao thông kết nối
-            if (in_array('boundary', $attrs) || in_array('railway_lines', $attrs) || in_array('layout_id', $attrs)) {
+            if (in_array('boundary', $attrs, true) || in_array('railway_lines', $attrs, true) || in_array('layout_id', $attrs, true)) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_map_planning'),
                     'icon' => 'fa-map-marked-alt',
@@ -1284,7 +1372,7 @@ class HomeController extends Controller
             }
 
             // 4. Cập nhật hồ sơ pháp lý
-            if (in_array('legal_description', $attrs) || in_array('legal_file', $attrs) || in_array('legal_access_levels', $attrs)) {
+            if (in_array('legal_description', $attrs, true) || in_array('legal_file', $attrs, true) || in_array('legal_access_levels', $attrs, true)) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_legal'),
                     'icon' => 'fa-file-certificate',

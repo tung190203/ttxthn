@@ -231,15 +231,6 @@
         justify-content: space-between;
         min-width: 100%;
     }
-    @media (max-width: 739.98px) {
-        .pj-milestones-row {
-            min-width: max-content;
-            gap: 4px;
-        }
-        .pj-milestone-col {
-            min-width: 76px;
-        }
-    }
     .pj-milestone-col {
         flex: 1 1 0;
         min-width: 68px;
@@ -432,6 +423,191 @@
         margin-top: 12px;
         font-size: 12px;
         color: #94A3B8;
+    }
+
+    /* ===== RESPONSIVE MOBILE CHO THÔNG TIN CHUNG & TIẾN ĐỘ DỰ ÁN ===== */
+    #pj-panel-general .custom-scrollbar {
+        overflow-x: auto;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+    #pj-panel-general .custom-scrollbar img,
+    #pj-panel-general .custom-scrollbar iframe,
+    #pj-panel-general .custom-scrollbar video {
+        max-width: 100% !important;
+        height: auto !important;
+    }
+    #pj-panel-general .custom-scrollbar table {
+        max-width: 100% !important;
+        width: 100% !important;
+        border-collapse: collapse;
+    }
+
+    @media (max-width: 767.98px) {
+        body.pj-detail-page .page {
+            scroll-snap-type: y proximity;
+        }
+        body.pj-detail-page #thong-tin-chung {
+            height: auto !important;
+            min-height: 100dvh;
+            padding-top: calc(var(--pj-header-h, 56px) + 56px) !important;
+            padding-bottom: 28px !important;
+        }
+        body.pj-detail-page #thong-tin-chung > .container {
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+        body.pj-detail-page #thong-tin-chung .pj-dual-heading {
+            gap: 8px 18px;
+            margin-bottom: 14px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            justify-content: center;
+            -webkit-overflow-scrolling: touch;
+        }
+        body.pj-detail-page #thong-tin-chung .pj-dual-heading__btn {
+            font-size: 17px;
+            padding-bottom: 6px;
+            white-space: nowrap;
+        }
+        body.pj-detail-page #thong-tin-chung .section__title {
+            font-size: 20px;
+            margin-bottom: 14px;
+        }
+        #pj-panel-general,
+        #pj-panel-progress {
+            padding: 16px 14px !important;
+            border-radius: 10px !important;
+            flex: none !important;
+            max-width: 100% !important;
+        }
+        #pj-panel-general .custom-scrollbar,
+        #pj-panel-progress .custom-scrollbar {
+            padding-right: 0 !important;
+            overflow-y: visible !important;
+            max-height: none !important;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        #pj-panel-general .custom-scrollbar table {
+            display: block;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            font-size: 13px;
+        }
+        .pj-invest-status-bar {
+            gap: 6px 8px;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+        }
+        .pj-invest-status-bar__label {
+            font-size: 13px;
+        }
+        .pj-invest-status-bar__pill {
+            font-size: 12.5px;
+            padding: 4px 10px;
+            max-width: 100%;
+            white-space: normal;
+            line-height: 1.35;
+        }
+        .pj-progress-topbar {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+        .pj-progress-topbar__left {
+            width: 100%;
+            gap: 6px;
+        }
+        .pj-doing-pill {
+            border-radius: 10px;
+            max-width: 100%;
+            white-space: normal;
+            word-break: break-word;
+            align-items: flex-start;
+            padding: 5px 10px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .pj-doing-pill__dot {
+            margin-top: 5px;
+        }
+        .pj-progress-note-block {
+            margin-bottom: 14px;
+        }
+        .pj-progress-note-text {
+            font-size: 13px;
+            line-height: 1.55;
+            word-break: break-word;
+        }
+        .pj-milestones-scroll {
+            margin: 6px -6px 4px;
+            padding: 8px 6px 10px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .pj-milestones-row {
+            min-width: max-content;
+            justify-content: flex-start;
+            gap: 0;
+        }
+        .pj-milestone-col {
+            flex: 0 0 92px;
+            min-width: 92px;
+            max-width: 92px;
+            padding: 0 4px;
+        }
+        .pj-milestone-circle {
+            width: 30px;
+            height: 30px;
+            font-size: 12px;
+        }
+        .pj-milestone-col::before,
+        .pj-milestone-col::after {
+            top: 15px;
+        }
+        .pj-milestone-name {
+            font-size: 11px;
+            margin-top: 6px;
+        }
+        .pj-progress-legend {
+            gap: 12px;
+            margin: 8px 0 12px;
+            font-size: 11.5px;
+        }
+        .pj-milestone-detail {
+            padding: 12px 14px;
+        }
+        .pj-milestone-detail__header {
+            gap: 6px 8px;
+            margin-bottom: 10px;
+        }
+        .pj-milestone-detail__title {
+            font-size: 13.5px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .pj-items-list li {
+            font-size: 13px;
+            gap: 8px;
+        }
+        .pj-items-list li > div {
+            min-width: 0;
+            word-break: break-word;
+        }
+        .pj-item-meta {
+            display: inline-block;
+            font-size: 12px;
+            margin-left: 2px;
+        }
+    }
+
+    @media (max-width: 399.98px) {
+        body.pj-detail-page #thong-tin-chung .pj-dual-heading__btn {
+            font-size: 15px;
+        }
     }
 
     /* Fix Lợi thế nổi bật: đảo chiều xen kẽ khi đã bọc vào slide */
