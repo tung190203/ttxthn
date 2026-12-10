@@ -686,8 +686,24 @@ class HomeController extends Controller
     {
         $setting = Setting::getAllSetting();
         if ($request->isMethod('post')) {
+            $noLinkRule = function (string $fieldLabel) {
+                return function (string $attribute, mixed $value, \Closure $fail) use ($fieldLabel) {
+                    if (!is_string($value) || trim($value) === '') {
+                        return;
+                    }
+
+                    $hasUrl = preg_match('/(https?:\/\/|ftp:\/\/|www\.)/i', $value)
+                        || preg_match('/<\s*a\b[^>]*href\s*=|<[^>]+>/i', $value)
+                        || preg_match('/(?<![@\w])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|net|org|vn|edu|gov|io|co|cc|xyz|info|biz|me|tv|top|site|online|shop|vip|club|app|dev|ai|ly|gg|ru|cn|tk|ml|ga|cf|gq|pro|link|click|store|tech|cloud)(?:\/[^\s]*)?\b/i', $value);
+
+                    if ($hasUrl) {
+                        $fail("{$fieldLabel} không được chứa đường dẫn (link) hoặc thẻ HTML.");
+                    }
+                };
+            };
+
             $validated = $request->validate([
-                'name' => 'required|string|max:255',
+                'name' => ['required', 'string', 'max:255', $noLinkRule('Họ tên')],
                 'email' => 'required|email:rfc,dns|max:255',
                 'phone' => [
                     'nullable',
@@ -696,7 +712,7 @@ class HomeController extends Controller
                     'regex:/^\+?[0-9\s\-\(\)]{10,20}$/'
                 ],
                 'project_industry_id' => 'nullable|integer|exists:project_industries,id',
-                'message' => 'nullable|string|max:2000',
+                'message' => ['nullable', 'string', 'max:2000', $noLinkRule('Nội dung liên hệ')],
             ], [
                 'name.required' => 'Vui lòng nhập họ tên',
                 'email.required' => 'Vui lòng nhập email',

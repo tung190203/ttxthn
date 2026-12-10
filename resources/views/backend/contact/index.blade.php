@@ -118,9 +118,7 @@
                             <th style="width: 125px; white-space: nowrap;" class="text-nowrap">Số điện thoại</th>
                             <th style="min-width: 240px; white-space: nowrap;" class="text-nowrap">Nội dung liên hệ</th>
                             <th style="width: 155px; white-space: nowrap;" class="text-center text-nowrap">Tình trạng xử lý</th>
-                            @can('contact/delete')
-                                <th style="width: 65px; white-space: nowrap;" class="text-center text-nowrap">Xóa</th>
-                            @endcan
+                            <th style="width: 95px; white-space: nowrap;" class="text-center text-nowrap">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -134,8 +132,10 @@
                                         {{ optional($contact->projectIndustry)->name ?? 'Không xác định' }}
                                     </span>
                                 </td>
-                                <td class="align-middle font-weight-bold">
-                                    {{ $contact->name }}
+                                <td class="align-middle font-weight-bold" style="max-width: 220px; word-break: break-word;">
+                                    <a href="{{ route('backend_contact_show', $contact->id) }}" class="text-dark">
+                                        {{ $contact->name }}
+                                    </a>
                                 </td>
                                 <td class="align-middle" style="word-break: break-word;">
                                     <a href="mailto:{{ $contact->email }}">{{ $contact->email }}</a>
@@ -143,9 +143,14 @@
                                 <td class="text-nowrap align-middle">
                                     {{ $contact->phone ?: '-' }}
                                 </td>
-                                <td class="align-middle" style="min-width: 240px; white-space: pre-line;">
+                                <td class="align-middle" style="min-width: 240px; max-width: 380px;">
                                     @if (filled($contact->message))
-                                        {{ $contact->message }}
+                                        <div style="display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; white-space: pre-line; word-break: break-word; line-height: 1.45;">{{ $contact->message }}</div>
+                                        @if (\Illuminate\Support\Str::length($contact->message) > 160 || substr_count($contact->message, "\n") >= 3)
+                                            <a href="{{ route('backend_contact_show', $contact->id) }}" class="small font-weight-bold d-inline-block mt-1">
+                                                Xem thêm &rarr;
+                                            </a>
+                                        @endif
                                     @else
                                         <span class="text-muted font-italic">(Không có nội dung)</span>
                                     @endif
@@ -170,16 +175,21 @@
                                         @endif
                                     </div>
                                 </td>
-                                @can('contact/delete')
-                                    <td class="text-center align-middle">
+                                <td class="text-center align-middle text-nowrap">
+                                    <a href="{{ route('backend_contact_show', $contact->id) }}"
+                                        class="btn btn-info btn-xs"
+                                        title="Xem chi tiết">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    @can('contact/delete')
                                         <a href="{{ route('backend_contact_delete', $contact->id) }}"
-                                            class="btn btn-danger btn-xs"
+                                            class="btn btn-danger btn-xs ml-1"
                                             onclick="return confirm('Bạn có chắc muốn xóa liên hệ này?')"
                                             title="Xóa">
                                             <i class="fas fa-trash"></i>
                                         </a>
-                                    </td>
-                                @endcan
+                                    @endcan
+                                </td>
                             </tr>
                         @empty
                             <tr>
