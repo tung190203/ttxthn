@@ -1717,14 +1717,6 @@
                     </div>
                 `;
 
-                if (st === 'doing' && m.explanation) {
-                    html += `
-                        <div class="pj-working-box">
-                            <span class="pj-working-box__label">${escapeHtml(workingOnLabel)}</span> ${escapeHtml(m.explanation)}
-                        </div>
-                    `;
-                }
-
                 const items = Array.isArray(m.items) ? m.items : [];
                 if (items.length > 0) {
                     html += '<ul class="pj-items-list">';

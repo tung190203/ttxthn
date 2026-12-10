@@ -23,19 +23,46 @@ class SearchQueryParser
 
     // Từ đứng sau "lô" nhưng KHÔNG phải mã (ví dụ "lô nhà ở", "lô đất công cộng")
     private const NOT_CODE_WORDS = ['nhà','đất', 'ở', 'cây', 'công', 'thương', 'kinh', 'dịch', 'hạ', 'giao',"bãi","biệt","chung","kỹ","kĩ"];
+    /** Chuẩn hóa chuỗi tìm kiếm: NFC (chống lỗi copy tiếng Việt NFD), bỏ ký tự ẩn, gộp khoảng trắng */
+    public static function normalizeKeyword(?string $keyword): string
+    {
+        $text = (string) ($keyword ?? '');
+        $text = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}\x{00AD}]/u', '', $text) ?? $text;
+        $text = preg_replace('/[\x{00A0}\s]+/u', ' ', $text) ?? $text;
+        $text = trim($text);
+
+        if ($text !== '' && class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($text, \Normalizer::FORM_C);
+            if ($normalized !== false) {
+                $text = $normalized;
+            }
+        }
+
+        return $text;
+    }
+
     /** Có dự án nào trùng tên với chuỗi tìm kiếm không? */
     public static function isNameSearch(string $search): bool
     {
-        $like = '%' . mb_strtolower(trim($search)) . '%';
+        $normalized = self::normalizeKeyword($search);
+        if ($normalized === '') {
+            return false;
+        }
 
-        return Project::whereRaw('LOWER(name) LIKE ?', [$like])->exists()
-            || IndustrialProject::whereRaw('LOWER(name) LIKE ?', [$like])->exists();
+        $like = '%' . mb_strtolower($normalized) . '%';
+
+        return Project::searchByName($normalized)->exists()
+            || IndustrialProject::where(function ($q) use ($like) {
+                $q->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, '$.vi'))) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, '$.en'))) LIKE ?", [$like])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$like]);
+            })->exists();
     }
 
     /** @return array{keywords: string[], codes: string[], areas_ha: float[]} */
     public static function parse(string $search): array
     {
-        $text = mb_strtolower(trim($search));
+        $text = mb_strtolower(self::normalizeKeyword($search));
         $text = preg_replace('/km\s*(2|²)/u', 'km2', $text);
         $text = preg_replace('/m\s*(2|²)/u', 'm2', $text);
 

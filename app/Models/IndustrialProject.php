@@ -77,13 +77,19 @@ class IndustrialProject extends Model
 
     public function scopeSmartSearch($query, string $search)
     {
-        $search = trim($search);
+        $search = SearchQueryParser::normalizeKeyword($search);
+        if ($search === '') {
+            return $query;
+        }
+
         // Ưu tiên tìm theo TÊN: nếu có dự án trùng tên thì bỏ qua số, không coi là diện tích
         if (SearchQueryParser::isNameSearch($search)) {
             $like = '%' . mb_strtolower($search) . '%';
-            $projectIds = Project::whereRaw('LOWER(name) LIKE ?', [$like])->pluck('id');
+            $projectIds = Project::searchByName($search)->pluck('id');
             return $query->where(function ($q) use ($like, $projectIds) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                $q->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, '$.vi'))) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT(name, '$.en'))) LIKE ?", [$like])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(code) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(intended_use) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(description) LIKE ?', [$like])
