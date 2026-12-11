@@ -226,14 +226,15 @@
         margin-top: 8px;
     }
     .pj-milestones-row {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        min-width: 100%;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: start;
+        width: 100%;
     }
     .pj-milestone-col {
-        flex: 1 1 0;
-        min-width: 68px;
+        min-width: 0;
+        width: 100%;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -305,6 +306,8 @@
         margin-top: 8px;
         font-size: 12px;
         line-height: 1.35;
+        min-height: calc(1.35em * 3);
+        width: 100%;
         color: #334155;
         font-weight: 500;
         display: -webkit-box;
@@ -426,6 +429,10 @@
     }
 
     /* ===== RESPONSIVE MOBILE CHO THÔNG TIN CHUNG & TIẾN ĐỘ DỰ ÁN ===== */
+    #pj-panel-general .custom-scrollbar,
+    #pj-panel-progress .custom-scrollbar {
+        scrollbar-gutter: stable;
+    }
     #pj-panel-general .custom-scrollbar {
         overflow-x: auto;
         word-break: break-word;
@@ -549,6 +556,7 @@
             -webkit-overflow-scrolling: touch;
         }
         .pj-milestones-row {
+            display: flex;
             min-width: max-content;
             justify-content: flex-start;
             gap: 0;

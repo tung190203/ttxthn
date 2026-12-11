@@ -673,6 +673,15 @@
         document.querySelectorAll('#cmsProgMsStatusGroup .cms-prog-status-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 m.status = btn.dataset.status;
+                if (m.status === 'doing') {
+                    m.explanation = m.explanation || { vi: '', en: '' };
+                    if (!m.explanation.vi || !m.explanation.vi.trim()) {
+                        m.explanation.vi = 'Đang triển khai';
+                    }
+                    if (!m.explanation.en || !m.explanation.en.trim()) {
+                        m.explanation.en = 'In progress';
+                    }
+                }
                 markDirty();
                 renderMilestoneList();
                 renderEditor();
