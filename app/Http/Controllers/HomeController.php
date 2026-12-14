@@ -444,7 +444,7 @@ class HomeController extends Controller
                 return $item;
             });
         $backUrl = url()->previous();
-        $backLabel = $request->get('ref');
+        $backLabel = resolve_ref_label($request->get('ref'));
 
         if (rtrim($backUrl, '/') === rtrim(url('/'), '/')) {
             $backUrl = null;
@@ -1014,6 +1014,8 @@ class HomeController extends Controller
             if ($interestedProjectIds->isNotEmpty()) {
                 $interestedProjects = Project::with(['industry', 'districts', 'progress.milestones'])
                     ->whereIn('id', $interestedProjectIds)
+                    ->whereNull('parent_id')
+                    ->where('is_draft', 0)
                     ->where('status', 'approved')
                     ->where('is_hidden', 0)
                     ->get()
@@ -1076,6 +1078,7 @@ class HomeController extends Controller
         $recentProjects = !empty($remainingChangedIds)
             ? Project::with(['industry', 'districts', 'progress.milestones'])
                 ->whereNull('parent_id')
+                ->where('is_draft', 0)
                 ->where('status', 'approved')
                 ->where('is_hidden', 0)
                 ->whereIn('id', $remainingChangedIds)
@@ -1148,6 +1151,7 @@ class HomeController extends Controller
         $vrProjects = !empty($vrChangedProjectIds)
             ? Project::with(['industry', 'districts', 'progress.milestones'])
                 ->whereNull('parent_id')
+                ->where('is_draft', 0)
                 ->where('status', 'approved')
                 ->where('is_hidden', 0)
                 ->whereNotNull('link_vrtour')

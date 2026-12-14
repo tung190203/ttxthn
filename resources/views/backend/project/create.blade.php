@@ -31,7 +31,18 @@
                 <div class="col-12">
                     <div class="float-right mb-3">
                         @can('project/' . ($project->exists ? 'edit' : 'add'))
-                            <x-forms.button-save />
+                            <span id="projectInfoSaveBtnWrap">
+                                <x-forms.button-save />
+                            </span>
+                            @if ($project->exists && \Illuminate\Support\Facades\Gate::allows('project/edit', $project))
+                                @php
+                                    $isProgressSuperAdmin = auth('web')->check() && auth('web')->user()->is_super_admin;
+                                @endphp
+                                <button type="button" class="btn btn-primary btn-sm d-none" id="cmsProgSaveBtn">
+                                    <i class="fa fa-save" aria-hidden="true"></i>
+                                    {{ $isProgressSuperAdmin ? 'Lưu & xuất bản' : 'Lưu & gửi duyệt' }}
+                                </button>
+                            @endif
                         @endcan
                         @if ($project->exists)
                             @can('project/add')
@@ -206,24 +217,15 @@
                         <h4 class="mb-3">Nội dung Dự án (Đa ngôn ngữ)</h4>
 
                         <div class="form-group">
-                            <ul class="nav nav-tabs" role="tablist">
+                            <div class="row">
                                 @foreach($locales as $locale => $label)
-                                    <li class="nav-item">
-                                        <a class="nav-link {{ $locale === $firstLocale ? 'active' : '' }}" 
-                                           data-toggle="tab" 
-                                           href="#lang-{{ $locale }}"
-                                           role="tab">
-                                            <i class="fas fa-language mr-1"></i> {{ $label }}
-                                        </a>
-                                    </li>
-                                @endforeach
-                            </ul>
-
-                            <div class="tab-content border border-top-0 p-3">
-                                @foreach($locales as $locale => $label)
-                                    <div id="lang-{{ $locale }}" 
-                                         class="tab-pane fade {{ $locale === $firstLocale ? 'show active' : '' }}"
-                                         role="tabpanel">
+                                    <div id="lang-{{ $locale }}" class="col-lg-6 mb-3">
+                                        <div class="border rounded p-3 h-100 bg-white">
+                                            <div class="d-flex align-items-center pb-2 mb-3 border-bottom">
+                                                <span class="badge {{ $locale === $firstLocale ? 'badge-primary' : 'badge-info' }} px-2 py-1 mr-2" style="font-size: 13px;">
+                                                    <i class="fas fa-language mr-1"></i> {{ $label }}
+                                                </span>
+                                            </div>
                                         
                                         {{-- 1. Name & Slug --}}
                                         <x-forms.input name="name[{{ $locale }}]" 
@@ -307,6 +309,7 @@
                                             :hasAccessLevel="true"
                                             :messages="$errors->get('files_descs.'.$locale)" />
 
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>
@@ -436,6 +439,28 @@
                 toggleRailwayLinesField();
             });
         }
+
+        // Thống nhất nút Lưu trên thanh công cụ trên cùng theo tab đang chọn
+        function syncProjectTopSaveButtons(activeHref) {
+            const infoBtn = document.getElementById('projectInfoSaveBtnWrap');
+            const progBtn = document.getElementById('cmsProgSaveBtn');
+            const isProgressTab = activeHref === '#project-tab-progress';
+            if (infoBtn) infoBtn.classList.toggle('d-none', isProgressTab);
+            if (progBtn) progBtn.classList.toggle('d-none', !isProgressTab);
+
+            if (isProgressTab) {
+                setTimeout(() => {
+                    document.querySelectorAll('#cmsProgItemsContainer .js-item-content').forEach(el => {
+                        el.style.height = 'auto';
+                        el.style.height = Math.max(31, el.scrollHeight) + 'px';
+                    });
+                }, 50);
+            }
+        }
+
+        $('#projectMainTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+            syncProjectTopSaveButtons($(e.target).attr('href'));
+        });
     });
 
     let qr;

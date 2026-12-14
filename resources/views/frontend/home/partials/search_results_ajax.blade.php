@@ -4,12 +4,12 @@
             @case('project')
                 <div class="col-6 col-lg-4">
                     <div class="project">
-                        <a class="project__frame" href="{{ route('project_detail',['slug' => $item->slug, 'ref' => 'Dự án kêu gọi đầu tư']) }}">
+                        <a class="project__frame" href="{{ route('project_detail',['slug' => $item->slug, 'ref' => 'du-an-dau-tu']) }}">
                             <img src="{{ $item->detail_image ?? asset('/images/project-default.jpg') }}" alt="{{ $item->name }}">
                         </a>
                         <div class="project__body">
                             <h3 class="project__title">
-                                <a href="{{ route('project_detail',['slug' => $item->slug, 'ref' => 'Dự án kêu gọi đầu tư']) }}" data-tippy-content="{{$item->name}}">{{$item->name}}</a>
+                                <a href="{{ route('project_detail',['slug' => $item->slug, 'ref' => 'du-an-dau-tu']) }}" data-tippy-content="{{$item->name}}">{{$item->name}}</a>
                             </h3>
                             @if($item->is_invest == 0)
                                 <div class="project__overlay"><span>{{ __('app.projects_calling_for_investment') }}</span>

@@ -2,7 +2,7 @@
     @forelse($posts as $item)
         <div class="col-6 col-lg-4">
             <div class="news">
-                <a class="news__frame" href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.news']) }}">
+                <a class="news__frame" href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'tin-tuc']) }}">
                     <img src="{{$item->image}}" alt=""/>
                 </a>
                 <div class="news__body">
@@ -17,7 +17,7 @@
                             </a>
                     </div>
                     <h3 class="news__title custom-desc">
-                        <a href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.news']) }}" data-tippy-content="{{$item->name}}">
+                        <a href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'tin-tuc']) }}" data-tippy-content="{{$item->name}}">
                             {{ $item->name }}
                         </a>
                     </h3>

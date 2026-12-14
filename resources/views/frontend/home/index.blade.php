@@ -616,7 +616,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                             <div class="swiper-slide">
                                 <div class="news" style="height: 100%; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); background: #fff; overflow: hidden; display: flex; flex-direction: column;">
                                     <a class="news__frame"
-                                        href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'app.news']) }}"
+                                        href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'tin-tuc']) }}"
                                         style="display: block; height: 220px; padding-bottom: 0; overflow: hidden;">
                                         <img src="{{ $item['image'] }}" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
                                     </a>
@@ -626,13 +626,13 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                                             <span class="news__time" style="color: #999; font-size: 12px; font-weight: 500;">{{ \Carbon\Carbon::parse($item['published_at'])->format('d/m/Y') }}</span>
                                         </div>
                                         <h3 class="news__title mt-2 mb-3" style="font-size: 16px; line-height: 1.5; margin-bottom: auto;">
-                                            <a href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'app.news']) }}"
+                                            <a href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'tin-tuc']) }}"
                                                 data-tippy-content="{{ $item['name'] }}" style="color: #1a2b4c; text-decoration: none; text-transform: uppercase; font-weight: 800; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
                                                 {{ $item['name'] }}
                                             </a>
                                         </h3>
                                         <div class="mt-4 pt-2">
-                                            <a href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'app.news']) }}" class="text-decoration-none fw-bold" style="color: #1677ff; font-size: 12px; text-transform: uppercase;">{{ __('app.read_more') }} <i class="fas fa-arrow-right ms-1"></i></a>
+                                            <a href="{{ route('post_detail', ['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'tin-tuc']) }}" class="text-decoration-none fw-bold" style="color: #1677ff; font-size: 12px; text-transform: uppercase;">{{ __('app.read_more') }} <i class="fas fa-arrow-right ms-1"></i></a>
                                         </div>
                                     </div>
                                 </div>
@@ -5314,8 +5314,9 @@ function createProjectPopupContent(loc) {
             const lines = visibleDoing.map((d) => {
                 const nameText = escapePopupHtml(d.name);
                 const expText = escapePopupHtml(d.explanation);
-                return `<div style="font-size:11.5px; line-height:1.4; color:#334155; margin-top:4px;">` +
-                    `<span style="color:#B45309; font-weight:700;">● ${nameText}:</span> ${expText}</div>`;
+                return expText
+                    ? `<div style="font-size:11.5px; line-height:1.4; color:#334155; margin-top:4px;"><span style="color:#B45309; font-weight:700;">● ${nameText}:</span> ${expText}</div>`
+                    : `<div style="font-size:11.5px; line-height:1.4; color:#334155; margin-top:4px;"><span style="color:#B45309; font-weight:700;">● ${nameText}</span></div>`;
             }).join('');
 
             let moreHtml = '';

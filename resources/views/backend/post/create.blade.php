@@ -126,26 +126,17 @@
                         {{-- Tabs ngôn ngữ --}}
                         <div class="form-group">
                             <hr class="my-4">
-                            <h5 class="mb-3">Nội dung đa ngôn ngữ</h5>
-                            
-                            <ul class="nav nav-tabs" role="tablist">
-                                @foreach($locales as $locale => $label)
-                                    <li class="nav-item">
-                                        <a class="nav-link {{ $loop->first ? 'active' : '' }}" 
-                                           data-toggle="tab" 
-                                           href="#lang-{{ $locale }}"
-                                           role="tab">
-                                            <i class="fas fa-language mr-1"></i> {{ $label }}
-                                        </a>
-                                    </li>
-                                @endforeach
-                            </ul>
+                            <h5 class="mb-3">Nội dung đa ngôn ngữ (Tiếng Việt | Tiếng Anh)</h5>
 
-                            <div class="tab-content border border-top-0 p-3">
+                            <div class="row">
                                 @foreach($locales as $locale => $label)
-                                    <div id="lang-{{ $locale }}" 
-                                         class="tab-pane fade {{ $loop->first ? 'show active' : '' }}"
-                                         role="tabpanel">
+                                    <div id="lang-{{ $locale }}" class="col-lg-6 mb-3">
+                                        <div class="border rounded p-3 h-100 bg-white">
+                                            <div class="d-flex align-items-center pb-2 mb-3 border-bottom">
+                                                <span class="badge {{ $loop->first ? 'badge-primary' : 'badge-info' }} px-2 py-1 mr-2" style="font-size: 13px;">
+                                                    <i class="fas fa-language mr-1"></i> {{ $label }}
+                                                </span>
+                                            </div>
                                         
                                         <x-forms.input 
                                             name="name[{{ $locale }}]" 
@@ -252,6 +243,7 @@
                                             label="Meta Description ({{ $label }})"
                                             :messages="$errors->get('meta_description.'.$locale)" />
 
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>

@@ -76,7 +76,7 @@
                                                     @foreach($listProjectHeader as $project)
                                                         <li class="menu-item">
                                                             <a class="menu-link"
-                                                                href="{{ route('project_detail', ['slug' => $project->slug, 'ref' => __('app.investment_projects')]) }}">
+                                                                href="{{ route('project_detail', ['slug' => $project->slug, 'ref' => 'du-an-dau-tu']) }}">
                                                                 {{ $project->name }}
                                                             </a>
                                                         </li>
@@ -185,13 +185,13 @@
                         @endphp
 
                         <div class="h-dropdown__menu">
-                            <a class="h-dropdown__item" 
+                            <a class="h-dropdown__item js-lang-switch"
                                href="{{ url('vn' . $basePath . $querySuffix) }}">
                                 <img src="{{ asset('images/vn.svg') }}" alt="" />
                                 <span>{{ __('app.vietnamese') }}</span>
                             </a>
 
-                            <a class="h-dropdown__item" 
+                            <a class="h-dropdown__item js-lang-switch"
                                href="{{ url('en' . $basePath . $querySuffix) }}">
                                 <img src="{{ asset('images/gb.svg') }}" alt="" />
                                 <span>{{ __('app.english') }}</span>

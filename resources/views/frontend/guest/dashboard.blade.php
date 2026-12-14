@@ -360,10 +360,10 @@
                         @foreach($list_project_interest as $item)
                             <div class="swiper-slide project-slide" data-name="{{ strtolower($item['name']) }}">
                                 <div>
-                                    <div class="project"><a class="project__frame" href="{{ route('project_detail',['slug' => $item['slug'], 'ref' => 'Dự án kêu gọi đầu tư']) }}"><img src="{{$item['detail_image'] ?? './images/project-1.jpg' }}"
+                                    <div class="project"><a class="project__frame" href="{{ route('project_detail',['slug' => $item['slug'], 'ref' => 'du-an-dau-tu']) }}"><img src="{{$item['detail_image'] ?? './images/project-1.jpg' }}"
                                                 alt="" /></a>
                                         <div class="project__body">
-                                            <h3 class="project__title"><a href="{{ route('project_detail',['slug' => $item['slug'], 'ref' => 'Dự án kêu gọi đầu tư']) }}" data-tippy-content="{{$item['name']}}">{{$item['name']}}</a></h3>
+                                            <h3 class="project__title"><a href="{{ route('project_detail',['slug' => $item['slug'], 'ref' => 'du-an-dau-tu']) }}" data-tippy-content="{{$item['name']}}">{{$item['name']}}</a></h3>
                                             @if($item['is_invest'] == 0)
                                             <div class="project__overlay"><span>{{ __('app.projects_calling_for_investment') }}</span>
                                                 <a class="project__like" href="javascript:void(0)" data-id="{{ $item['id'] }}" data-type="App\Models\Project"><i class="fas fa-fw fa-lg fa-heart {{ $item['is_interested'] ? 'text-danger' : '' }}"></i></a>
@@ -446,7 +446,7 @@
                             @foreach($list_post_interest as $item)
                                 <div class="swiper-slide">
                                     <div class="news">
-                                        <a class="news__frame" href="{{ route('post_detail',['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'app.news']) }}">
+                                        <a class="news__frame" href="{{ route('post_detail',['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'tin-tuc']) }}">
                                             <img src="{{ $item['image'] }}" alt="" />
                                         </a>
                                         <div class="news__body">
@@ -461,7 +461,7 @@
                                                 </a>
                                             </div>
                                             <h3 class="news__title custom-desc">
-                                                <a href="{{ route('post_detail',['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'app.news']) }}"
+                                                <a href="{{ route('post_detail',['id' => $item['id'], 'slug' => $item['slug'], 'ref' => 'tin-tuc']) }}"
                                                    data-tippy-content="{{ $item['name'] }}">
                                                     {{ $item['name'] }}
                                                 </a>

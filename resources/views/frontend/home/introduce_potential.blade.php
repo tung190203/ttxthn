@@ -103,7 +103,7 @@
                         @foreach ($list_investment as $item)
                             <div class="col-6 col-lg-4">
                                 <div class="news"><a class="news__frame"
-                                        href="{{ route('investment_guide_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.investment_guide']) }}"><img
+                                        href="{{ route('investment_guide_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'cam-nang-dau-tu']) }}"><img
                                             src="{{ $item->image }}" alt="" /></a>
                                     <div class="news__body">
                                         <div class="news__info">
@@ -116,7 +116,7 @@
                                          </a>
                                         </div>
                                         <h3 class="news__title custom-desc"><a
-                                                href="{{ route('investment_guide_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.investment_guide']) }}" data-tippy-content="{{$item->name}}">{{ $item->name }}</a></h3>
+                                                href="{{ route('investment_guide_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'cam-nang-dau-tu']) }}" data-tippy-content="{{$item->name}}">{{ $item->name }}</a></h3>
                                         <div class="news__desc">{{ $item->description }}</div>
                                     </div>
                                 </div>
