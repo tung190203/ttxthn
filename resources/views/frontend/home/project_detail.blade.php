@@ -1560,7 +1560,7 @@
                     @foreach ($preferential as $item)
                     <div class="swiper-slide">
                         <div class="news"><a class="news__frame"
-                                href="{{ route('investment_guide_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => $project->name]) }}"><img
+                                href="{{ route('investment_guide_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => 'du-an-' . $project->id]) }}"><img
                                     src="{{ $item->image }}" alt="" /></a>
                             <div class="news__body">
                                 <div class="news__info">
@@ -1573,7 +1573,7 @@
                                     </a>
                                 </div>
                                 <h3 class="news__title custom-desc"><a
-                                        href="{{ route('investment_guide_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => $project->name]) }}"
+                                        href="{{ route('investment_guide_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => 'du-an-' . $project->id]) }}"
                                         data-tippy-content="{{$item->name}}">{{ $item->name }}</a>
                                 </h3>
                                 <div class="news__desc">{{ $item->description }}</div>
@@ -1695,7 +1695,7 @@
                     @foreach ($posts as $item)
                     <div class="swiper-slide">
                         <div class="news"><a class="news__frame"
-                                href="{{ route('post_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => $project->name]) }}"><img
+                                href="{{ route('post_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => 'du-an-' . $project->id]) }}"><img
                                     src="{{ $item->image }}" alt="" /></a>
                             <div class="news__body">
                                 <div class="news__info">
@@ -1708,7 +1708,7 @@
                                     </a>
                                 </div>
                                 <h3 class="news__title custom-desc"><a
-                                        href="{{ route('post_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => $project->name]) }}"
+                                        href="{{ route('post_detail', ['id' => $item->id, 'slug' => $item->slug, 'ref' => 'du-an-' . $project->id]) }}"
                                         data-tippy-content="{{$item->name}}">{{ $item->name }}</a>
                                 </h3>
                                 <div class="news__desc">{{ $item->description }}</div>
@@ -1837,6 +1837,10 @@
             $navLinks.removeClass('active');
             const activeHref = tabName === 'progress' ? '#tien-do' : '#thong-tin-chung';
             $navLinks.filter('[href="' + activeHref + '"]').addClass('active');
+            window._pjActiveTab = tabName;
+            if (typeof window._pjSyncLangSwitchLinks === 'function') {
+                window._pjSyncLangSwitchLinks();
+            }
 
             if (shouldScroll) {
                 scrollToSectionEl($('#thong-tin-chung'));
@@ -1887,9 +1891,16 @@
                     .replace(/'/g, '&#39;');
             }
 
+            let currentMilestoneIdx = defaultIdx;
+
             function renderMilestoneDetail(idx) {
                 const m = milestones[idx];
                 if (!m || !detailBox) return;
+                currentMilestoneIdx = idx;
+                window._pjActiveMilestoneIdx = idx;
+                if (typeof window._pjSyncLangSwitchLinks === 'function') {
+                    window._pjSyncLangSwitchLinks();
+                }
 
                 const st = m.status || 'todo';
                 const badgeText = statusLabels[st] || statusLabels.todo;
@@ -1941,18 +1952,103 @@
                 });
             }
 
-            renderMilestoneDetail(defaultIdx);
+            // Khôi phục trạng thái tab Tiến độ & mốc đang xem khi chuyển ngôn ngữ (sessionStorage hoặc hash #tien-do / #tien-do-m{idx})
+            let initialIdx = defaultIdx;
+            let shouldOpenProgress = false;
 
-            // Nếu URL có #tien-do (từ popup bản đồ hoặc link chia sẻ) -> mở thẳng tab Tiến độ & cuộn tới khối
-            function checkHashForProgress() {
-                if (window.location.hash === '#tien-do') {
-                    switchGeneralProgressTab('progress', true);
+            try {
+                const rawState = sessionStorage.getItem('pj_lang_switch_state');
+                if (rawState) {
+                    sessionStorage.removeItem('pj_lang_switch_state');
+                    const saved = JSON.parse(rawState);
+                    if (saved && Number(saved.projectId) === {{ (int) $project->id }} && saved.tab === 'progress') {
+                        shouldOpenProgress = true;
+                        if (typeof saved.milestoneIdx === 'number' && milestones[saved.milestoneIdx]) {
+                            initialIdx = saved.milestoneIdx;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            function parseProgressHash() {
+                const h = window.location.hash || '';
+                if (h === '#tien-do') {
+                    return { matched: true, idx: null };
+                }
+                const m = h.match(/^#tien-do-m(\d+)$/);
+                if (m) {
+                    return { matched: true, idx: Number(m[1]) };
+                }
+                return { matched: false, idx: null };
+            }
+
+            const hashInfo = parseProgressHash();
+            if (hashInfo.matched) {
+                shouldOpenProgress = true;
+                if (hashInfo.idx !== null && milestones[hashInfo.idx]) {
+                    initialIdx = hashInfo.idx;
                 }
             }
-            setTimeout(checkHashForProgress, 120);
-            window.addEventListener('hashchange', checkHashForProgress);
+
+            renderMilestoneDetail(initialIdx);
+
+            if (shouldOpenProgress) {
+                switchGeneralProgressTab('progress', false);
+                setTimeout(function() {
+                    scrollToSectionEl($('#thong-tin-chung'));
+                }, 80);
+            }
+
+            window.addEventListener('hashchange', function() {
+                const info = parseProgressHash();
+                if (info.matched) {
+                    if (info.idx !== null && milestones[info.idx]) {
+                        renderMilestoneDetail(info.idx);
+                    }
+                    switchGeneralProgressTab('progress', true);
+                }
+            });
         })();
         @endif
+
+        // Cập nhật trực tiếp href của nút chuyển ngôn ngữ & bắt click ở capture phase (tránh bị .h-dropdown__menu stopPropagation chặn)
+        window._pjSyncLangSwitchLinks = function() {
+            const $panelProgress = $('#pj-panel-progress');
+            const isProgressActive = window._pjActiveTab === 'progress'
+                || ($panelProgress.length && $panelProgress.is(':visible'));
+            const mIdx = typeof window._pjActiveMilestoneIdx === 'number' ? window._pjActiveMilestoneIdx : 0;
+
+            document.querySelectorAll('.js-lang-switch').forEach(function(link) {
+                const baseHref = (link.getAttribute('href') || '').split('#')[0];
+                if (!baseHref) return;
+                link.setAttribute('href', isProgressActive ? (baseHref + '#tien-do-m' + mIdx) : baseHref);
+            });
+        };
+        window._pjSyncLangSwitchLinks();
+
+        document.addEventListener('click', function(e) {
+            const link = e.target && e.target.closest ? e.target.closest('.js-lang-switch') : null;
+            if (!link) return;
+
+            try {
+                const $panelProgress = $('#pj-panel-progress');
+                const isProgressActive = window._pjActiveTab === 'progress'
+                    || ($panelProgress.length && $panelProgress.is(':visible'));
+
+                if (isProgressActive) {
+                    const mIdx = typeof window._pjActiveMilestoneIdx === 'number' ? window._pjActiveMilestoneIdx : 0;
+                    sessionStorage.setItem('pj_lang_switch_state', JSON.stringify({
+                        projectId: {{ (int) $project->id }},
+                        tab: 'progress',
+                        milestoneIdx: mIdx
+                    }));
+                    const baseHref = (link.getAttribute('href') || '').split('#')[0];
+                    if (baseHref) {
+                        link.setAttribute('href', baseHref + '#tien-do-m' + mIdx);
+                    }
+                }
+            } catch (err) {}
+        }, true);
 
         // ===== STICKY HEADER (Vì .page là thẻ cuộn nên phải viết riêng) =====
         const $header = $('.header');

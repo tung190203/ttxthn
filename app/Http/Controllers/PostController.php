@@ -97,12 +97,7 @@ class PostController extends Controller
             });
 
         $backUrl = url()->previous();
-        $backLabel = $request->get('ref');
-        if ($backLabel && Lang::has($backLabel)) {
-            $backLabel = __($backLabel); 
-        } else {
-            $backLabel = $backLabel;
-        }
+        $backLabel = resolve_ref_label($request->get('ref'));
         if (rtrim($backUrl, '/') === rtrim(url('/'), '/')) {
             $backUrl = null;
             $backLabel = null;

@@ -200,13 +200,6 @@ class ProjectProgressController extends Controller
             $expVi = trim((string) data_get($m, 'explanation.vi', is_string($m['explanation'] ?? null) ? $m['explanation'] : ''));
             $expEn = trim((string) data_get($m, 'explanation.en', ''));
 
-            if ($isVisible && $status === ProjectMilestone::STATUS_DOING && $expVi === '') {
-                return response()->json([
-                    'message' => 'Mốc "' . $nameVi . '" đang triển khai bắt buộc phải nhập giải trình đang làm gì.',
-                    'milestone_index' => $mIdx,
-                    'field' => 'explanation',
-                ], 400);
-            }
             if (mb_strlen($expVi) > 300 || mb_strlen($expEn) > 300) {
                 return response()->json([
                     'message' => 'Giải trình của mốc "' . $nameVi . '" tối đa 300 ký tự.',
@@ -243,9 +236,9 @@ class ProjectProgressController extends Controller
                         'milestone_index' => $mIdx,
                     ], 400);
                 }
-                if (mb_strlen($contentVi) > 500 || mb_strlen($contentEn) > 500) {
+                if (mb_strlen($contentVi) > 3000 || mb_strlen($contentEn) > 3000) {
                     return response()->json([
-                        'message' => 'Nội dung con tối đa 500 ký tự.',
+                        'message' => 'Nội dung con tối đa 3000 ký tự (khoảng 500 chữ).',
                         'milestone_index' => $mIdx,
                     ], 400);
                 }
@@ -467,8 +460,8 @@ class ProjectProgressController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            // Chỉ ghi Spatie ActivityLog (để lên popup thông báo đẩy ngoài web) khi Super Admin xuất bản trực tiếp
-            if ($isSuperAdmin && $enabled && function_exists('activity')) {
+            // Chỉ ghi Spatie ActivityLog (để lên popup thông báo đẩy ngoài web) khi Super Admin xuất bản trực tiếp trên dự án đang hiển thị (không bị ẩn)
+            if ($isSuperAdmin && $enabled && empty($targetProject->is_hidden) && function_exists('activity')) {
                 $changedNames = collect($milestoneChanges)
                     ->pluck('name')
                     ->filter()
@@ -580,7 +573,7 @@ class ProjectProgressController extends Controller
             ProjectMilestone::where('project_id', $draft->id)->delete();
             $draftProgress->delete();
 
-            if ($parentProgress->enabled && function_exists('activity')) {
+            if ($parentProgress->enabled && empty($parent->is_hidden) && function_exists('activity')) {
                 activity()
                     ->performedOn($parent)
                     ->causedBy(auth('web')->user())

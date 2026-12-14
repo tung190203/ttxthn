@@ -88,7 +88,7 @@
                         <div class="swiper-wrapper">
                             @foreach($list_post_popular as $item)
                                 <div class="swiper-slide">
-                                    <div class="news"><a class="news__frame" href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.news']) }}"><img
+                                    <div class="news"><a class="news__frame" href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'tin-tuc']) }}"><img
                                                     src="{{ $item->image }}"
                                                     alt=""/></a>
                                         <div class="news__body">
@@ -100,7 +100,7 @@
                                                              <i class="fas fa-fw fa-heart {{ $item->is_interested ? 'text-danger' : '' }}"></i>
                                                          </a>
                                             </div>
-                                            <h3 class="news__title custom-desc"><a href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'app.news']) }}">{{$item->name}}</a></h3>
+                                            <h3 class="news__title custom-desc"><a href="{{ route('post_detail',['id' => $item->id, 'slug' => $item->slug, 'ref' => 'tin-tuc']) }}">{{$item->name}}</a></h3>
                                             <div class="news__desc">
                                                 {{ $item->description }}
                                             </div>

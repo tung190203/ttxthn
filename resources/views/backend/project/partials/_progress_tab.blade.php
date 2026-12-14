@@ -202,6 +202,12 @@
         padding: 10px 12px;
         margin-bottom: 10px;
     }
+    .js-item-content {
+        resize: none;
+        overflow: hidden;
+        line-height: 1.45;
+        min-height: 31px;
+    }
     .cms-prog-mini-status {
         border: 1px solid #cbd5e1;
         background: #fff;
@@ -246,31 +252,36 @@
         </div>
 
         <div class="d-flex align-items-center" style="gap: 10px;">
-            <div class="btn-group btn-group-sm cms-prog-lang-group" role="group">
-                <button type="button" class="btn btn-outline-secondary active" data-prog-lang="vi">Tiếng Việt</button>
-                <button type="button" class="btn btn-outline-secondary" data-prog-lang="en">Tiếng Anh</button>
-            </div>
-            @php
-                $isProgressSuperAdmin = auth('web')->check() && auth('web')->user()->is_super_admin;
-            @endphp
-            <button type="button" class="btn btn-primary btn-sm font-weight-bold" id="cmsProgSaveBtn">
-                <i class="fas fa-save mr-1"></i> {{ $isProgressSuperAdmin ? 'Lưu & xuất bản' : 'Lưu & gửi duyệt' }}
-            </button>
+            <span class="badge badge-light border text-secondary px-2 py-1" style="font-size: 12px;">
+                <i class="fas fa-language mr-1"></i> Nhập liệu song ngữ (Việt | Anh)
+            </span>
         </div>
     </div>
 
     <div id="cmsProgAlert" class="alert d-none" role="alert"></div>
 
-    {{-- Thuyết minh tiến độ dự án --}}
-    <div class="form-group mb-3">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-            <label for="cmsProgNote" class="font-weight-bold mb-0">
-                Thuyết minh tiến độ dự án (<span class="cms-prog-lang-label">VI</span>)
-            </label>
-            <small class="text-muted"><span id="cmsProgNoteCount">0</span> / 3.000</small>
+    {{-- Thuyết minh tiến độ dự án (song song 2 cột Việt | Anh) --}}
+    <div class="form-row mb-3">
+        <div class="col-md-6 mb-2 mb-md-0">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="cmsProgNoteVi" class="font-weight-bold mb-0">
+                    Thuyết minh tiến độ dự án (Tiếng Việt)
+                </label>
+                <small class="text-muted"><span id="cmsProgNoteCountVi">0</span> / 3.000</small>
+            </div>
+            <textarea id="cmsProgNoteVi" class="form-control" rows="3" maxlength="3000"
+                placeholder="Nhập tóm tắt tình hình triển khai dự án (Tiếng Việt)..."></textarea>
         </div>
-        <textarea id="cmsProgNote" class="form-control" rows="3" maxlength="3000"
-            placeholder="Nhập tóm tắt tình hình triển khai dự án (văn bản thuần, có thể xuống dòng)..."></textarea>
+        <div class="col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="cmsProgNoteEn" class="font-weight-bold mb-0">
+                    Thuyết minh tiến độ dự án (Tiếng Anh)
+                </label>
+                <small class="text-muted"><span id="cmsProgNoteCountEn">0</span> / 3.000</small>
+            </div>
+            <textarea id="cmsProgNoteEn" class="form-control" rows="3" maxlength="3000"
+                placeholder="Enter project progress summary (English)..."></textarea>
+        </div>
     </div>
 
     {{-- Bố cục 2 cột: Danh sách mốc (trái) & Sửa mốc (phải) --}}
@@ -325,11 +336,13 @@
         selectedIndex: 0
     };
 
-    const elEnabled   = document.getElementById('cmsProgEnabled');
-    const elMeta      = document.getElementById('cmsProgMeta');
-    const elAlert     = document.getElementById('cmsProgAlert');
-    const elNote      = document.getElementById('cmsProgNote');
-    const elNoteCount = document.getElementById('cmsProgNoteCount');
+    const elEnabled     = document.getElementById('cmsProgEnabled');
+    const elMeta        = document.getElementById('cmsProgMeta');
+    const elAlert       = document.getElementById('cmsProgAlert');
+    const elNoteVi      = document.getElementById('cmsProgNoteVi');
+    const elNoteCountVi = document.getElementById('cmsProgNoteCountVi');
+    const elNoteEn      = document.getElementById('cmsProgNoteEn');
+    const elNoteCountEn = document.getElementById('cmsProgNoteCountEn');
     const elList         = document.getElementById('cmsProgMilestoneList');
     const elCount        = document.getElementById('cmsProgCount');
     const elVisibleCount = document.getElementById('cmsProgVisibleCount');
@@ -428,12 +441,12 @@
     }
 
     function renderNote() {
-        const val = state.note[state.lang] || '';
-        elNote.value = val;
-        elNoteCount.textContent = val.length;
-        root.querySelectorAll('.cms-prog-lang-label').forEach(el => {
-            el.textContent = state.lang.toUpperCase();
-        });
+        const valVi = state.note.vi || '';
+        const valEn = state.note.en || '';
+        elNoteVi.value = valVi;
+        elNoteCountVi.textContent = valVi.length;
+        elNoteEn.value = valEn;
+        elNoteCountEn.textContent = valEn.length;
     }
 
     function renderMilestoneList() {
@@ -572,32 +585,32 @@
 
         const idx = state.selectedIndex;
         const m = state.milestones[idx];
-        const lang = state.lang;
-        const langUpper = lang.toUpperCase();
-        const nameVal = m.name[lang] || '';
-        const expVal = m.explanation[lang] || '';
-        const isDoing = m.status === 'doing';
+        const nameVi = m.name.vi || '';
+        const nameEn = m.name.en || '';
 
         let itemsHtml = '';
         if (!m.items || m.items.length === 0) {
             itemsHtml = '<div class="text-muted small font-italic mb-2">Chưa có nội dung con nào cho mốc này.</div>';
         } else {
             m.items.forEach((item, iIdx) => {
-                const cVal = item.content[lang] || '';
+                const cVi = item.content.vi || '';
+                const cEn = item.content.en || '';
                 itemsHtml += `
                     <div class="cms-prog-item-row" data-item-idx="${iIdx}">
-                        <div class="form-row align-items-center mb-2">
-                            <div class="col-md-8 mb-1 mb-md-0">
-                                <input type="text" class="form-control form-control-sm js-item-content"
-                                    maxlength="500" value="${escapeHtml(cVal)}"
-                                    placeholder="Nội dung con (${langUpper}, tối đa 500 ký tự)...">
+                        <div class="form-row align-items-start mb-2">
+                            <div class="col-md-6 mb-1 mb-md-0">
+                                <small class="text-muted d-block mb-1 font-weight-bold">Tiếng Việt</small>
+                                <textarea rows="1" class="form-control form-control-sm js-item-content js-item-content-vi"
+                                    maxlength="3000"
+                                    placeholder="Nội dung con (Tiếng Việt, tối đa 500 chữ)...">${escapeHtml(cVi)}</textarea>
                             </div>
-                            <div class="col-md-3 mb-1 mb-md-0">
-                                <input type="text" class="form-control form-control-sm js-item-time"
-                                    maxlength="7" value="${escapeHtml(item.time_label || '')}"
-                                    placeholder="MM/YYYY">
+                            <div class="col-md-5 mb-1 mb-md-0">
+                                <small class="text-muted d-block mb-1 font-weight-bold">Tiếng Anh</small>
+                                <textarea rows="1" class="form-control form-control-sm js-item-content js-item-content-en"
+                                    maxlength="3000"
+                                    placeholder="Sub-item content (English, max 500 words)...">${escapeHtml(cEn)}</textarea>
                             </div>
-                            <div class="col-md-1 text-right">
+                            <div class="col-md-1 text-right pt-md-4">
                                 <button type="button" class="btn btn-outline-danger btn-sm js-item-delete" title="Xoá nội dung này">
                                     <i class="fas fa-trash-alt"></i>
                                 </button>
@@ -619,13 +632,23 @@
                 <h6 class="font-weight-bold mb-0">Sửa Mốc ${idx + 1}</h6>
             </div>
 
-            <div class="form-group">
-                <div class="d-flex justify-content-between">
-                    <label class="font-weight-bold mb-1">Tên mốc (${langUpper}) ${lang === 'vi' ? '<span class="text-danger">*</span>' : ''}</label>
-                    <small class="text-muted"><span id="cmsProgMsNameCount">${nameVal.length}</span> / 120</small>
+            <div class="form-row mb-3">
+                <div class="col-md-6 mb-2 mb-md-0">
+                    <div class="d-flex justify-content-between">
+                        <label class="font-weight-bold mb-1">Tên mốc (Tiếng Việt) <span class="text-danger">*</span></label>
+                        <small class="text-muted"><span id="cmsProgMsNameCountVi">${nameVi.length}</span> / 120</small>
+                    </div>
+                    <input type="text" id="cmsProgMsNameVi" class="form-control" maxlength="120"
+                        value="${escapeHtml(nameVi)}" placeholder="Nhập tên mốc (Tiếng Việt)...">
                 </div>
-                <input type="text" id="cmsProgMsName" class="form-control" maxlength="120"
-                    value="${escapeHtml(nameVal)}" placeholder="Nhập tên mốc (tối đa 120 ký tự)...">
+                <div class="col-md-6">
+                    <div class="d-flex justify-content-between">
+                        <label class="font-weight-bold mb-1">Tên mốc (Tiếng Anh)</label>
+                        <small class="text-muted"><span id="cmsProgMsNameCountEn">${nameEn.length}</span> / 120</small>
+                    </div>
+                    <input type="text" id="cmsProgMsNameEn" class="form-control" maxlength="120"
+                        value="${escapeHtml(nameEn)}" placeholder="Enter milestone name (English)...">
+                </div>
             </div>
 
             <div class="form-group mb-2">
@@ -637,21 +660,10 @@
                 </div>
             </div>
 
-            <div class="cms-prog-exp-box ${isDoing ? '' : 'd-none'} ${highlightExpError ? 'is-error' : ''}" id="cmsProgExpBox">
-                <div class="d-flex justify-content-between">
-                    <label class="font-weight-bold mb-1" style="color: #B45309;">
-                        Giải trình đang làm gì (${langUpper}) ${lang === 'vi' ? '<span class="text-danger">*</span>' : ''}
-                    </label>
-                    <small class="text-muted"><span id="cmsProgMsExpCount">${expVal.length}</span> / 300</small>
-                </div>
-                <textarea id="cmsProgMsExp" class="form-control" rows="2" maxlength="300"
-                    placeholder="Ghi ngắn gọn việc đang triển khai hoặc khó khăn và hướng xử lý (bắt buộc khi chọn Đang triển khai)...">${escapeHtml(expVal)}</textarea>
-            </div>
-
             <hr class="my-3">
 
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <strong style="font-size: 13.5px;">Nội dung con</strong>
+                <strong style="font-size: 13.5px;">Nội dung con (Việt | Anh)</strong>
                 <button type="button" class="btn btn-outline-primary btn-sm" id="cmsProgAddItemBtn">
                     <i class="fas fa-plus mr-1"></i> Thêm nội dung
                 </button>
@@ -661,43 +673,36 @@
         `;
 
         // Bind milestone editor events
-        const nameInput = document.getElementById('cmsProgMsName');
-        const nameCount = document.getElementById('cmsProgMsNameCount');
-        nameInput.addEventListener('input', () => {
-            m.name[lang] = nameInput.value;
-            nameCount.textContent = nameInput.value.length;
+        const nameInputVi = document.getElementById('cmsProgMsNameVi');
+        const nameCountVi = document.getElementById('cmsProgMsNameCountVi');
+        nameInputVi.addEventListener('input', () => {
+            m.name.vi = nameInputVi.value;
+            nameCountVi.textContent = nameInputVi.value.length;
             markDirty();
             renderMilestoneList();
+        });
+
+        const nameInputEn = document.getElementById('cmsProgMsNameEn');
+        const nameCountEn = document.getElementById('cmsProgMsNameCountEn');
+        nameInputEn.addEventListener('input', () => {
+            m.name.en = nameInputEn.value;
+            nameCountEn.textContent = nameInputEn.value.length;
+            markDirty();
         });
 
         document.querySelectorAll('#cmsProgMsStatusGroup .cms-prog-status-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 m.status = btn.dataset.status;
-                if (m.status === 'doing') {
-                    m.explanation = m.explanation || { vi: '', en: '' };
-                    if (!m.explanation.vi || !m.explanation.vi.trim()) {
-                        m.explanation.vi = 'Đang triển khai';
-                    }
-                    if (!m.explanation.en || !m.explanation.en.trim()) {
-                        m.explanation.en = 'In progress';
-                    }
-                }
                 markDirty();
                 renderMilestoneList();
                 renderEditor();
             });
         });
 
-        const expInput = document.getElementById('cmsProgMsExp');
-        const expCount = document.getElementById('cmsProgMsExpCount');
-        const expBox   = document.getElementById('cmsProgExpBox');
-        if (expInput) {
-            expInput.addEventListener('input', () => {
-                m.explanation[lang] = expInput.value;
-                expCount.textContent = expInput.value.length;
-                expBox.classList.remove('is-error');
-                markDirty();
-            });
+        function autoResizeTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.max(31, el.scrollHeight) + 'px';
         }
 
         document.getElementById('cmsProgAddItemBtn').addEventListener('click', () => {
@@ -717,12 +722,18 @@
         document.querySelectorAll('#cmsProgItemsContainer .cms-prog-item-row').forEach(row => {
             const iIdx = Number(row.dataset.itemIdx);
             const item = m.items[iIdx];
-            row.querySelector('.js-item-content').addEventListener('input', e => {
-                item.content[lang] = e.target.value;
+            const contentViEl = row.querySelector('.js-item-content-vi');
+            const contentEnEl = row.querySelector('.js-item-content-en');
+            autoResizeTextarea(contentViEl);
+            autoResizeTextarea(contentEnEl);
+            contentViEl.addEventListener('input', e => {
+                item.content.vi = e.target.value;
+                autoResizeTextarea(e.target);
                 markDirty();
             });
-            row.querySelector('.js-item-time').addEventListener('input', e => {
-                item.time_label = e.target.value;
+            contentEnEl.addEventListener('input', e => {
+                item.content.en = e.target.value;
+                autoResizeTextarea(e.target);
                 markDirty();
             });
             row.querySelector('.js-item-delete').addEventListener('click', async () => {
@@ -783,20 +794,16 @@
         });
     }
 
-    elNote.addEventListener('input', () => {
-        state.note[state.lang] = elNote.value;
-        elNoteCount.textContent = elNote.value.length;
+    elNoteVi.addEventListener('input', () => {
+        state.note.vi = elNoteVi.value;
+        elNoteCountVi.textContent = elNoteVi.value.length;
         markDirty();
     });
 
-    root.querySelectorAll('[data-prog-lang]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            state.lang = btn.dataset.progLang;
-            root.querySelectorAll('[data-prog-lang]').forEach(b => b.classList.toggle('active', b === btn));
-            renderNote();
-            renderMilestoneList();
-            renderEditor();
-        });
+    elNoteEn.addEventListener('input', () => {
+        state.note.en = elNoteEn.value;
+        elNoteCountEn.textContent = elNoteEn.value.length;
+        markDirty();
     });
 
     elAddMs.addEventListener('click', () => {
@@ -826,34 +833,16 @@
             return;
         }
 
-        // Client validation: mốc đang hiển thị & ở trạng thái doing phải có giải trình (VI)
+        // Client validation: tên mốc (VI) không được để trống
         for (let i = 0; i < state.milestones.length; i++) {
             const m = state.milestones[i];
-            const isVis = m.is_visible !== false;
             if (!m.name.vi || !m.name.vi.trim()) {
                 state.selectedIndex = i;
-                state.lang = 'vi';
-                root.querySelectorAll('[data-prog-lang]').forEach(b => b.classList.toggle('active', b.dataset.progLang === 'vi'));
                 renderNote();
                 renderMilestoneList();
                 renderEditor();
                 showAlert('danger', 'Tên mốc thứ ' + (i + 1) + ' (Tiếng Việt) không được để trống.');
-                document.getElementById('cmsProgMsName')?.focus();
-                return;
-            }
-            if (isVis && m.status === 'doing' && (!m.explanation.vi || !m.explanation.vi.trim())) {
-                state.selectedIndex = i;
-                state.lang = 'vi';
-                root.querySelectorAll('[data-prog-lang]').forEach(b => b.classList.toggle('active', b.dataset.progLang === 'vi'));
-                renderNote();
-                renderMilestoneList();
-                renderEditor(true);
-                showAlert('danger', 'Mốc "' + m.name.vi + '" đang triển khai bắt buộc phải nhập giải trình đang làm gì.');
-                const expEl = document.getElementById('cmsProgMsExp');
-                if (expEl) {
-                    expEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    expEl.focus();
-                }
+                document.getElementById('cmsProgMsNameVi')?.focus();
                 return;
             }
         }

@@ -413,7 +413,9 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     {!! $setting['tracking_code_bottom'] !!}
     
-    @include('frontend.partials.guest_project_notification')
+    @if (request()->routeIs('home_page') || in_array(trim(request()->path(), '/'), ['', 'en', 'vn', 'home', 'en/home', 'vn/home'], true))
+        @include('frontend.partials.guest_project_notification')
+    @endif
     @include('frontend.partials.chatbot-ui')
 </body>
 
