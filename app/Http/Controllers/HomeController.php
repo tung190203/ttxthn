@@ -1019,6 +1019,14 @@ class HomeController extends Controller
                     ->where('status', 'approved')
                     ->where('is_hidden', 0)
                     ->get()
+                    ->filter(function ($p) use ($latestLogsByProject) {
+                        $log = $latestLogsByProject[$p->id] ?? null;
+                        $attrs = $log ? array_keys(($log->properties ? $log->properties->toArray() : [])['attributes'] ?? []) : [];
+                        if (in_array('project_progress', $attrs, true) && !($p->progress && $p->progress->enabled)) {
+                            return false;
+                        }
+                        return true;
+                    })
                     ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
                     ->take(3);
 
@@ -1083,6 +1091,14 @@ class HomeController extends Controller
                 ->where('is_hidden', 0)
                 ->whereIn('id', $remainingChangedIds)
                 ->get()
+                ->filter(function ($p) use ($latestLogsByProject) {
+                    $log = $latestLogsByProject[$p->id] ?? null;
+                    $attrs = $log ? array_keys(($log->properties ? $log->properties->toArray() : [])['attributes'] ?? []) : [];
+                    if (in_array('project_progress', $attrs, true) && !($p->progress && $p->progress->enabled)) {
+                        return false;
+                    }
+                    return true;
+                })
                 ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
                 ->take(4)
             : collect();
@@ -1339,8 +1355,8 @@ class HomeController extends Controller
             $attrs = array_keys($props['attributes'] ?? []);
             $timeAgo = $latestLog->created_at ? $latestLog->created_at->diffForHumans() : ($p->updated_at ? $p->updated_at->diffForHumans() : __('app.noti_just_updated'));
 
-            // 0. Cập nhật tiến độ dự án
-            if (in_array('project_progress', $attrs, true)) {
+            // 0. Cập nhật tiến độ dự án (chỉ hiển thị khi tiến độ đang được bật)
+            if (in_array('project_progress', $attrs, true) && $p->progress && $p->progress->enabled) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_progress'),
                     'icon' => 'fa-tasks',
