@@ -8,11 +8,13 @@ use App\Models\ProgressTemplate;
 use App\Models\Project;
 use App\Models\ProjectMilestone;
 use App\Models\ProjectProgress;
+use App\Services\ProjectProgressDiffService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 
 class ProjectProgressController extends Controller
 {
@@ -276,7 +278,7 @@ class ProjectProgressController extends Controller
         }
 
         // Kiểm tra chống ghi đè đồng thời (Optimistic Locking -> 409)
-        $existing = ProjectProgress::with(['milestones', 'updater'])
+        $existing = ProjectProgress::with(['milestones.items', 'updater'])
             ->where('project_id', $project->id)
             ->first();
 
@@ -293,45 +295,6 @@ class ProjectProgressController extends Controller
                     'updater_name' => $updaterName,
                     'updated_at' => $dbTimestamp,
                 ], 409);
-            }
-        }
-
-        // Thu thập diff để ghi nhật ký (mục 6.2)
-        $oldMilestonesByOrder = [];
-        if ($existing) {
-            foreach ($existing->milestones as $om) {
-                $oldMilestonesByOrder[$om->order] = [
-                    'name'        => $om->getTranslation('name', 'vi', false),
-                    'status'      => $om->status,
-                    'explanation' => $om->getTranslation('explanation', 'vi', false),
-                ];
-            }
-        }
-
-        $milestoneChanges = [];
-        foreach ($cleanMilestones as $cm) {
-            $old = $oldMilestonesByOrder[$cm['order']] ?? null;
-            if (!$old) {
-                $milestoneChanges[] = [
-                    'order'      => $cm['order'],
-                    'name'       => $cm['name']['vi'],
-                    'change'     => 'added',
-                    'status_to'  => $cm['status'],
-                    'explanation_to' => $cm['explanation']['vi'],
-                ];
-            } else {
-                $statusChanged = $old['status'] !== $cm['status'];
-                $expChanged = (string) $old['explanation'] !== (string) $cm['explanation']['vi'];
-                if ($statusChanged || $expChanged) {
-                    $milestoneChanges[] = [
-                        'order'            => $cm['order'],
-                        'name'             => $cm['name']['vi'],
-                        'status_from'      => $old['status'],
-                        'status_to'        => $cm['status'],
-                        'explanation_from' => $old['explanation'],
-                        'explanation_to'   => $cm['explanation']['vi'],
-                    ];
-                }
             }
         }
 
@@ -408,7 +371,26 @@ class ProjectProgressController extends Controller
             }
         }
 
-        DB::transaction(function () use ($targetProject, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $existing, $milestoneChanges, $request, $isSuperAdmin) {
+        // Xác định bản tiến độ gốc trước khi ghi để tính diff chính xác cho log
+        $baselineProgress = ProjectProgress::with(['milestones.items'])
+            ->where('project_id', $targetProject->id)
+            ->first();
+        if (!$baselineProgress && $targetProject->parent_id) {
+            $baselineProgress = ProjectProgress::with(['milestones.items'])
+                ->where('project_id', $targetProject->parent_id)
+                ->first();
+        }
+
+        $oldSnapshot = ProjectProgressDiffService::snapshotFromModel($baselineProgress);
+        $newSnapshot = ProjectProgressDiffService::snapshotFromPayload($enabled, $noteVi, $noteEn, $cleanMilestones);
+        $auditChanges = ProjectProgressDiffService::buildAuditChanges($oldSnapshot, $newSnapshot, $now->toIso8601String());
+        $activityProps = ProjectProgressDiffService::buildActivityProperties(
+            $oldSnapshot,
+            $newSnapshot,
+            $isSuperAdmin ? 'Cập nhật tiến độ' : 'Gửi duyệt cập nhật tiến độ'
+        );
+
+        DB::transaction(function () use ($targetProject, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $auditChanges, $activityProps, $request, $isSuperAdmin) {
             $progress = ProjectProgress::updateOrCreate(
                 ['project_id' => $targetProject->id],
                 [
@@ -444,45 +426,24 @@ class ProjectProgressController extends Controller
                 }
             }
 
-            // Ghi nhật ký thay đổi tiến độ (mục 6.2)
+            // Ghi nhật ký thay đổi tiến độ chi tiết vào AuditLog
             AuditLog::create([
                 'user_id'    => $userId,
                 'action'     => $isSuperAdmin ? 'update_progress' : 'submit_progress_for_approval',
                 'model_type' => Project::class,
                 'model_id'   => $targetProject->id,
-                'changes'    => [
-                    'enabled_from'      => $existing ? (bool) $existing->enabled : false,
-                    'enabled_to'        => $enabled,
-                    'published_at'      => $now->toIso8601String(),
-                    'milestone_changes' => $milestoneChanges,
-                ],
+                'changes'    => $auditChanges,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
 
-            // Chỉ ghi Spatie ActivityLog (để lên popup thông báo đẩy ngoài web) khi Super Admin xuất bản trực tiếp trên dự án đang hiển thị (không bị ẩn)
-            if ($isSuperAdmin && $enabled && empty($targetProject->is_hidden) && function_exists('activity')) {
-                $changedNames = collect($milestoneChanges)
-                    ->pluck('name')
-                    ->filter()
-                    ->take(3)
-                    ->implode(', ');
-                $progressSummary = $changedNames !== ''
-                    ? 'Cập nhật tiến độ: ' . $changedNames
-                    : 'Cập nhật tiến độ dự án';
-
+            // Ghi Spatie ActivityLog với đầy đủ diff cũ/mới (giống như chỉnh sửa thông tin chi tiết dự án)
+            if ($activityProps !== null && function_exists('activity')) {
                 activity()
                     ->performedOn($targetProject)
                     ->causedBy(auth('web')->user())
                     ->event('updated')
-                    ->withProperties([
-                        'attributes' => [
-                            'project_progress' => $progressSummary,
-                        ],
-                        'old' => [
-                            'project_progress' => '',
-                        ],
-                    ])
+                    ->withProperties($activityProps)
                     ->log('updated');
             }
         });
@@ -498,7 +459,7 @@ class ProjectProgressController extends Controller
             'pending_approval' => !$isSuperAdmin,
             'draft_project_id' => !$isSuperAdmin ? $targetProject->id : null,
             'redirect_url'     => (!$isSuperAdmin && $targetProject->id !== $project->id)
-                ? route('backend_project_edit', $targetProject->id)
+                ? route('backend_project_edit', $targetProject->id) . '#project-tab-progress'
                 : null,
             'message'          => $isSuperAdmin
                 ? 'Đã lưu và xuất bản tiến độ dự án thành công.'
@@ -522,7 +483,20 @@ class ProjectProgressController extends Controller
 
         $now = now();
 
-        DB::transaction(function () use ($draft, $parent, $draftProgress, $now) {
+        $parentExisting = ProjectProgress::with(['milestones.items'])
+            ->where('project_id', $parent->id)
+            ->first();
+
+        $oldSnapshot = ProjectProgressDiffService::snapshotFromModel($parentExisting);
+        $newSnapshot = ProjectProgressDiffService::snapshotFromModel($draftProgress);
+        $auditChanges = ProjectProgressDiffService::buildAuditChanges($oldSnapshot, $newSnapshot, $now->toIso8601String());
+        $activityProps = ProjectProgressDiffService::buildActivityProperties(
+            $oldSnapshot,
+            $newSnapshot,
+            'Đã duyệt cập nhật tiến độ'
+        );
+
+        DB::transaction(function () use ($draft, $parent, $draftProgress, $now, $auditChanges, $activityProps) {
             $noteVi = (string) ($draftProgress->getTranslation('note', 'vi', false) ?? '');
             $noteEn = (string) ($draftProgress->getTranslation('note', 'en', false) ?? '');
 
@@ -573,19 +547,22 @@ class ProjectProgressController extends Controller
             ProjectMilestone::where('project_id', $draft->id)->delete();
             $draftProgress->delete();
 
-            if ($parentProgress->enabled && empty($parent->is_hidden) && function_exists('activity')) {
+            AuditLog::create([
+                'user_id'    => auth('web')->id(),
+                'action'     => 'approve_progress',
+                'model_type' => Project::class,
+                'model_id'   => $parent->id,
+                'changes'    => $auditChanges,
+                'ip_address' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            if ($activityProps !== null && function_exists('activity')) {
                 activity()
                     ->performedOn($parent)
                     ->causedBy(auth('web')->user())
                     ->event('updated')
-                    ->withProperties([
-                        'attributes' => [
-                            'project_progress' => 'Đã duyệt cập nhật tiến độ dự án',
-                        ],
-                        'old' => [
-                            'project_progress' => '',
-                        ],
-                    ])
+                    ->withProperties($activityProps)
                     ->log('updated');
             }
         });
@@ -594,6 +571,70 @@ class ProjectProgressController extends Controller
         self::clearCache($draft->id);
 
         return true;
+    }
+
+    /**
+     * GET /cms/api/projects/{id}/progress/logs
+     * Trả về lịch sử chỉnh sửa tiến độ triển khai của dự án (kèm diff cũ/mới chi tiết).
+     */
+    public function cmsLogs(int $id)
+    {
+        $project = Project::withoutGlobalScopes()->findOrFail($id);
+
+        if (!Gate::allows('project/edit', $project) && !Gate::allows('project')) {
+            return response()->json(['message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $rootProjectId = $project->parent_id ?: $project->id;
+        $draftIds = Project::withoutGlobalScopes()
+            ->where('parent_id', $rootProjectId)
+            ->pluck('id')
+            ->all();
+
+        $projectIds = array_values(array_unique(array_merge([$project->id, $rootProjectId], $draftIds)));
+
+        $activities = Activity::with('causer')
+            ->where('subject_type', Project::class)
+            ->whereIn('subject_id', $projectIds)
+            ->where('properties', 'like', '%"project_progress"%')
+            ->latest()
+            ->limit(50)
+            ->get();
+
+        $logs = $activities->map(function (Activity $act) use ($rootProjectId) {
+            $props = is_array($act->properties)
+                ? $act->properties
+                : (is_object($act->properties) ? $act->properties->toArray() : []);
+            $attrs = is_array($props['attributes'] ?? null) ? $props['attributes'] : [];
+            $old = is_array($props['old'] ?? null) ? $props['old'] : [];
+
+            $changes = [];
+            foreach ($attrs as $field => $newVal) {
+                if ($field === 'project_progress' || $field === 'updated_at' || $field === 'created_at') {
+                    continue;
+                }
+                $oldVal = array_key_exists($field, $old) ? (string) $old[$field] : '';
+                $newStr = is_array($newVal) ? json_encode($newVal, JSON_UNESCAPED_UNICODE) : (string) $newVal;
+                if ($oldVal !== $newStr) {
+                    $changes[] = [
+                        'field' => $field,
+                        'old'   => $oldVal,
+                        'new'   => $newStr,
+                    ];
+                }
+            }
+
+            return [
+                'id'           => $act->id,
+                'created_at'   => $act->created_at ? $act->created_at->format('H:i d/m/Y') : '',
+                'causer_name'  => $act->causer ? ($act->causer->name ?: $act->causer->email) : 'System',
+                'summary'      => (string) ($attrs['project_progress'] ?? 'Cập nhật tiến độ dự án'),
+                'is_draft_log' => (int) $act->subject_id !== (int) $rootProjectId,
+                'changes'      => $changes,
+            ];
+        })->values()->all();
+
+        return response()->json(['logs' => $logs]);
     }
 
     /**

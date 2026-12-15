@@ -147,17 +147,21 @@ class ActivityLogExport implements FromCollection, WithHeadings, WithMapping, Sh
             $old = $log->properties['old'] ?? null;
             
             if ($attributes) {
+                $fieldLabels = [
+                    'project_progress' => 'Tiến độ dự án',
+                ];
                 foreach ($attributes as $key => $value) {
                     if ($key == 'updated_at' || $key == 'created_at') continue;
                     
+                    $label = $fieldLabels[$key] ?? $key;
                     $rawOld = $old[$key] ?? '';
                     $oldVal = $this->formatValue($rawOld);
                     $newVal = $this->formatValue($value);
 
                     if ($oldVal !== '') {
-                        $details[] = "• [$key]: $oldVal -> $newVal";
+                        $details[] = "• [$label]: $oldVal -> $newVal";
                     } else {
-                        $details[] = "• [$key]: $newVal";
+                        $details[] = "• [$label]: $newVal";
                     }
                 }
             } else {

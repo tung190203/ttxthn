@@ -22,8 +22,11 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class HomeController extends Controller
 {
@@ -712,23 +715,87 @@ class HomeController extends Controller
                     'regex:/^\+?[0-9\s\-\(\)]{10,20}$/'
                 ],
                 'project_industry_id' => 'nullable|integer|exists:project_industries,id',
-                'message' => ['nullable', 'string', 'max:2000', $noLinkRule('Nội dung liên hệ')],
+                'message' => ['required', 'string', 'max:2000', $noLinkRule('Nội dung liên hệ')],
             ], [
                 'name.required' => 'Vui lòng nhập họ tên',
                 'email.required' => 'Vui lòng nhập email',
                 'email.email' => 'Email không hợp lệ',
                 'phone.regex' => 'Số điện thoại không hợp lệ',
-                'message.required' => 'Vui lòng nhập nội dung liên hệ',
-            ]);            
-            $contact->fill($validated);
-            $contact->save();
-            $contact->load('projectIndustry');
+                'message.required' => __('app.contact_message_required'),
+            ]);
 
-            // Send notification to admin
-            Mail::to($setting['email'] ?? config('contact.admin_email'))->queue(new ContactMail($contact));
-            
-            // Send auto-reply to user
-            Mail::to($contact->email)->queue(new ContactAutoReplyMail($contact));
+            $normalizeText = static function (?string $text): string {
+                return mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $text)));
+            };
+
+            $normalizedEmail = mb_strtolower(trim($validated['email']));
+            $normalizedPhone = preg_replace('/\D+/', '', (string) ($validated['phone'] ?? ''));
+            $normalizedMessage = $normalizeText($validated['message']);
+
+            // 1. Chặn gửi lại cùng 1 submission_token (nhấn đúp / bấm Back rồi submit lại)
+            $submissionToken = trim((string) $request->input('submission_token', ''));
+            if ($submissionToken !== '') {
+                $tokenCacheKey = 'contact_token_used:' . sha1($submissionToken);
+                if (!Cache::add($tokenCacheKey, true, 600)) {
+                    return redirect()->route('contact')
+                        ->with('warning', __('app.contact_duplicate_error'));
+                }
+            }
+
+            // 2. Giới hạn tần suất gửi theo IP (tối đa 5 lần / 10 phút)
+            $rateKey = 'contact_submit_rate:' . ($request->ip() ?: 'unknown');
+            if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+                return redirect()->route('contact')
+                    ->withInput()
+                    ->with('warning', __('app.contact_rate_limit_error'));
+            }
+
+            // 3. Khóa đồng thời theo dấu vân tay (email + nội dung) để chống race-condition nhấn liên tiếp
+            $fingerprint = sha1($normalizedEmail . '|' . $normalizedMessage);
+            $lock = Cache::lock('contact_submit_lock:' . $fingerprint, 15);
+            if (!$lock->get()) {
+                return redirect()->route('contact')
+                    ->withInput()
+                    ->with('warning', __('app.contact_duplicate_error'));
+            }
+
+            try {
+                // 4. Kiểm tra trùng lặp nội dung trong 15 phút gần nhất theo email hoặc số điện thoại
+                $recentContacts = Contact::where('created_at', '>=', now()->subMinutes(15))
+                    ->where(function ($q) use ($normalizedEmail, $normalizedPhone) {
+                        $q->whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail]);
+                        if ($normalizedPhone !== '') {
+                            $q->orWhere('phone', 'like', '%' . substr($normalizedPhone, -9));
+                        }
+                    })
+                    ->latest('id')
+                    ->limit(20)
+                    ->get(['email', 'phone', 'message']);
+
+                foreach ($recentContacts as $recent) {
+                    $sameEmail = mb_strtolower(trim((string) $recent->email)) === $normalizedEmail;
+                    $samePhone = $normalizedPhone !== '' && preg_replace('/\D+/', '', (string) $recent->phone) === $normalizedPhone;
+                    if (($sameEmail || $samePhone) && $normalizeText($recent->message) === $normalizedMessage) {
+                        return redirect()->route('contact')
+                            ->withInput()
+                            ->with('warning', __('app.contact_duplicate_error'));
+                    }
+                }
+
+                $contact->fill($validated);
+                $contact->save();
+                $contact->load('projectIndustry');
+
+                RateLimiter::hit($rateKey, 600);
+
+                // Send notification to admin
+                Mail::to($setting['email'] ?? config('contact.admin_email'))->queue(new ContactMail($contact));
+
+                // Send auto-reply to user
+                Mail::to($contact->email)->queue(new ContactAutoReplyMail($contact));
+            } finally {
+                optional($lock)->release();
+            }
 
             return redirect()->route('contact')
                 ->with('success', __('app.contact_success'));
@@ -737,8 +804,9 @@ class HomeController extends Controller
         // SEO MOZ Cấu hình SEO
         $setting['meta_title'] = __('app.news');
         $setting['menu_active'] = __('app.contact_link');
+        $submissionToken = Str::uuid()->toString();
 
-        return view('frontend.home.contact', compact('setting'));
+        return view('frontend.home.contact', compact('setting', 'submissionToken'));
     }
 
     public function search(Request $request)

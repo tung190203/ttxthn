@@ -199,6 +199,7 @@
                                                     'order_number' => 'Thứ tự',
                                                     'slug' => 'Đường dẫn',
                                                     'location_in_tour' => 'Vị trí dự án trong tour',
+                                                    'project_progress' => 'Tiến độ dự án',
                                                 ];
                                             @endphp
 

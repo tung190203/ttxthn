@@ -237,11 +237,13 @@
 
 <div class="cms-prog-wrap" id="cmsProgressRoot"
      data-project-id="{{ $project->id }}"
+     data-is-draft="{{ $project->is_draft ? '1' : '0' }}"
      data-get-url="{{ route('cms_api_project_progress_show', $project->id) }}"
      data-put-url="{{ route('cms_api_project_progress_update', $project->id) }}"
+     data-logs-url="{{ route('cms_api_project_progress_logs', $project->id) }}"
      data-csrf="{{ csrf_token() }}">
 
-    {{-- Thanh tiêu đề & công tắc bật/tắt + nút Lưu & xuất bản --}}
+    {{-- Thanh tiêu đề & công tắc bật/tắt + nút Lịch sử chỉnh sửa --}}
     <div class="cms-prog-topbar">
         <div class="cms-prog-switch-wrap">
             <div class="custom-control custom-switch">
@@ -252,6 +254,9 @@
         </div>
 
         <div class="d-flex align-items-center" style="gap: 10px;">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="cmsProgLogsBtn" data-toggle="modal" data-target="#cmsProgLogsModal">
+                <i class="fas fa-history mr-1"></i> Lịch sử chỉnh sửa
+            </button>
             <span class="badge badge-light border text-secondary px-2 py-1" style="font-size: 12px;">
                 <i class="fas fa-language mr-1"></i> Nhập liệu song ngữ (Việt | Anh)
             </span>
@@ -312,15 +317,49 @@
     </div>
 </div>
 
+{{-- Modal lịch sử chỉnh sửa tiến độ triển khai --}}
+<div class="modal fade" id="cmsProgLogsModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title font-weight-bold">
+                    <i class="fas fa-history mr-1 text-primary"></i> Lịch sử chỉnh sửa tiến độ dự án
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="cmsProgLogsBody">
+                <div class="text-center text-muted py-4">
+                    <i class="fas fa-spinner fa-spin mr-1"></i> Đang tải lịch sử chỉnh sửa...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@once
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsdiff/5.1.0/diff.min.js"></script>
+    <style>
+        .cms-prog-diff-added { background-color: #e6ffed; color: #22863a; text-decoration: none; font-weight: bold; }
+        .cms-prog-diff-removed { background-color: #ffeef0; color: #cb2431; text-decoration: line-through; }
+        .cms-prog-diff-box { border: 1px solid #ddd; margin-bottom: 14px; border-radius: 4px; overflow: hidden; }
+        .cms-prog-diff-header { background: #f6f8fa; padding: 8px 12px; font-weight: 700; border-bottom: 1px solid #ddd; font-size: 13px; }
+        .cms-prog-diff-col { white-space: pre-wrap; font-family: 'Courier New', Courier, monospace; word-break: break-word; font-size: 13px; }
+    </style>
+@endonce
+
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 (function() {
     const root = document.getElementById('cmsProgressRoot');
     if (!root) return;
 
-    const getUrl = root.dataset.getUrl;
-    const putUrl = root.dataset.putUrl;
-    const csrf   = root.dataset.csrf;
+    const getUrl  = root.dataset.getUrl;
+    const putUrl  = root.dataset.putUrl;
+    const logsUrl = root.dataset.logsUrl;
+    const isDraft = root.dataset.isDraft === '1';
+    const csrf    = root.dataset.csrf;
 
     const state = {
         loaded: false,
@@ -914,6 +953,11 @@
                 setTimeout(() => {
                     window.location.href = json.redirect_url;
                 }, 900);
+            } else if (isDraft && document.getElementById('diffModal')) {
+                setTimeout(() => {
+                    window.location.hash = '#project-tab-progress';
+                    window.location.reload();
+                }, 900);
             }
         } catch (err) {
             showAlert('danger', 'Lỗi kết nối khi lưu tiến độ dự án.');
@@ -960,6 +1004,115 @@
             showAlert('danger', 'Không thể tải dữ liệu tiến độ dự án.');
         }
     }
+
+    // Lịch sử chỉnh sửa tiến độ (modal + diff chi tiết)
+    const logsBody = document.getElementById('cmsProgLogsBody');
+
+    function renderSideBySideDiff(oldStr, newStr) {
+        const oldVal = String(oldStr ?? '');
+        const newVal = String(newStr ?? '');
+        let leftHtml = '';
+        let rightHtml = '';
+
+        if (typeof Diff !== 'undefined') {
+            const parts = Diff.diffWordsWithSpace(oldVal, newVal);
+            parts.forEach(part => {
+                const escaped = escapeHtml(part.value).replace(/\n/g, '<br>');
+                if (part.added) {
+                    rightHtml += `<ins class="cms-prog-diff-added">${escaped}</ins>`;
+                } else if (part.removed) {
+                    leftHtml += `<del class="cms-prog-diff-removed">${escaped}</del>`;
+                } else {
+                    leftHtml += `<span>${escaped}</span>`;
+                    rightHtml += `<span>${escaped}</span>`;
+                }
+            });
+        } else {
+            leftHtml = escapeHtml(oldVal).replace(/\n/g, '<br>');
+            rightHtml = escapeHtml(newVal).replace(/\n/g, '<br>');
+        }
+
+        return `
+            <div style="display: grid; grid-template-columns: 1fr 1fr;">
+                <div class="p-3 border-right cms-prog-diff-col bg-light">
+                    <div class="text-muted mb-2 border-bottom pb-1"><strong><i class="fas fa-file-alt"></i> Giá trị cũ</strong></div>
+                    <div>${leftHtml || '<span class="text-muted font-italic">(Trống)</span>'}</div>
+                </div>
+                <div class="p-3 cms-prog-diff-col">
+                    <div class="text-primary mb-2 border-bottom pb-1"><strong><i class="fas fa-edit"></i> Giá trị mới</strong></div>
+                    <div>${rightHtml || '<span class="text-muted font-italic">(Trống)</span>'}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    async function loadProgressLogs() {
+        if (!logsUrl || !logsBody) return;
+        logsBody.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Đang tải lịch sử chỉnh sửa...</div>';
+        try {
+            const res = await fetch(logsUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('Load logs failed');
+            const json = await res.json();
+            const logs = Array.isArray(json.logs) ? json.logs : [];
+
+            if (logs.length === 0) {
+                logsBody.innerHTML = '<div class="text-center text-muted py-4">Chưa có lịch sử chỉnh sửa tiến độ nào.</div>';
+                return;
+            }
+
+            let html = '<div class="accordion" id="cmsProgLogsAccordion">';
+            logs.forEach((log, idx) => {
+                const collapseId = 'cmsProgLogItem-' + log.id;
+                const badge = log.is_draft_log
+                    ? '<span class="badge badge-warning ml-2">Bản nháp chờ duyệt</span>'
+                    : '<span class="badge badge-success ml-2">Bản chính</span>';
+                const hasChanges = Array.isArray(log.changes) && log.changes.length > 0;
+
+                let changesHtml = '';
+                if (hasChanges) {
+                    log.changes.forEach(ch => {
+                        changesHtml += `
+                            <div class="cms-prog-diff-box">
+                                <div class="cms-prog-diff-header">${escapeHtml(ch.field)}</div>
+                                ${renderSideBySideDiff(ch.old, ch.new)}
+                            </div>
+                        `;
+                    });
+                } else {
+                    changesHtml = '<div class="text-muted small font-italic">Không có chi tiết thay đổi trường dữ liệu (bản ghi cũ).</div>';
+                }
+
+                html += `
+                    <div class="card mb-2 border">
+                        <div class="card-header py-2 px-3 bg-white d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                            <div>
+                                <span class="font-weight-bold text-dark">${escapeHtml(log.causer_name)}</span>
+                                <span class="text-muted small ml-2"><i class="far fa-clock mr-1"></i>${escapeHtml(log.created_at)}</span>
+                                ${badge}
+                                <div class="small text-secondary mt-1">${escapeHtml(log.summary)}</div>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-outline-warning" data-toggle="collapse" data-target="#${collapseId}" aria-expanded="${idx === 0 ? 'true' : 'false'}">
+                                <i class="fas fa-exchange-alt mr-1"></i> Xem thay đổi (${log.changes ? log.changes.length : 0})
+                            </button>
+                        </div>
+                        <div id="${collapseId}" class="collapse ${idx === 0 ? 'show' : ''}" data-parent="#cmsProgLogsAccordion">
+                            <div class="card-body p-3 bg-light">
+                                ${changesHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            logsBody.innerHTML = html;
+        } catch (err) {
+            logsBody.innerHTML = '<div class="alert alert-danger mb-0">Không thể tải lịch sử chỉnh sửa tiến độ.</div>';
+        }
+    }
+
+    $('#cmsProgLogsModal').on('show.bs.modal', function() {
+        loadProgressLogs();
+    });
 
     // Nạp dữ liệu khi mở tab Tiến độ dự án
     $('a[href="#project-tab-progress"]').on('shown.bs.tab', function() {
