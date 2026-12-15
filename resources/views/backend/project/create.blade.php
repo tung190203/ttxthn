@@ -29,7 +29,24 @@
         <div class="container-fluid">
             <div class="row">
                 <div class="col-12">
-                    <div class="float-right mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3" style="gap: 12px;">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 8px; min-width: 0; flex: 1 1 auto;">
+                            @if ($project->exists)
+                                @php
+                                    $displayProjectName = $project->getTranslation('name', 'vi', false)
+                                        ?: $project->getTranslation('name', 'en', false)
+                                        ?: $project->name;
+                                @endphp
+                                <h5 class="mb-0 font-weight-bold text-dark" style="line-height: 1.35; word-break: break-word;">
+                                    <i class="fas fa-building text-primary mr-1"></i>
+                                    {{ $displayProjectName }}
+                                </h5>
+                                @if ($project->is_draft && $project->status !== 'pending_delete')
+                                    <span class="badge badge-warning">Bản chỉnh sửa</span>
+                                @endif
+                            @endif
+                        </div>
+                        <div class="ml-auto">
                         @can('project/' . ($project->exists ? 'edit' : 'add'))
                             <span id="projectInfoSaveBtnWrap">
                                 <x-forms.button-save />
@@ -97,6 +114,7 @@
                                 </div>
                             @endif
                         @endif
+                        </div>
                     </div>
                 </div>
             </div>
