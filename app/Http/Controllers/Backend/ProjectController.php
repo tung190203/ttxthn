@@ -11,8 +11,10 @@ use App\Libs\DataGrid;
 use App\Models\District;
 use App\Models\Group;
 use App\Models\ProjectIndustries;
+use App\Models\ProjectProgress;
 use App\Models\ProjectType;
 use App\Models\RailwayLine;
+use App\Services\ProjectProgressDiffService;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Excel as ExcelType;
@@ -267,6 +269,26 @@ class ProjectController extends Controller
                 foreach ($trailingFields as $field => $label) {
                     $parentData[$label] = (string) ($parent->$field ?? '');
                     $draftData[$label] = (string) ($project->$field ?? '');
+                }
+
+                // So sánh thay đổi Tiến độ triển khai dự án (chỉ khi bản nháp có lưu bản chỉnh sửa tiến độ riêng)
+                $draftProgress = ProjectProgress::with(['milestones.items'])
+                    ->where('project_id', $project->id)
+                    ->first();
+                if ($draftProgress) {
+                    $parentProgress = ProjectProgress::with(['milestones.items'])
+                        ->where('project_id', $parent->id)
+                        ->first();
+
+                    $progressDiff = ProjectProgressDiffService::buildDiffPairs(
+                        ProjectProgressDiffService::snapshotFromModel($parentProgress),
+                        ProjectProgressDiffService::snapshotFromModel($draftProgress)
+                    );
+
+                    foreach ($progressDiff['new'] as $label => $newVal) {
+                        $parentData[$label] = $progressDiff['old'][$label] ?? '';
+                        $draftData[$label] = $newVal;
+                    }
                 }
             }
         }

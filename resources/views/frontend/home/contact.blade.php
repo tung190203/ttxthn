@@ -29,11 +29,24 @@
                                 </div>
                             @endif
 
-                            <form action="{{route('contact')}}" method="POST">
+                            @if(session('warning'))
+                                <div class="alert alert-warning">
+                                    {{ session('warning') }}
+                                </div>
+                            @endif
+
+                            @if(session('error'))
+                                <div class="alert alert-danger">
+                                    {{ session('error') }}
+                                </div>
+                            @endif
+
+                            <form action="{{route('contact')}}" method="POST" id="frontendContactForm">
                                 @csrf
+                                <input type="hidden" name="submission_token" value="{{ $submissionToken ?? '' }}">
                                 <div class="mb-3">
-                                    <label for="name" class="form-label">{{ __('app.full_name') }}</label>
-                                    <input type="text" name="name" id="name"
+                                    <label for="name" class="form-label">{{ __('app.full_name') }} <span class="text-danger">*</span></label>
+                                    <input type="text" name="name" id="name" required
                                            class="form-control @error('name') is-invalid @enderror"
                                            placeholder="{{ __('app.input_full_name') }}" value="{{ old('name', Auth::guard('guest')->check() ? Auth::guard('guest')->user()->name : '') }}">
                                     @error('name')
@@ -42,8 +55,8 @@
                                 </div>
 
                                 <div class="mb-3">
-                                    <label for="email" class="form-label">{{ __('app.email_address') }}</label>
-                                    <input type="email" name="email" id="email"
+                                    <label for="email" class="form-label">{{ __('app.email_address') }} <span class="text-danger">*</span></label>
+                                    <input type="email" name="email" id="email" required
                                            class="form-control @error('email') is-invalid @enderror"
                                            placeholder="you@example.com" value="{{ old('email', request('email') ?? (Auth::guard('guest')->check() ? Auth::guard('guest')->user()->email : '')) }}">
                                     @error('email')
@@ -75,16 +88,18 @@
                                 </div>
 
                                 <div class="mb-3">
-                                    <label for="message" class="form-label">{{ __('app.note') }}</label>
-                                    <textarea name="message" id="message" rows="4"
+                                    <label for="message" class="form-label">{{ __('app.note') }} <span class="text-danger">*</span></label>
+                                    <textarea name="message" id="message" rows="4" required
                                               class="form-control @error('message') is-invalid @enderror"
                                               placeholder="{{ __('app.what_are_you_interested_in') }}">{{ old('message') }}</textarea>
-                                    @error('message')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
+                                    <div class="invalid-feedback" id="contactMessageClientError">
+                                        @error('message'){{ $message }}@enderror
+                                    </div>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary text-white">{{ __('app.sent_contact') }}</button>
+                                <button type="submit" id="frontendContactSubmitBtn" class="btn btn-primary text-white">
+                                    {{ __('app.sent_contact') }}
+                                </button>
                             </form>
                         </div>
                     </div>
@@ -95,5 +110,53 @@
 @endsection
 
 @push('bottom')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('frontendContactForm');
+    const submitBtn = document.getElementById('frontendContactSubmitBtn');
+    const messageEl = document.getElementById('message');
+    const messageErrEl = document.getElementById('contactMessageClientError');
+    if (!form || !submitBtn) return;
 
+    const originalBtnHtml = submitBtn.innerHTML;
+    let isSubmitting = false;
+
+    if (messageEl) {
+        messageEl.addEventListener('input', function () {
+            if (messageEl.value.trim() !== '') {
+                messageEl.classList.remove('is-invalid');
+            }
+        });
+    }
+
+    form.addEventListener('submit', function (e) {
+        if (isSubmitting) {
+            e.preventDefault();
+            return;
+        }
+
+        if (messageEl && messageEl.value.trim() === '') {
+            e.preventDefault();
+            messageEl.classList.add('is-invalid');
+            if (messageErrEl) {
+                messageErrEl.textContent = @json(__('app.contact_message_required'));
+            }
+            messageEl.focus();
+            return;
+        }
+
+        isSubmitting = true;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ' + @json(__('app.contact_sending'));
+    });
+
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            isSubmitting = false;
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+        }
+    });
+});
+</script>
 @endpush

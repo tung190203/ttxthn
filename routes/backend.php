@@ -235,6 +235,7 @@ Route::localized(function () {
             Route::get('/export', [ProjectController::class, 'exportCsv'])->name('backend_project_export');
             Route::get('/{id}/progress', [ProjectProgressController::class, 'cmsShow'])->name('backend_project_progress_show');
             Route::put('/{id}/progress', [ProjectProgressController::class, 'cmsUpdate'])->name('backend_project_progress_update');
+            Route::get('/{id}/progress/logs', [ProjectProgressController::class, 'cmsLogs'])->name('backend_project_progress_logs');
         });
 
         Route::prefix('vrtour')->group(function () {
@@ -315,6 +316,7 @@ Route::middleware(['auth', 'can:file_manager'])->group(function () {
 Route::middleware(['web', 'auth'])->prefix('cms/api')->group(function () {
     Route::get('/projects/{id}/progress', [ProjectProgressController::class, 'cmsShow'])->name('cms_api_project_progress_show');
     Route::put('/projects/{id}/progress', [ProjectProgressController::class, 'cmsUpdate'])->name('cms_api_project_progress_update');
+    Route::get('/projects/{id}/progress/logs', [ProjectProgressController::class, 'cmsLogs'])->name('cms_api_project_progress_logs');
     Route::get('/progress-template', [ProjectProgressController::class, 'getTemplate'])->name('cms_api_progress_template_get');
     Route::put('/progress-template', [ProjectProgressController::class, 'updateTemplate'])->name('cms_api_progress_template_update');
 });
