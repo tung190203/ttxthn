@@ -121,35 +121,32 @@ class ProjectProgressController extends Controller
     }
 
     /**
-     * PUT /cms/api/projects/{id}/progress
-     * Lưu & xuất bản tiến độ dự án (kiểm tra trạng thái hợp lệ, giải trình mốc doing, chống ghi đè 409, ghi nhật ký).
+     * Validate và chuẩn hoá dữ liệu payload tiến độ dự án.
+     * Trả về ['ok' => true, 'data' => [...]] hoặc ['ok' => false, 'status' => 400, 'message' => ...].
      */
-    public function cmsUpdate(Request $request, int $id)
+    public static function validateAndNormalizePayload(array $payload): array
     {
-        $project = Project::withoutGlobalScopes()->findOrFail($id);
-
-        if (!Gate::allows('project/edit', $project)) {
-            return response()->json(['message' => 'Bạn không có quyền sửa dự án này.'], 403);
-        }
-
-        $payload = $request->all();
         $enabled = filter_var($payload['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $rawMilestones = $payload['milestones'] ?? [];
 
         if (!is_array($rawMilestones)) {
-            return response()->json(['message' => 'Danh sách mốc tiến độ không hợp lệ.'], 400);
+            return ['ok' => false, 'status' => 400, 'message' => 'Danh sách mốc tiến độ không hợp lệ.'];
         }
 
         if (count($rawMilestones) > ProjectMilestone::MAX_MILESTONES) {
-            return response()->json([
+            return [
+                'ok'      => false,
+                'status'  => 400,
                 'message' => 'Tối đa chỉ được cấu hình ' . ProjectMilestone::MAX_MILESTONES . ' mốc tiến độ.',
-            ], 400);
+            ];
         }
 
         if ($enabled && count($rawMilestones) === 0) {
-            return response()->json([
+            return [
+                'ok'      => false,
+                'status'  => 400,
                 'message' => 'Cần ít nhất 1 mốc tiến độ khi bật hiển thị tiến độ.',
-            ], 400);
+            ];
         }
 
         // Validate note
@@ -157,9 +154,11 @@ class ProjectProgressController extends Controller
         $noteEn = trim((string) data_get($payload, 'note.en', ''));
 
         if (mb_strlen($noteVi) > 3000 || mb_strlen($noteEn) > 3000) {
-            return response()->json([
+            return [
+                'ok'      => false,
+                'status'  => 400,
                 'message' => 'Thuyết minh tiến độ tối đa 3.000 ký tự.',
-            ], 400);
+            ];
         }
 
         // Validate milestones & items strictly (chỉ cho phép done / doing / todo; lỗi trả 400 theo mục 6.2)
@@ -167,7 +166,7 @@ class ProjectProgressController extends Controller
         $visibleCount = 0;
         foreach ($rawMilestones as $mIdx => $m) {
             if (!is_array($m)) {
-                return response()->json(['message' => 'Dữ liệu mốc không hợp lệ.'], 400);
+                return ['ok' => false, 'status' => 400, 'message' => 'Dữ liệu mốc không hợp lệ.'];
             }
 
             $isVisible = filter_var($m['is_visible'] ?? true, FILTER_VALIDATE_BOOLEAN);
@@ -177,80 +176,96 @@ class ProjectProgressController extends Controller
 
             $status = (string) ($m['status'] ?? '');
             if (!in_array($status, ProjectMilestone::VALID_STATUSES, true)) {
-                return response()->json([
-                    'message' => "Trạng thái mốc không hợp lệ (chỉ chấp nhận: done, doing, todo).",
+                return [
+                    'ok'              => false,
+                    'status'          => 400,
+                    'message'         => 'Trạng thái mốc không hợp lệ (chỉ chấp nhận: done, doing, todo).',
                     'milestone_index' => $mIdx,
-                ], 400);
+                ];
             }
 
             $nameVi = trim((string) data_get($m, 'name.vi', is_string($m['name'] ?? null) ? $m['name'] : ''));
             $nameEn = trim((string) data_get($m, 'name.en', ''));
 
             if ($nameVi === '') {
-                return response()->json([
-                    'message' => 'Tên mốc thứ ' . ($mIdx + 1) . ' không được để trống.',
+                return [
+                    'ok'              => false,
+                    'status'          => 400,
+                    'message'         => 'Tên mốc thứ ' . ($mIdx + 1) . ' không được để trống.',
                     'milestone_index' => $mIdx,
-                ], 400);
+                ];
             }
             if (mb_strlen($nameVi) > ProjectMilestone::MAX_NAME_LENGTH || mb_strlen($nameEn) > ProjectMilestone::MAX_NAME_LENGTH) {
-                return response()->json([
-                    'message' => 'Tên mốc thứ ' . ($mIdx + 1) . ' tối đa ' . ProjectMilestone::MAX_NAME_LENGTH . ' ký tự.',
+                return [
+                    'ok'              => false,
+                    'status'          => 400,
+                    'message'         => 'Tên mốc thứ ' . ($mIdx + 1) . ' tối đa ' . ProjectMilestone::MAX_NAME_LENGTH . ' ký tự.',
                     'milestone_index' => $mIdx,
-                ], 400);
+                ];
             }
 
             $expVi = trim((string) data_get($m, 'explanation.vi', is_string($m['explanation'] ?? null) ? $m['explanation'] : ''));
             $expEn = trim((string) data_get($m, 'explanation.en', ''));
 
             if (mb_strlen($expVi) > 300 || mb_strlen($expEn) > 300) {
-                return response()->json([
-                    'message' => 'Giải trình của mốc "' . $nameVi . '" tối đa 300 ký tự.',
+                return [
+                    'ok'              => false,
+                    'status'          => 400,
+                    'message'         => 'Giải trình của mốc "' . $nameVi . '" tối đa 300 ký tự.',
                     'milestone_index' => $mIdx,
-                    'field' => 'explanation',
-                ], 400);
+                    'field'           => 'explanation',
+                ];
             }
 
             $rawItems = $m['items'] ?? [];
             if (!is_array($rawItems)) {
-                return response()->json(['message' => 'Danh sách nội dung con không hợp lệ.'], 400);
+                return ['ok' => false, 'status' => 400, 'message' => 'Danh sách nội dung con không hợp lệ.'];
             }
 
             $cleanItems = [];
             foreach ($rawItems as $iIdx => $item) {
                 if (!is_array($item)) {
-                    return response()->json(['message' => 'Nội dung con không hợp lệ.'], 400);
+                    return ['ok' => false, 'status' => 400, 'message' => 'Nội dung con không hợp lệ.'];
                 }
 
                 $itemStatus = (string) ($item['status'] ?? '');
                 if (!in_array($itemStatus, ProjectMilestone::VALID_STATUSES, true)) {
-                    return response()->json([
-                        'message' => 'Trạng thái nội dung con không hợp lệ (chỉ chấp nhận: done, doing, todo).',
+                    return [
+                        'ok'              => false,
+                        'status'          => 400,
+                        'message'         => 'Trạng thái nội dung con không hợp lệ (chỉ chấp nhận: done, doing, todo).',
                         'milestone_index' => $mIdx,
-                    ], 400);
+                    ];
                 }
 
                 $contentVi = trim((string) data_get($item, 'content.vi', is_string($item['content'] ?? null) ? $item['content'] : ''));
                 $contentEn = trim((string) data_get($item, 'content.en', ''));
 
                 if ($contentVi === '') {
-                    return response()->json([
-                        'message' => 'Nội dung con thứ ' . ($iIdx + 1) . ' của mốc "' . $nameVi . '" không được để trống.',
+                    return [
+                        'ok'              => false,
+                        'status'          => 400,
+                        'message'         => 'Nội dung con thứ ' . ($iIdx + 1) . ' của mốc "' . $nameVi . '" không được để trống.',
                         'milestone_index' => $mIdx,
-                    ], 400);
+                    ];
                 }
                 if (mb_strlen($contentVi) > 3000 || mb_strlen($contentEn) > 3000) {
-                    return response()->json([
-                        'message' => 'Nội dung con tối đa 3000 ký tự (khoảng 500 chữ).',
+                    return [
+                        'ok'              => false,
+                        'status'          => 400,
+                        'message'         => 'Nội dung con tối đa 3000 ký tự (khoảng 500 chữ).',
                         'milestone_index' => $mIdx,
-                    ], 400);
+                    ];
                 }
 
                 $timeLabel = trim((string) ($item['time_label'] ?? ''));
                 if ($timeLabel !== '' && !preg_match('/^(0[1-9]|1[0-2])\/\d{4}$/', $timeLabel)) {
-                    return response()->json([
-                        'message' => 'Thời gian ở mốc "' . $nameVi . '" phải theo định dạng MM/YYYY (ví dụ 12/2026).',
+                    return [
+                        'ok'              => false,
+                        'status'          => 400,
+                        'message'         => 'Thời gian ở mốc "' . $nameVi . '" phải theo định dạng MM/YYYY (ví dụ 12/2026).',
                         'milestone_index' => $mIdx,
-                    ], 400);
+                    ];
                 }
 
                 $cleanItems[] = [
@@ -272,36 +287,207 @@ class ProjectProgressController extends Controller
         }
 
         if ($enabled && $visibleCount === 0) {
-            return response()->json([
+            return [
+                'ok'      => false,
+                'status'  => 400,
                 'message' => 'Vui lòng tích chọn ít nhất 1 mốc hiển thị khi bật tiến độ dự án.',
-            ], 400);
+            ];
         }
 
-        // Kiểm tra chống ghi đè đồng thời (Optimistic Locking -> 409)
-        $existing = ProjectProgress::with(['milestones.items', 'updater'])
-            ->where('project_id', $project->id)
+        return [
+            'ok'   => true,
+            'data' => [
+                'enabled'    => $enabled,
+                'note_vi'    => $noteVi,
+                'note_en'    => $noteEn,
+                'milestones' => $cleanMilestones,
+                'updated_at' => $payload['updated_at'] ?? null,
+            ],
+        ];
+    }
+
+    /**
+     * Kiểm tra chống ghi đè đồng thời (Optimistic Locking -> 409).
+     */
+    public static function checkOptimisticLock(int $projectId, ?string $clientUpdatedAt): ?array
+    {
+        if ($clientUpdatedAt === null) {
+            return null;
+        }
+
+        $existing = ProjectProgress::with(['updater'])
+            ->where('project_id', $projectId)
             ->first();
 
-        $clientUpdatedAt = $payload['updated_at'] ?? null;
         if ($existing && $existing->updated_at) {
             $dbTimestamp = $existing->updated_at->toIso8601String();
-            if ($clientUpdatedAt !== null && $clientUpdatedAt !== $dbTimestamp) {
+            if ($clientUpdatedAt !== $dbTimestamp) {
                 $updaterName = $existing->updater
                     ? ($existing->updater->name ?: $existing->updater->email)
                     : 'người dùng khác';
 
-                return response()->json([
-                    'message' => "Dữ liệu vừa được cập nhật bởi {$updaterName}, tải lại để xem.",
+                return [
+                    'status'       => 409,
+                    'message'      => "Dữ liệu tiến độ vừa được cập nhật bởi {$updaterName}, tải lại để xem.",
                     'updater_name' => $updaterName,
-                    'updated_at' => $dbTimestamp,
-                ], 409);
+                    'updated_at'   => $dbTimestamp,
+                ];
             }
         }
 
+        return null;
+    }
+
+    /**
+     * Lưu dữ liệu tiến độ đã chuẩn hoá vào dự án đích (kèm AuditLog, ActivityLog và xoá cache).
+     */
+    public static function saveProgressForProject(
+        Project $targetProject,
+        array $normalized,
+        bool $isSuperAdmin,
+        ?Request $request = null
+    ): ProjectProgress {
         $user = auth('web')->user();
         $userId = $user ? $user->id : null;
-        $isSuperAdmin = $user && (bool) $user->is_super_admin;
         $now = now();
+
+        $enabled = (bool) $normalized['enabled'];
+        $noteVi = (string) $normalized['note_vi'];
+        $noteEn = (string) $normalized['note_en'];
+        $cleanMilestones = $normalized['milestones'];
+
+        // Xác định bản tiến độ gốc trước khi ghi để tính diff chính xác cho log
+        $baselineProgress = ProjectProgress::with(['milestones.items'])
+            ->where('project_id', $targetProject->id)
+            ->first();
+        if (!$baselineProgress && $targetProject->parent_id) {
+            $baselineProgress = ProjectProgress::with(['milestones.items'])
+                ->where('project_id', $targetProject->parent_id)
+                ->first();
+        }
+
+        $oldSnapshot = ProjectProgressDiffService::snapshotFromModel($baselineProgress);
+        $newSnapshot = ProjectProgressDiffService::snapshotFromPayload($enabled, $noteVi, $noteEn, $cleanMilestones);
+        $auditChanges = ProjectProgressDiffService::buildAuditChanges($oldSnapshot, $newSnapshot, $now->toIso8601String());
+        $activityProps = ProjectProgressDiffService::buildActivityProperties(
+            $oldSnapshot,
+            $newSnapshot,
+            $isSuperAdmin ? 'Cập nhật tiến độ' : 'Gửi duyệt cập nhật tiến độ'
+        );
+
+        DB::transaction(function () use ($targetProject, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $auditChanges, $activityProps, $request, $isSuperAdmin) {
+            $progress = ProjectProgress::updateOrCreate(
+                ['project_id' => $targetProject->id],
+                [
+                    'enabled'      => $enabled,
+                    'note'         => ['vi' => $noteVi, 'en' => $noteEn],
+                    'updated_by'   => $userId,
+                    'published_at' => $now,
+                ]
+            );
+            $progress->touch();
+
+            // Thay thế danh sách mốc & nội dung con theo thứ tự mới
+            ProjectMilestone::where('project_id', $targetProject->id)->delete();
+
+            foreach ($cleanMilestones as $cm) {
+                $milestone = ProjectMilestone::create([
+                    'project_id'  => $targetProject->id,
+                    'order'       => $cm['order'],
+                    'is_visible'  => $cm['is_visible'],
+                    'name'        => $cm['name'],
+                    'status'      => $cm['status'],
+                    'explanation' => $cm['explanation'],
+                ]);
+
+                foreach ($cm['items'] as $ci) {
+                    MilestoneItem::create([
+                        'milestone_id' => $milestone->id,
+                        'order'        => $ci['order'],
+                        'content'      => $ci['content'],
+                        'time_label'   => $ci['time_label'] !== '' ? $ci['time_label'] : null,
+                        'status'       => $ci['status'],
+                    ]);
+                }
+            }
+
+            // Ghi nhật ký thay đổi tiến độ chi tiết vào AuditLog
+            AuditLog::create([
+                'user_id'    => $userId,
+                'action'     => $isSuperAdmin ? 'update_progress' : 'submit_progress_for_approval',
+                'model_type' => Project::class,
+                'model_id'   => $targetProject->id,
+                'changes'    => $auditChanges,
+                'ip_address' => $request ? $request->ip() : request()?->ip(),
+                'user_agent' => $request ? $request->userAgent() : request()?->userAgent(),
+            ]);
+
+            // Ghi Spatie ActivityLog với đầy đủ diff cũ/mới (giống như chỉnh sửa thông tin chi tiết dự án)
+            if ($activityProps !== null && function_exists('activity')) {
+                activity()
+                    ->performedOn($targetProject)
+                    ->causedBy(auth('web')->user())
+                    ->event('updated')
+                    ->withProperties($activityProps)
+                    ->log('updated');
+            }
+        });
+
+        self::clearCache($targetProject->id);
+
+        return ProjectProgress::with(['milestones.items', 'updater'])
+            ->where('project_id', $targetProject->id)
+            ->first();
+    }
+
+    /**
+     * Xoá dữ liệu tiến độ gắn với một dự án (ví dụ bản nháp khi Super Admin đã ghi đè trực tiếp lên bản chính).
+     */
+    public static function deleteProgressForProject(int $projectId): void
+    {
+        ProjectMilestone::where('project_id', $projectId)->delete();
+        ProjectProgress::where('project_id', $projectId)->delete();
+        self::clearCache($projectId);
+    }
+
+    /**
+     * PUT /cms/api/projects/{id}/progress
+     * Lưu & xuất bản tiến độ dự án (kiểm tra trạng thái hợp lệ, giải trình mốc doing, chống ghi đè 409, ghi nhật ký).
+     */
+    public function cmsUpdate(Request $request, int $id)
+    {
+        $project = Project::withoutGlobalScopes()->findOrFail($id);
+
+        if (!Gate::allows('project/edit', $project)) {
+            return response()->json(['message' => 'Bạn không có quyền sửa dự án này.'], 403);
+        }
+
+        $validation = self::validateAndNormalizePayload($request->all());
+        if (!$validation['ok']) {
+            $errBody = ['message' => $validation['message']];
+            if (isset($validation['milestone_index'])) {
+                $errBody['milestone_index'] = $validation['milestone_index'];
+            }
+            if (isset($validation['field'])) {
+                $errBody['field'] = $validation['field'];
+            }
+            return response()->json($errBody, $validation['status']);
+        }
+
+        $normalized = $validation['data'];
+
+        // Kiểm tra chống ghi đè đồng thời (Optimistic Locking -> 409)
+        $lockError = self::checkOptimisticLock($project->id, $normalized['updated_at']);
+        if ($lockError !== null) {
+            return response()->json([
+                'message'      => $lockError['message'],
+                'updater_name' => $lockError['updater_name'],
+                'updated_at'   => $lockError['updated_at'],
+            ], 409);
+        }
+
+        $user = auth('web')->user();
+        $isSuperAdmin = $user && (bool) $user->is_super_admin;
 
         // Xác định dự án đích theo đúng luồng phê duyệt:
         // - Super Admin: xuất bản trực tiếp lên bản chính
@@ -371,88 +557,7 @@ class ProjectProgressController extends Controller
             }
         }
 
-        // Xác định bản tiến độ gốc trước khi ghi để tính diff chính xác cho log
-        $baselineProgress = ProjectProgress::with(['milestones.items'])
-            ->where('project_id', $targetProject->id)
-            ->first();
-        if (!$baselineProgress && $targetProject->parent_id) {
-            $baselineProgress = ProjectProgress::with(['milestones.items'])
-                ->where('project_id', $targetProject->parent_id)
-                ->first();
-        }
-
-        $oldSnapshot = ProjectProgressDiffService::snapshotFromModel($baselineProgress);
-        $newSnapshot = ProjectProgressDiffService::snapshotFromPayload($enabled, $noteVi, $noteEn, $cleanMilestones);
-        $auditChanges = ProjectProgressDiffService::buildAuditChanges($oldSnapshot, $newSnapshot, $now->toIso8601String());
-        $activityProps = ProjectProgressDiffService::buildActivityProperties(
-            $oldSnapshot,
-            $newSnapshot,
-            $isSuperAdmin ? 'Cập nhật tiến độ' : 'Gửi duyệt cập nhật tiến độ'
-        );
-
-        DB::transaction(function () use ($targetProject, $enabled, $noteVi, $noteEn, $cleanMilestones, $userId, $now, $auditChanges, $activityProps, $request, $isSuperAdmin) {
-            $progress = ProjectProgress::updateOrCreate(
-                ['project_id' => $targetProject->id],
-                [
-                    'enabled'      => $enabled,
-                    'note'         => ['vi' => $noteVi, 'en' => $noteEn],
-                    'updated_by'   => $userId,
-                    'published_at' => $now,
-                ]
-            );
-            $progress->touch();
-
-            // Thay thế danh sách mốc & nội dung con theo thứ tự mới
-            ProjectMilestone::where('project_id', $targetProject->id)->delete();
-
-            foreach ($cleanMilestones as $cm) {
-                $milestone = ProjectMilestone::create([
-                    'project_id'  => $targetProject->id,
-                    'order'       => $cm['order'],
-                    'is_visible'  => $cm['is_visible'],
-                    'name'        => $cm['name'],
-                    'status'      => $cm['status'],
-                    'explanation' => $cm['explanation'],
-                ]);
-
-                foreach ($cm['items'] as $ci) {
-                    MilestoneItem::create([
-                        'milestone_id' => $milestone->id,
-                        'order'        => $ci['order'],
-                        'content'      => $ci['content'],
-                        'time_label'   => $ci['time_label'] !== '' ? $ci['time_label'] : null,
-                        'status'       => $ci['status'],
-                    ]);
-                }
-            }
-
-            // Ghi nhật ký thay đổi tiến độ chi tiết vào AuditLog
-            AuditLog::create([
-                'user_id'    => $userId,
-                'action'     => $isSuperAdmin ? 'update_progress' : 'submit_progress_for_approval',
-                'model_type' => Project::class,
-                'model_id'   => $targetProject->id,
-                'changes'    => $auditChanges,
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-
-            // Ghi Spatie ActivityLog với đầy đủ diff cũ/mới (giống như chỉnh sửa thông tin chi tiết dự án)
-            if ($activityProps !== null && function_exists('activity')) {
-                activity()
-                    ->performedOn($targetProject)
-                    ->causedBy(auth('web')->user())
-                    ->event('updated')
-                    ->withProperties($activityProps)
-                    ->log('updated');
-            }
-        });
-
-        self::clearCache($targetProject->id);
-
-        $fresh = ProjectProgress::with(['milestones.items', 'updater'])
-            ->where('project_id', $targetProject->id)
-            ->first();
+        $fresh = self::saveProgressForProject($targetProject, $normalized, $isSuperAdmin, $request);
 
         return response()->json([
             'success'          => true,

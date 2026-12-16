@@ -412,6 +412,18 @@ class ProjectController extends Controller
         ]);
 
         $validated = $request->validate($validationRules);
+
+        // Kiểm tra payload tiến độ triển khai (nếu có chỉnh sửa trong tab Tiến độ dự án)
+        $progressCheck = $this->extractValidatedProgressPayload($request, $project->exists ? $project : null);
+        if ($progressCheck['error'] !== null) {
+            $backUrl = url()->previous();
+            if ($request->input('active_tab') === '#project-tab-progress' && !str_contains($backUrl, '#')) {
+                $backUrl .= '#project-tab-progress';
+            }
+            return redirect($backUrl)
+                ->withInput()
+                ->withErrors(['progress_payload' => $progressCheck['error']]);
+        }
         $railwayLines = $request->input('railway_lines', []);
         $railwayLines = is_array($railwayLines) ? $railwayLines : preg_split('/[,;\n]+/', (string) $railwayLines, -1, PREG_SPLIT_NO_EMPTY);
         $validated['railway_lines'] = collect($railwayLines)
@@ -603,12 +615,25 @@ class ProjectController extends Controller
                         $mainProject->districts()->detach();
                     }
 
-                    // Xoá toàn bộ nháp cũ (gộp tiến độ từ nháp sang bản chính nếu có)
+                    // Xoá toàn bộ nháp cũ và xử lý tiến độ triển khai thống nhất trên bản chính
                     $drafts = Project::where('parent_id', $mainProject->id)->get();
                     foreach ($drafts as $draft) {
-                        \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($draft, $mainProject);
+                        if ($progressCheck['has_progress']) {
+                            \App\Http\Controllers\ProjectProgressController::deleteProgressForProject($draft->id);
+                        } else {
+                            \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($draft, $mainProject);
+                        }
                         $this->removeProjectFromScope($draft->id);
                         $draft->delete();
+                    }
+
+                    if ($progressCheck['has_progress']) {
+                        \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                            $mainProject,
+                            $progressCheck['data'],
+                            true,
+                            $request
+                        );
                     }
 
                     $project = $mainProject;
@@ -665,6 +690,15 @@ class ProjectController extends Controller
 
                         $this->addProjectToScope($user, $draft->id);
 
+                        if ($progressCheck['has_progress']) {
+                            \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                                $draft,
+                                $progressCheck['data'],
+                                false,
+                                $request
+                            );
+                        }
+
                         $project = $draft;
                     } else {
                         // Cập nhật bản hiện tại (nháp/chưa duyệt)
@@ -705,6 +739,15 @@ class ProjectController extends Controller
                         if (Gate::allows('project/add')) {
                             $this->addProjectToScope($user, $project->id);
                         }
+
+                        if ($progressCheck['has_progress']) {
+                            \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                                $project,
+                                $progressCheck['data'],
+                                false,
+                                $request
+                            );
+                        }
                     }
                 }
             }
@@ -715,8 +758,12 @@ class ProjectController extends Controller
                 'general'   => $project->link
             ]));
 
-            return redirect()
-                ->route('backend_project_edit', $project)
+            $redirectUrl = route('backend_project_edit', $project);
+            if ($request->input('active_tab') === '#project-tab-progress') {
+                $redirectUrl .= '#project-tab-progress';
+            }
+
+            return redirect($redirectUrl)
                 ->with('success', 'Lưu dữ liệu thành công ' . (
                     $user->is_super_admin ? '(Đã duyệt)' : ($user->is_approve ? '(Chờ duyệt cấp 2)' : '')
                 ));
@@ -725,7 +772,37 @@ class ProjectController extends Controller
         }
     }
 
-    public function approve(Project $project)
+    private function extractValidatedProgressPayload(Request $request, ?Project $project): array
+    {
+        $raw = $request->input('progress_payload');
+        if ($raw === null || trim((string) $raw) === '') {
+            return ['has_progress' => false, 'data' => null, 'error' => null];
+        }
+
+        $decoded = is_array($raw) ? $raw : json_decode((string) $raw, true);
+        if (!is_array($decoded)) {
+            return ['has_progress' => true, 'data' => null, 'error' => 'Dữ liệu tiến độ dự án không hợp lệ.'];
+        }
+
+        $validation = \App\Http\Controllers\ProjectProgressController::validateAndNormalizePayload($decoded);
+        if (!$validation['ok']) {
+            return ['has_progress' => true, 'data' => null, 'error' => $validation['message']];
+        }
+
+        if ($project && $project->exists) {
+            $lockError = \App\Http\Controllers\ProjectProgressController::checkOptimisticLock(
+                $project->id,
+                $validation['data']['updated_at'] ?? null
+            );
+            if ($lockError !== null) {
+                return ['has_progress' => true, 'data' => null, 'error' => $lockError['message']];
+            }
+        }
+
+        return ['has_progress' => true, 'data' => $validation['data'], 'error' => null];
+    }
+
+    public function approve(Project $project, Request $request)
     {
         $user = auth('web')->user();
         $locales = config('app.locales', ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh']);
@@ -734,7 +811,18 @@ class ProjectController extends Controller
         if (!($user->is_super_admin || $user->is_approve)) {
             abort(403, 'Bạn không có quyền duyệt dự án.');
         }
-    
+
+        $progressCheck = $this->extractValidatedProgressPayload($request, $project);
+        if ($progressCheck['error'] !== null) {
+            $backUrl = url()->previous();
+            if ($request->input('active_tab') === '#project-tab-progress' && !str_contains($backUrl, '#')) {
+                $backUrl .= '#project-tab-progress';
+            }
+            return redirect($backUrl)
+                ->withInput()
+                ->withErrors(['progress_payload' => $progressCheck['error']]);
+        }
+
         if ($user->is_super_admin) {
             if ($project->status === 'pending_delete') {
                 $parent = Project::find($project->parent_id);
@@ -757,8 +845,12 @@ class ProjectController extends Controller
                     $draftData = $project->toArray();
                     $draftDistricts = $project->districts->pluck('id')->toArray();
 
-                    // Gộp tiến độ dự án từ bản nháp sang bản chính trước khi xóa nháp
-                    \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($project, $parent);
+                    // Gộp tiến độ dự án từ bản nháp sang bản chính (hoặc xoá nháp tiến độ nếu người duyệt vừa chỉnh sửa tiến độ mới)
+                    if ($progressCheck['has_progress']) {
+                        \App\Http\Controllers\ProjectProgressController::deleteProgressForProject($project->id);
+                    } else {
+                        \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($project, $parent);
+                    }
 
                     $this->removeProjectFromScope($project->id);
                     $project->delete();
@@ -786,6 +878,16 @@ class ProjectController extends Controller
 
                     $parent->save();
                     $parent->refresh();
+
+                    if ($progressCheck['has_progress']) {
+                        \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                            $parent,
+                            $progressCheck['data'],
+                            true,
+                            $request
+                        );
+                    }
+
                     try {
                         $this->notifyInterestedGuests($parent, 'vừa được cập nhật thông tin mới');
                     } catch (\Throwable $e) {
@@ -795,6 +897,26 @@ class ProjectController extends Controller
                     $parent->districts()->sync($draftDistricts);
 
                     $project = $parent;
+                } else {
+                    $project->save();
+                    if ($progressCheck['has_progress']) {
+                        \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                            $project,
+                            $progressCheck['data'],
+                            true,
+                            $request
+                        );
+                    }
+                }
+            } else {
+                $project->save();
+                if ($progressCheck['has_progress']) {
+                    \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                        $project,
+                        $progressCheck['data'],
+                        true,
+                        $request
+                    );
                 }
             }
         } elseif ($user->is_approve) {
@@ -804,14 +926,27 @@ class ProjectController extends Controller
                     $project->status = 'pending';
                 }
             }
+            $project->save();
+            if ($progressCheck['has_progress']) {
+                \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
+                    $project,
+                    $progressCheck['data'],
+                    false,
+                    $request
+                );
+            }
         }
-    
-        $project->save();
+
         if ($user->is_super_admin && $project->status === 'approved') {
             $this->writeDocumentFile($project);
         }
-        return redirect()
-            ->route('backend_project_edit', $project->id)
+
+        $redirectUrl = route('backend_project_edit', $project->id);
+        if ($request->input('active_tab') === '#project-tab-progress') {
+            $redirectUrl .= '#project-tab-progress';
+        }
+
+        return redirect($redirectUrl)
             ->with('success', 'Duyệt dự án thành công ' . ($user->is_super_admin ? '(Đã duyệt)' : '(Chờ duyệt cấp 2)'));
     }
 

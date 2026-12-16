@@ -389,7 +389,6 @@
     const elUncheckAll   = document.getElementById('cmsProgUncheckAllBtn');
     const elEditor       = document.getElementById('cmsProgEditorPane');
     const elAddMs     = document.getElementById('cmsProgAddMilestoneBtn');
-    const elSaveBtn   = document.getElementById('cmsProgSaveBtn');
 
     function escapeHtml(str) {
         return String(str ?? '')
@@ -862,110 +861,108 @@
         renderEditor();
     });
 
-    // Lưu & xuất bản
-    elSaveBtn.addEventListener('click', async () => {
+    // Validate & build payload để gửi kèm khi bấm nút "Cập nhật" hoặc "Duyệt" thống nhất
+    function validateAndBuildPayload() {
         clearAlert();
+
+        if (!state.loaded || !state.dirty) {
+            return { valid: true, hasChanges: false, payload: null };
+        }
 
         const visibleMilestones = state.milestones.filter(m => m.is_visible !== false);
         if (state.enabled && visibleMilestones.length === 0) {
             showAlert('danger', 'Vui lòng tích chọn ít nhất 1 mốc hiển thị khi bật tiến độ dự án.');
-            return;
+            return { valid: false, hasChanges: true, payload: null };
         }
 
-        // Client validation: tên mốc (VI) không được để trống
+        const timeRegex = /^(0[1-9]|1[0-2])\/\d{4}$/;
         for (let i = 0; i < state.milestones.length; i++) {
             const m = state.milestones[i];
-            if (!m.name.vi || !m.name.vi.trim()) {
+            if (!m.name || !m.name.vi || !m.name.vi.trim()) {
                 state.selectedIndex = i;
                 renderNote();
                 renderMilestoneList();
                 renderEditor();
                 showAlert('danger', 'Tên mốc thứ ' + (i + 1) + ' (Tiếng Việt) không được để trống.');
                 document.getElementById('cmsProgMsNameVi')?.focus();
-                return;
+                return { valid: false, hasChanges: true, payload: null };
             }
-        }
 
-        elSaveBtn.disabled = true;
-        const oldHtml = elSaveBtn.innerHTML;
-        elSaveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Đang lưu...';
-
-        try {
-            const res = await fetch(putUrl, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrf
-                },
-                body: JSON.stringify({
-                    enabled: state.enabled,
-                    note: state.note,
-                    updated_at: state.updated_at,
-                    milestones: state.milestones.map((m, idx) => ({
-                        order: idx + 1,
-                        is_visible: m.is_visible !== false,
-                        name: m.name,
-                        status: m.status,
-                        explanation: m.explanation,
-                        items: (m.items || []).map((it, iIdx) => ({
-                            order: iIdx + 1,
-                            content: it.content,
-                            time_label: it.time_label,
-                            status: it.status
-                        }))
-                    }))
-                })
-            });
-
-            const json = await res.json().catch(() => ({}));
-            if (res.status === 409) {
-                showAlert('warning', json.message || 'Dữ liệu vừa được cập nhật bởi người khác, tải lại để xem.', true);
-                return;
-            }
-            if (!res.ok) {
-                if (typeof json.milestone_index === 'number') {
-                    state.selectedIndex = json.milestone_index;
+            const items = Array.isArray(m.items) ? m.items : [];
+            for (let j = 0; j < items.length; j++) {
+                const it = items[j];
+                const contentVi = (it.content && typeof it.content === 'object') ? (it.content.vi || '') : (it.content || '');
+                if (!String(contentVi).trim()) {
+                    state.selectedIndex = i;
+                    renderNote();
                     renderMilestoneList();
-                    renderEditor(json.field === 'explanation');
+                    renderEditor();
+                    showAlert('danger', 'Nội dung con thứ ' + (j + 1) + ' của mốc "' + m.name.vi.trim() + '" không được để trống.');
+                    return { valid: false, hasChanges: true, payload: null };
                 }
-                showAlert('danger', json.message || 'Không thể lưu tiến độ dự án. Vui lòng kiểm tra lại.');
-                return;
+                const tl = String(it.time_label || '').trim();
+                if (tl !== '' && !timeRegex.test(tl)) {
+                    state.selectedIndex = i;
+                    renderNote();
+                    renderMilestoneList();
+                    renderEditor();
+                    showAlert('danger', 'Thời gian ở mốc "' + m.name.vi.trim() + '" phải theo định dạng MM/YYYY (ví dụ 12/2026).');
+                    return { valid: false, hasChanges: true, payload: null };
+                }
             }
-
-            const data = json.data || {};
-            state.enabled      = !!data.enabled;
-            state.note         = data.note || { vi: '', en: '' };
-            state.updated_at   = data.updated_at || null;
-            state.published_at = data.published_at || null;
-            state.updater_name = data.updater_name || null;
-            state.milestones   = data.milestones || [];
-            state.dirty        = false;
-
-            elEnabled.checked = state.enabled;
-            renderMeta();
-            renderNote();
-            renderMilestoneList();
-            renderEditor();
-            showAlert('success', json.message || 'Đã lưu tiến độ dự án thành công.');
-
-            if (json.redirect_url) {
-                setTimeout(() => {
-                    window.location.href = json.redirect_url;
-                }, 900);
-            } else if (isDraft && document.getElementById('diffModal')) {
-                setTimeout(() => {
-                    window.location.hash = '#project-tab-progress';
-                    window.location.reload();
-                }, 900);
-            }
-        } catch (err) {
-            showAlert('danger', 'Lỗi kết nối khi lưu tiến độ dự án.');
-        } finally {
-            elSaveBtn.disabled = false;
-            elSaveBtn.innerHTML = oldHtml;
         }
-    });
+
+        return {
+            valid: true,
+            hasChanges: true,
+            payload: {
+                enabled: state.enabled,
+                note: state.note,
+                updated_at: state.updated_at,
+                milestones: state.milestones.map((m, idx) => ({
+                    order: idx + 1,
+                    is_visible: m.is_visible !== false,
+                    name: m.name,
+                    status: m.status,
+                    explanation: m.explanation,
+                    items: (m.items || []).map((it, iIdx) => ({
+                        order: iIdx + 1,
+                        content: it.content,
+                        time_label: it.time_label,
+                        status: it.status
+                    }))
+                }))
+            }
+        };
+    }
+
+    window.cmsProjectProgress = {
+        isLoaded: () => state.loaded,
+        isDirty: () => state.dirty,
+        clearDirty: () => { state.dirty = false; },
+        validateAndBuildPayload
+    };
+
+    function applyOldPayloadIfPresent() {
+        const oldInput = document.getElementById('projectProgressPayloadInput');
+        if (!oldInput || !oldInput.value) return false;
+        try {
+            const parsed = JSON.parse(oldInput.value);
+            if (!parsed || typeof parsed !== 'object') return false;
+            state.enabled = !!parsed.enabled;
+            state.note = parsed.note || { vi: '', en: '' };
+            if (parsed.updated_at !== undefined) {
+                state.updated_at = parsed.updated_at;
+            }
+            if (Array.isArray(parsed.milestones)) {
+                state.milestones = parsed.milestones;
+            }
+            state.dirty = true;
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
 
     async function loadData(force = false) {
         if (state.loaded && !force) return;
@@ -994,6 +991,10 @@
                     items: []
                 }));
             state.selectedIndex     = 0;
+
+            if (!force) {
+                applyOldPayloadIfPresent();
+            }
 
             elEnabled.checked = state.enabled;
             renderMeta();
@@ -1118,8 +1119,12 @@
     $('a[href="#project-tab-progress"]').on('shown.bs.tab', function() {
         loadData(false);
     });
-    if (window.location.hash === '#project-tab-progress') {
+    const oldActiveTab = document.getElementById('projectActiveTabInput')?.value;
+    const hasOldProgress = !!(document.getElementById('projectProgressPayloadInput')?.value);
+    if (window.location.hash === '#project-tab-progress' || oldActiveTab === '#project-tab-progress') {
         $('a[href="#project-tab-progress"]').tab('show');
+        loadData(false);
+    } else if (hasOldProgress) {
         loadData(false);
     }
 })();
