@@ -51,15 +51,6 @@
                             <span id="projectInfoSaveBtnWrap">
                                 <x-forms.button-save />
                             </span>
-                            @if ($project->exists && \Illuminate\Support\Facades\Gate::allows('project/edit', $project))
-                                @php
-                                    $isProgressSuperAdmin = auth('web')->check() && auth('web')->user()->is_super_admin;
-                                @endphp
-                                <button type="button" class="btn btn-primary btn-sm d-none" id="cmsProgSaveBtn">
-                                    <i class="fa fa-save" aria-hidden="true"></i>
-                                    {{ $isProgressSuperAdmin ? 'Lưu & xuất bản' : 'Lưu & gửi duyệt' }}
-                                </button>
-                            @endif
                         @endcan
                         @if ($project->exists)
                             @can('project/add')
@@ -93,19 +84,21 @@
                                                 Bạn có chắc chắn muốn duyệt dự án: <strong>{{ $project->name }}</strong>?
                                                 <p class="text-muted mt-2">
                                                     @if(auth('web')->user()->is_super_admin)
-                                                        Sau khi duyệt, dự án sẽ được cập nhật trạng thái và hiển thị cho người dùng.
+                                                        Sau khi duyệt, dự án (bao gồm thông tin chi tiết và tiến độ triển khai) sẽ được cập nhật trạng thái và hiển thị cho người dùng.
                                                     @elseif(auth('web')->user()->is_approve)
-                                                        Sau khi duyệt thành công, dự án sẽ chờ duyệt lần cuối bởi admin.
+                                                        Sau khi duyệt thành công, dự án (bao gồm thông tin chi tiết và tiến độ triển khai) sẽ chờ duyệt lần cuối bởi admin.
                                                     @endif
                                                 </p>
                                             </div>
                                             <div class="modal-footer">
-                                                <form action="{{ route('backend_project_reject', $project->id) }}" method="post" class="d-inline">
+                                                <form action="{{ route('backend_project_reject', $project->id) }}" method="post" class="d-inline" id="projectRejectForm">
                                                     @csrf
                                                     <button type="submit" class="btn btn-danger fw-bold">Yêu cầu chỉnh sửa</button>
                                                 </form>
-                                                <form action="{{ route('backend_project_approve', $project->id) }}" method="post" class="d-inline">
+                                                <form action="{{ route('backend_project_approve', $project->id) }}" method="post" class="d-inline" id="projectApproveForm">
                                                     @csrf
+                                                    <input type="hidden" name="progress_payload" id="projectApproveProgressPayload" value="">
+                                                    <input type="hidden" name="active_tab" id="projectApproveActiveTab" value="">
                                                     <button type="submit" class="btn btn-success fw-bold">Duyệt dự án</button>
                                                 </form>
                                             </div>
@@ -138,6 +131,8 @@
                 <form action="{{ route('backend_project_save', $project) }}" method="post" enctype="multipart/form-data"
                     class="form-horizontal" id="formDataGrid">
                     @csrf
+                    <input type="hidden" name="progress_payload" id="projectProgressPayloadInput" value="{{ old('progress_payload') }}">
+                    <input type="hidden" name="active_tab" id="projectActiveTabInput" value="{{ old('active_tab') }}">
                     <div class="card-body">
 
                         {{-- --- CÁC TRƯỜNG ĐƠN NGỮ --- --}}
@@ -458,15 +453,10 @@
             });
         }
 
-        // Thống nhất nút Lưu trên thanh công cụ trên cùng theo tab đang chọn
-        function syncProjectTopSaveButtons(activeHref) {
-            const infoBtn = document.getElementById('projectInfoSaveBtnWrap');
-            const progBtn = document.getElementById('cmsProgSaveBtn');
-            const isProgressTab = activeHref === '#project-tab-progress';
-            if (infoBtn) infoBtn.classList.toggle('d-none', isProgressTab);
-            if (progBtn) progBtn.classList.toggle('d-none', !isProgressTab);
-
-            if (isProgressTab) {
+        // Tự động căn chiều cao textarea khi mở tab Tiến độ dự án
+        $('#projectMainTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+            const activeHref = $(e.target).attr('href');
+            if (activeHref === '#project-tab-progress') {
                 setTimeout(() => {
                     document.querySelectorAll('#cmsProgItemsContainer .js-item-content').forEach(el => {
                         el.style.height = 'auto';
@@ -474,10 +464,66 @@
                     });
                 }, 50);
             }
+        });
+
+        function getActiveProjectTab() {
+            const activeLink = document.querySelector('#projectMainTabs a.nav-link.active');
+            return activeLink ? activeLink.getAttribute('href') : '#project-tab-info';
         }
 
-        $('#projectMainTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
-            syncProjectTopSaveButtons($(e.target).attr('href'));
+        // Thống nhất nút "Cập nhật": lưu đồng thời cả thông tin chi tiết dự án lẫn tiến độ triển khai
+        $('#formDataGrid').on('submit', function (e) {
+            if (window.CKEDITOR && CKEDITOR.instances) {
+                Object.keys(CKEDITOR.instances).forEach(function (name) {
+                    CKEDITOR.instances[name].updateElement();
+                });
+            }
+
+            const activeTab = getActiveProjectTab();
+            const activeTabInput = document.getElementById('projectActiveTabInput');
+            if (activeTabInput) activeTabInput.value = activeTab;
+
+            const payloadInput = document.getElementById('projectProgressPayloadInput');
+            if (window.cmsProjectProgress) {
+                const check = window.cmsProjectProgress.validateAndBuildPayload();
+                if (!check.valid) {
+                    e.preventDefault();
+                    $('a[href="#project-tab-progress"]').tab('show');
+                    return false;
+                }
+                if (payloadInput) {
+                    payloadInput.value = check.hasChanges ? JSON.stringify(check.payload) : '';
+                }
+                window.cmsProjectProgress.clearDirty();
+            }
+        });
+
+        // Thống nhất nút "Duyệt": duyệt đồng thời cả thông tin chi tiết dự án lẫn tiến độ triển khai
+        $('#projectApproveForm').on('submit', function (e) {
+            const activeTab = getActiveProjectTab();
+            const activeTabInput = document.getElementById('projectApproveActiveTab');
+            if (activeTabInput) activeTabInput.value = activeTab;
+
+            const payloadInput = document.getElementById('projectApproveProgressPayload');
+            if (window.cmsProjectProgress) {
+                const check = window.cmsProjectProgress.validateAndBuildPayload();
+                if (!check.valid) {
+                    e.preventDefault();
+                    $('#approveModal-{{ $project->id }}').modal('hide');
+                    $('a[href="#project-tab-progress"]').tab('show');
+                    return false;
+                }
+                if (payloadInput) {
+                    payloadInput.value = check.hasChanges ? JSON.stringify(check.payload) : '';
+                }
+                window.cmsProjectProgress.clearDirty();
+            }
+        });
+
+        $('#projectRejectForm').on('submit', function () {
+            if (window.cmsProjectProgress) {
+                window.cmsProjectProgress.clearDirty();
+            }
         });
     });
 
