@@ -197,8 +197,15 @@ class ProjectProgressDiffService
         $maxCount = max(count($oldMilestones), count($newMilestones));
 
         for ($i = 0; $i < $maxCount; $i++) {
-            $oldText = self::formatMilestone($oldMilestones[$i] ?? null);
-            $newText = self::formatMilestone($newMilestones[$i] ?? null);
+            $om = $oldMilestones[$i] ?? null;
+            $nm = $newMilestones[$i] ?? null;
+
+            if (self::shouldSkipMilestoneDiff($om, $nm)) {
+                continue;
+            }
+
+            $oldText = self::formatMilestone($om);
+            $newText = self::formatMilestone($nm);
 
             if ($oldText !== $newText) {
                 $label = 'Tiến độ - Mốc ' . ($i + 1);
@@ -269,6 +276,10 @@ class ProjectProgressDiffService
             $om = $oldMilestones[$i] ?? null;
             $nm = $newMilestones[$i] ?? null;
 
+            if (self::shouldSkipMilestoneDiff($om, $nm)) {
+                continue;
+            }
+
             if (!$om && $nm) {
                 $milestoneChanges[] = [
                     'order'          => $i + 1,
@@ -332,6 +343,9 @@ class ProjectProgressDiffService
         for ($i = 0; $i < $maxCount; $i++) {
             $om = $oldMilestones[$i] ?? null;
             $nm = $newMilestones[$i] ?? null;
+            if (self::shouldSkipMilestoneDiff($om, $nm)) {
+                continue;
+            }
             if (self::formatMilestone($om) !== self::formatMilestone($nm)) {
                 $name = ($nm['name']['vi'] ?? '') ?: ($om['name']['vi'] ?? ('Mốc ' . ($i + 1)));
                 $names[] = $name;
@@ -339,5 +353,18 @@ class ProjectProgressDiffService
         }
 
         return $names;
+    }
+
+    /**
+     * Bỏ qua mốc khỏi nội dung so sánh thay đổi nếu cả bản gốc lẫn bản mới đều đang ẩn
+     * (ví dụ: mốc tạo mới ở trạng thái ẩn, hoặc mốc vốn ẩn vẫn giữ ẩn).
+     * Chỉ đưa vào thay đổi khi mốc đang bật hoặc chuyển đổi giữa bật <-> ẩn.
+     */
+    private static function shouldSkipMilestoneDiff(?array $om, ?array $nm): bool
+    {
+        $oldVisible = $om !== null && !empty($om['is_visible']);
+        $newVisible = $nm !== null && !empty($nm['is_visible']);
+
+        return !$oldVisible && !$newVisible;
     }
 }
