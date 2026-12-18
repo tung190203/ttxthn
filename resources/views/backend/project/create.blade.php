@@ -71,6 +71,10 @@
                             )
                                 @include('backend.project.partials._project_diff_viewer')
 
+                                <button type="button" class="btn btn-sm fw-bold btn-outline-danger" data-toggle="modal" data-target="#rejectReasonModal-{{ $project->id }}">
+                                    <i class="fa fa-edit" aria-hidden="true"></i> Yêu cầu chỉnh sửa
+                                </button>
+
                                 <button type="button" class="btn btn-sm fw-bold btn-success" data-toggle="modal" data-target="#approveModal-{{ $project->id }}">
                                     <i class="fa fa-check" aria-hidden="true"></i> Duyệt
                                 </button>
@@ -95,10 +99,9 @@
                                                 </p>
                                             </div>
                                             <div class="modal-footer">
-                                                <form action="{{ route('backend_project_reject', $project->id) }}" method="post" class="d-inline" id="projectRejectForm">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-danger fw-bold">Yêu cầu chỉnh sửa</button>
-                                                </form>
+                                                <button type="button" class="btn btn-danger fw-bold" data-dismiss="modal" data-toggle="modal" data-target="#rejectReasonModal-{{ $project->id }}">
+                                                    Yêu cầu chỉnh sửa
+                                                </button>
                                                 <form action="{{ route('backend_project_approve', $project->id) }}" method="post" class="d-inline" id="projectApproveForm">
                                                     @csrf
                                                     <input type="hidden" name="progress_payload" id="projectApproveProgressPayload" value="">
@@ -109,10 +112,118 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <div class="modal fade" id="rejectReasonModal-{{ $project->id }}" tabindex="-1" aria-labelledby="rejectReasonModalLabel-{{ $project->id }}" aria-hidden="true">
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content">
+                                            <form action="{{ route('backend_project_reject', $project->id) }}" method="post" id="projectRejectForm">
+                                                @csrf
+                                                <div class="modal-header bg-danger text-white">
+                                                    <h5 class="modal-title" id="rejectReasonModalLabel-{{ $project->id }}">
+                                                        <i class="fas fa-edit mr-1"></i> Yêu cầu chỉnh sửa dự án
+                                                    </h5>
+                                                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                                                        <span aria-hidden="true">&times;</span>
+                                                    </button>
+                                                </div>
+                                                <div class="modal-body text-left">
+                                                    <p class="mb-2">
+                                                        Dự án: <strong>{{ $project->name }}</strong>
+                                                    </p>
+                                                    @if(optional($project->submitter)->name || optional($project->submitter)->email)
+                                                        <p class="small text-muted mb-3">
+                                                            <i class="fas fa-user-edit mr-1"></i>
+                                                            Sẽ đẩy về người soạn thảo: <strong>{{ optional($project->submitter)->name ?: optional($project->submitter)->email }}</strong>
+                                                        </p>
+                                                    @endif
+                                                    <div class="form-group mb-0">
+                                                        <label for="revision_note_{{ $project->id }}" class="font-weight-bold">
+                                                            Nội dung yêu cầu chỉnh sửa <span class="text-danger">*</span>
+                                                        </label>
+                                                        <textarea
+                                                            name="revision_note"
+                                                            id="revision_note_{{ $project->id }}"
+                                                            rows="5"
+                                                            class="form-control @error('revision_note') is-invalid @enderror"
+                                                            placeholder="Ghi rõ các mục/thông tin cần người soạn thảo điều chỉnh lại..."
+                                                            required
+                                                            minlength="3"
+                                                            maxlength="5000"
+                                                        >{{ old('revision_note') }}</textarea>
+                                                        @error('revision_note')
+                                                            <div class="invalid-feedback">{{ $message }}</div>
+                                                        @enderror
+                                                        <small class="form-text text-muted">
+                                                            Bản nháp sẽ không bị xoá mà chuyển sang trạng thái <strong>Cần chỉnh sửa</strong> kèm nội dung này để người soạn thảo sửa lại và gửi duyệt.
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Huỷ</button>
+                                                    <button type="submit" class="btn btn-danger btn-sm fw-bold">
+                                                        <i class="fas fa-paper-plane mr-1"></i> Gửi yêu cầu chỉnh sửa
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                                @if($errors->has('revision_note'))
+                                    <script>
+                                        document.addEventListener('DOMContentLoaded', function () {
+                                            $('#rejectReasonModal-{{ $project->id }}').modal('show');
+                                        });
+                                    </script>
+                                @endif
                             @endif
                         @endif
                         </div>
                     </div>
+
+                    @if($project->exists && $project->status === 'rejected' && !empty($project->revision_note))
+                        @php
+                            $rejectorName = optional($project->rejector)->name ?: (optional($project->rejector)->email ?: 'Người duyệt');
+                            $rejectedAtText = $project->rejected_at?->format('H:i d/m/Y');
+                            $revHistory = is_array($project->revision_history) ? $project->revision_history : [];
+                        @endphp
+                        <div class="alert alert-danger border-left mb-3" style="border-left: 4px solid #dc3545 !important;">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap" style="gap: 8px;">
+                                <div class="font-weight-bold">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i>
+                                    Yêu cầu chỉnh sửa từ {{ $rejectorName }}
+                                    @if($rejectedAtText)
+                                        <span class="font-weight-normal small ml-1">({{ $rejectedAtText }})</span>
+                                    @endif
+                                </div>
+                                <span class="badge badge-light text-danger">Cần chỉnh sửa & gửi duyệt lại</span>
+                            </div>
+                            <div class="mt-2 p-2 rounded bg-white text-dark border" style="white-space: pre-wrap;">{{ $project->revision_note }}</div>
+                            <div class="small mt-2">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                Vui lòng điều chỉnh thông tin theo nội dung yêu cầu ở trên rồi nhấn <strong>Lưu</strong> để gửi duyệt lại.
+                            </div>
+                            @if(count($revHistory) > 1)
+                                <div class="mt-2">
+                                    <a class="small text-white text-underline" data-toggle="collapse" href="#revisionHistoryCollapse" role="button" aria-expanded="false">
+                                        <i class="fas fa-history mr-1"></i>Xem các lần yêu cầu chỉnh sửa trước đó ({{ count($revHistory) - 1 }})
+                                    </a>
+                                    <div class="collapse mt-2" id="revisionHistoryCollapse">
+                                        <div class="bg-white text-dark rounded border p-2 small">
+                                            @foreach(array_slice($revHistory, 1) as $item)
+                                                <div class="pb-2 mb-2 border-bottom">
+                                                    <div class="text-muted">
+                                                        <strong>{{ $item['by_name'] ?? 'Người duyệt' }}</strong>
+                                                        @if(!empty($item['at'])) · {{ $item['at'] }} @endif
+                                                    </div>
+                                                    <div style="white-space: pre-wrap;">{{ $item['note'] ?? '' }}</div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
 
                     @if($project->exists && ($project->is_draft || $project->status === 'pending' || (!empty($peerDrafts) && $peerDrafts->count() > 1)))
                         @php
@@ -131,10 +242,14 @@
                                         @endif
                                     </span>
                                     <span>
-                                        <i class="fas fa-tasks text-warning mr-1"></i>
-                                        @if($project->approval_level < ($project->max_approval ?: 2))
+                                        @if($project->status === 'rejected')
+                                            <i class="fas fa-exclamation-circle text-danger mr-1"></i>
+                                            <strong class="text-danger">Đang yêu cầu chỉnh sửa</strong>
+                                        @elseif($project->approval_level < ($project->max_approval ?: 2))
+                                            <i class="fas fa-tasks text-warning mr-1"></i>
                                             Chờ duyệt cấp {{ $project->approval_level + 1 }}/{{ $project->max_approval ?: 2 }}
                                         @else
+                                            <i class="fas fa-check-circle text-success mr-1"></i>
                                             Đã duyệt
                                         @endif
                                     </span>

@@ -51,44 +51,55 @@ class ProjectController extends Controller
         $paginate = 10;
         $user = auth('web')->user();
 
-        $query = $this->project
-        ->with(['type', 'industry', 'districts', 'draft', 'parent', 'submitter'])
-        ->visibleFor($user)
-        ->orderBy('is_pinned', 'desc')
-        ->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')
-        ->orderBy('updated_at', 'desc');
-    
+        $baseQuery = $this->project
+            ->with(['type', 'industry', 'districts', 'draft', 'parent', 'submitter', 'rejector'])
+            ->orderBy('is_pinned', 'desc')
+            ->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')
+            ->orderBy('updated_at', 'desc');
+
         // Áp dụng filter
         if (!empty($filter['name'])) {
-            $query->where('name', 'like', '%' . $filter['name'] . '%');
+            $baseQuery->where('name', 'like', '%' . $filter['name'] . '%');
         }
-    
+
         if (!is_null($filter['type_number'])) {
-            $query->where('type_number', $filter['type_number']);
+            $baseQuery->where('type_number', $filter['type_number']);
         }
-    
+
         if (!is_null($filter['industry_number'])) {
-            $query->where('industry_number', $filter['industry_number']);
+            $baseQuery->where('industry_number', $filter['industry_number']);
         }
-    
+
         if (!is_null($filter['district_id'])) {
-            $query->whereHas('districts', function ($q) use ($filter) {
+            $baseQuery->whereHas('districts', function ($q) use ($filter) {
                 $q->where('district_id', $filter['district_id']);
             });
         }
-    
+
         // Giới hạn theo scope quyền truy cập
         $scope = $user->getScope('project');
         if (!empty($scope)) {
-            $query->whereIn('id', $scope);
+            $baseQuery->whereIn('id', $scope);
         }
 
-        $pendingCount = (clone $query)->whereIn('status', ['pending', 'pending_delete'])->count();
+        $visibleQuery = (clone $baseQuery)->visibleFor($user);
+        $pendingCount = (clone $visibleQuery)->whereIn('status', ['pending', 'pending_delete'])->count();
+
+        $rejectedQuery = (clone $baseQuery)->where('status', 'rejected');
+        if (!($user->is_super_admin || $user->is_approve)) {
+            $rejectedQuery->where(function ($q) use ($user) {
+                $q->where('submitted_by', $user->id)
+                    ->orWhereNull('submitted_by');
+            });
+        }
+        $rejectedCount = (clone $rejectedQuery)->count();
 
         if ($activeTab === 'pending') {
-            $query->whereIn('status', ['pending', 'pending_delete']);
+            $query = (clone $visibleQuery)->whereIn('status', ['pending', 'pending_delete']);
+        } elseif ($activeTab === 'rejected') {
+            $query = $rejectedQuery;
         } else {
-            $query->whereNotIn('status', ['pending', 'pending_delete']);
+            $query = (clone $visibleQuery)->whereNotIn('status', ['pending', 'pending_delete', 'rejected']);
         }
 
         $projects = $query->paginate($paginate);
@@ -119,11 +130,11 @@ class ProjectController extends Controller
             } elseif ($row->status === 'approved') {
                 $html .= " <span class='badge bg-success'>Đã duyệt</span>";
             } elseif ($row->status === 'rejected') {
-                $html .= " <span class='badge bg-danger'>Từ chối</span>";
+                $html .= " <span class='badge bg-danger'>Yêu cầu chỉnh sửa</span>";
             }
 
             // Hiển thị thông tin người đề xuất và thời gian đề xuất
-            if ($row->is_draft || in_array($row->status, ['pending', 'pending_delete'], true)) {
+            if ($row->is_draft || in_array($row->status, ['pending', 'pending_delete', 'rejected'], true)) {
                 $submitterName = optional($row->submitter)->name ?: optional($row->submitter)->email;
                 $submittedTime = ($row->submitted_at ?? $row->updated_at)?->format('H:i d/m/Y');
                 if ($submitterName) {
@@ -131,6 +142,12 @@ class ProjectController extends Controller
                 } elseif ($submittedTime) {
                     $html .= "<div class='small text-muted mt-1'><i class='far fa-clock mr-1'></i>Đề xuất lúc " . e($submittedTime) . "</div>";
                 }
+            }
+
+            if ($row->status === 'rejected' && !empty($row->revision_note)) {
+                $rejectorName = optional($row->rejector)->name ?: optional($row->rejector)->email;
+                $rejectedTime = $row->rejected_at?->format('H:i d/m/Y');
+                $html .= "<div class='small text-danger mt-1'><i class='fas fa-exclamation-circle mr-1'></i><strong>Yêu cầu chỉnh sửa" . ($rejectorName ? " (" . e($rejectorName) . ($rejectedTime ? " - " . e($rejectedTime) : "") . ")" : "") . ":</strong> " . e(Str::limit($row->revision_note, 140)) . "</div>";
             }
 
             return $html;
@@ -173,7 +190,8 @@ class ProjectController extends Controller
             'industries',
             'districts',
             'activeTab',
-            'pendingCount'
+            'pendingCount',
+            'rejectedCount'
         ));
     }
 
@@ -852,11 +870,24 @@ class ProjectController extends Controller
                             $project->setTranslations($key, $values);
                         }
 
+                        $wasRejected = ($project->status === 'rejected');
                         $project->status = 'pending';
                         $project->approval_level = $user->is_approve ? 1 : 0;
                         $project->submitted_by = $project->submitted_by ?: $user->id;
                         $project->submitted_at = now();
                         $project->save();
+
+                        if ($wasRejected) {
+                            try {
+                                \App\Models\User::notifyApprovers(
+                                    'project',
+                                    "Dự án '{$project->name}' đã được " . ($user->name ?: $user->email) . " chỉnh sửa theo yêu cầu và gửi duyệt lại.",
+                                    route('backend_project_edit', $project->id)
+                                );
+                            } catch (\Throwable $e) {
+                                \Illuminate\Support\Facades\Log::warning('Notify approvers on resubmission failed: ' . $e->getMessage());
+                            }
+                        }
 
                         if ($request->filled('districts')) {
                             $project->districts()->sync($request->input('districts'));
@@ -978,7 +1009,7 @@ class ProjectController extends Controller
                     $previousSlugs = $parent->getTranslations('slug');
 
                     $draftData = $project->toArray();
-                    unset($draftData['old_slugs'], $draftData['link']);
+                    unset($draftData['old_slugs'], $draftData['link'], $draftData['revision_note'], $draftData['rejected_by'], $draftData['rejected_at'], $draftData['revision_history']);
                     $draftDistricts = $project->districts->pluck('id')->toArray();
 
                     // Gộp tiến độ dự án từ bản nháp sang bản chính (hoặc xoá nháp tiến độ nếu người duyệt vừa chỉnh sửa tiến độ mới)
@@ -1073,6 +1104,11 @@ class ProjectController extends Controller
                 $proposerName = optional($project->submitter)->name ?: optional($project->submitter)->email;
                 $project->submitted_by = null;
                 $project->submitted_at = null;
+                if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'revision_note')) {
+                    $project->revision_note = null;
+                    $project->rejected_by = null;
+                    $project->rejected_at = null;
+                }
                 $project->save();
                 if ($progressCheck['has_progress']) {
                     \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
@@ -1121,18 +1157,67 @@ class ProjectController extends Controller
             ->with('success', 'Duyệt dự án thành công ' . ($user->is_super_admin ? '(Đã duyệt)' : '(Chờ duyệt cấp 2)'));
     }
 
-    public function reject(Project $project)
+    public function reject(Request $request, Project $project)
     {
         $user = auth('web')->user();
 
         if (!($user->is_super_admin || $user->is_approve)) {
             abort(403, 'Bạn không có quyền từ chối duyệt dự án.');
         }
-        $project->delete();
+
+        // Nếu là yêu cầu xoá dự án bị từ chối thì xoá bản yêu cầu xoá
+        if ($project->status === 'pending_delete') {
+            $project->delete();
+
+            return redirect()
+                ->route('backend_project')
+                ->with('success', 'Đã từ chối yêu cầu xóa dự án.');
+        }
+
+        $validated = $request->validate([
+            'revision_note' => 'required|string|min:3|max:5000',
+        ], [
+            'revision_note.required' => 'Vui lòng nhập nội dung yêu cầu chỉnh sửa.',
+            'revision_note.min'      => 'Nội dung yêu cầu chỉnh sửa cần tối thiểu 3 ký tự.',
+            'revision_note.max'      => 'Nội dung yêu cầu chỉnh sửa không được vượt quá 5000 ký tự.',
+        ]);
+
+        $note = trim($validated['revision_note']);
+        $project->status = 'rejected';
+        $project->approval_level = 0;
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'revision_note')) {
+            $project->revision_note = $note;
+            $project->rejected_by = $user->id;
+            $project->rejected_at = now();
+
+            $history = is_array($project->revision_history) ? $project->revision_history : [];
+            array_unshift($history, [
+                'note'    => $note,
+                'by'      => $user->id,
+                'by_name' => $user->name ?: $user->email,
+                'at'      => now()->format('H:i d/m/Y'),
+            ]);
+            $project->revision_history = array_slice($history, 0, 20);
+        }
+
+        $project->save();
+
+        // Gửi thông báo về cho người soạn thảo kèm link mở thẳng dự án để chỉnh sửa
+        try {
+            \App\Models\User::notifyCreator(
+                $project,
+                'project',
+                "Dự án '{$project->name}' được yêu cầu chỉnh sửa bởi " . ($user->name ?: $user->email) . ': ' . Str::limit($note, 120),
+                route('backend_project_edit', $project->id)
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Notify creator on project revision request failed: ' . $e->getMessage());
+        }
 
         return redirect()
-            ->route('backend_project')
-            ->with('success', 'Từ chối duyệt dự án thành công');
+            ->route('backend_project', ['tab' => 'rejected'])
+            ->with('success', 'Đã gửi yêu cầu chỉnh sửa về cho người soạn thảo.');
     }
 
     /**

@@ -105,6 +105,14 @@
                         @endif
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ ($activeTab ?? '') == 'rejected' ? 'active' : '' }}" href="{{ request()->fullUrlWithQuery(['tab' => 'rejected', 'page' => 1]) }}">
+                        Cần chỉnh sửa
+                        @if(($rejectedCount ?? 0) > 0)
+                            <span class="badge badge-warning ml-1">{{ $rejectedCount }}</span>
+                        @endif
+                    </a>
+                </li>
             </ul>
 
             <form method="post" action="{{ route('backend_project_save_data_index') }}" id="formDataGrid">
