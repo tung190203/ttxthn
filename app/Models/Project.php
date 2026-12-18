@@ -82,6 +82,10 @@ class Project extends Model
         'parent_id',
         'submitted_by',
         'submitted_at',
+        'revision_note',
+        'rejected_by',
+        'rejected_at',
+        'revision_history',
         'vrtour_code',
         'status',
         'view_num',
@@ -150,6 +154,8 @@ class Project extends Model
         'has_occupancy_rate' => 'boolean',
         'occupancy_rate' => 'float',
         'submitted_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'revision_history' => 'array',
     ];
 
     /**
@@ -331,6 +337,11 @@ class Project extends Model
     public function submitter()
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function rejector()
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
     }
 
     public function versions()

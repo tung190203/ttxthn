@@ -259,7 +259,9 @@ class User extends Authenticatable
     public static function notifyCreator($model, $module, $message, $url)
     {
         $creatorId = null;
-        if (!empty($model->user_id)) {
+        if (!empty($model->submitted_by)) {
+            $creatorId = $model->submitted_by;
+        } elseif (!empty($model->user_id)) {
             $creatorId = $model->user_id;
         } elseif (!empty($model->created_by)) {
             $creatorId = $model->created_by;
