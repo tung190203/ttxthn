@@ -59,7 +59,7 @@ return [
     'name_project' => 'Plot name',
     'lot' => 'Plot',
     'rental_price' => 'Rental price',
-    'search_project' => 'Search projects, land plots, area, functions...',
+    'search_project' => 'Search investment attraction projects',
     'industrial_products' => 'Industrial Park, Cluster products',
     'investment_portfolio' => 'Investment Portfolio',
     'all' => 'All',

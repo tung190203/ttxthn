@@ -13,8 +13,10 @@ use App\Models\Group;
 use App\Models\ProjectIndustries;
 use App\Models\ProjectProgress;
 use App\Models\ProjectType;
+use App\Models\ProjectVersion;
 use App\Models\RailwayLine;
 use App\Services\ProjectProgressDiffService;
+use App\Services\ProjectVersionService;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Excel as ExcelType;
@@ -50,7 +52,7 @@ class ProjectController extends Controller
         $user = auth('web')->user();
 
         $query = $this->project
-        ->with(['type', 'industry', 'districts', 'draft', 'parent'])
+        ->with(['type', 'industry', 'districts', 'draft', 'parent', 'submitter'])
         ->visibleFor($user)
         ->orderBy('is_pinned', 'desc')
         ->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')
@@ -119,7 +121,18 @@ class ProjectController extends Controller
             } elseif ($row->status === 'rejected') {
                 $html .= " <span class='badge bg-danger'>Từ chối</span>";
             }
-    
+
+            // Hiển thị thông tin người đề xuất và thời gian đề xuất
+            if ($row->is_draft || in_array($row->status, ['pending', 'pending_delete'], true)) {
+                $submitterName = optional($row->submitter)->name ?: optional($row->submitter)->email;
+                $submittedTime = ($row->submitted_at ?? $row->updated_at)?->format('H:i d/m/Y');
+                if ($submitterName) {
+                    $html .= "<div class='small text-muted mt-1'><i class='fas fa-user-edit mr-1'></i>Đề xuất bởi <strong>" . e($submitterName) . "</strong>" . ($submittedTime ? " lúc " . e($submittedTime) : "") . "</div>";
+                } elseif ($submittedTime) {
+                    $html .= "<div class='small text-muted mt-1'><i class='far fa-clock mr-1'></i>Đề xuất lúc " . e($submittedTime) . "</div>";
+                }
+            }
+
             return $html;
         });
     
@@ -201,100 +214,61 @@ class ProjectController extends Controller
 
         $parentData = [];
         $draftData = [];
+        $peerDrafts = collect();
+        $peerDraftDiffs = [];
+        $mainProject = $project->exists
+            ? ($project->parent_id ? Project::find($project->parent_id) : $project)
+            : null;
+        $versionsCount = 0;
 
-        if ($project->exists && $project->is_draft && $project->parent_id) {
-            $parent = Project::find($project->parent_id);
-            if ($parent) {
-                $standardFields = [
-                    'price' => 'Giá',
-                    'area' => 'Diện tích',
-                    'unit' => 'Đơn vị tính',
-                    'lat' => 'Vĩ độ (Lat)',
-                    'lng' => 'Kinh độ (Lng)',
-                    'boundary' => 'Tọa độ boundary',
-                    'type_number' => 'Loại dự án',
-                    'industry_number' => 'Ngành/Lĩnh vực',
-                    'railway_lines' => 'Các tuyến ĐSĐT liên kết',
-                    'has_occupancy_rate' => 'Bật tỷ lệ lấp đầy',
-                    'occupancy_rate' => 'Tỷ lệ lấp đầy',
-                    'link' => 'Link dự án',
-                    'link_vrtour' => 'Link VR360',
-                    'hide_vrtour' => 'Ẩn VR Tour',
-                    'link_sand_table' => 'Link Sa Bàn',
-                    'hide_saban' => 'Ẩn sa bàn ảo',
-                    'is_invest' => 'Trạng thái đầu tư (0,1,2)',
-                    'layout_id' => 'Layout hiển thị',
-                    'is_pinned' => 'Có ghim dự án',
-                    'pin_order' => 'Thứ tự ghim',
-                    'is_hidden' => 'Ẩn dự án',
-                    'banner_image' => 'Ảnh Banner',
-                    'detail_image' => 'Ảnh chi tiết',
-                    'location_image' => 'Ảnh vị trí',
+        if ($project->exists) {
+            $project->loadMissing('submitter');
+        }
+
+        if ($mainProject) {
+            if (ProjectVersionService::tableReady()) {
+                $versionsCount = ProjectVersion::where('project_id', $mainProject->id)->count();
+            }
+
+            $peerDraftsQuery = Project::with(['submitter', 'districts'])
+                ->where('parent_id', $mainProject->id)
+                ->where('is_draft', true)
+                ->where('status', 'pending');
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'submitted_at')) {
+                $peerDraftsQuery->orderByDesc('submitted_at');
+            }
+
+            $peerDrafts = $peerDraftsQuery
+                ->orderByDesc('updated_at')
+                ->get();
+
+            foreach ($peerDrafts as $d) {
+                $pair = $this->buildProjectDiffData($mainProject, $d);
+                $peerDraftDiffs[] = [
+                    'id'              => $d->id,
+                    'is_current'      => $d->id === $project->id,
+                    'submitter_name'  => optional($d->submitter)->name ?: (optional($d->submitter)->email ?: 'Không xác định'),
+                    'submitter_email' => optional($d->submitter)->email,
+                    'submitted_at'    => ($d->submitted_at ?? $d->updated_at)?->format('H:i d/m/Y') ?? '',
+                    'approval_level'  => (int) $d->approval_level,
+                    'max_approval'    => (int) ($d->max_approval ?: 2),
+                    'edit_url'        => route('backend_project_edit', $d->id),
+                    'parentData'      => $pair['parentData'],
+                    'draftData'       => $pair['draftData'],
                 ];
-                foreach ($standardFields as $field => $label) {
-                    $pVal = $parent->$field ?? '';
-                    $dVal = $project->$field ?? '';
-                    if (is_array($pVal)) $pVal = implode(', ', $pVal);
-                    if (is_array($dVal)) $dVal = implode(', ', $dVal);
-                    $parentData[$label] = (string) $pVal;
-                    $draftData[$label] = (string) $dVal;
-                }
+            }
 
-                if ($parent->relationLoaded('districts') || $parent->districts()->exists()) {
-                    $parentData['Khu vực'] = $parent->districts->pluck('name')->implode(', ');
-                    $draftData['Khu vực'] = $project->districts->pluck('name')->implode(', ');
-                }
-
-                $locales = ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh'];
-                foreach ($project->translatable as $field) {
-                    foreach ($locales as $locale => $localeName) {
-                        $parentVal = $parent->getTranslation($field, $locale, false);
-                        $draftVal = $project->getTranslation($field, $locale, false);
-                        
-                        if (is_array($parentVal) || is_object($parentVal)) $parentVal = json_encode($parentVal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                        if (is_array($draftVal) || is_object($draftVal)) $draftVal = json_encode($draftVal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-                        $parentData["{$field} ({$localeName})"] = (string) $parentVal;
-                        $draftData["{$field} ({$localeName})"] = (string) $draftVal;
-                    }
-                }
-
-                $trailingFields = [
-                    'advantage_images' => 'Ảnh thế mạnh',
-                    'design_images' => 'Ảnh thiết kế',
-                    'legal_file' => 'Tệp đính kèm văn bản pháp quy',
-                    'legal_access_levels' => 'Cấp độ quyền tài liệu pháp lý',
-                    'pdf_file' => 'Tệp PDF',
-                ];
-                foreach ($trailingFields as $field => $label) {
-                    $parentData[$label] = (string) ($parent->$field ?? '');
-                    $draftData[$label] = (string) ($project->$field ?? '');
-                }
-
-                // So sánh thay đổi Tiến độ triển khai dự án (chỉ khi bản nháp có lưu bản chỉnh sửa tiến độ riêng)
-                $draftProgress = ProjectProgress::with(['milestones.items'])
-                    ->where('project_id', $project->id)
-                    ->first();
-                if ($draftProgress) {
-                    $parentProgress = ProjectProgress::with(['milestones.items'])
-                        ->where('project_id', $parent->id)
-                        ->first();
-
-                    $progressDiff = ProjectProgressDiffService::buildDiffPairs(
-                        ProjectProgressDiffService::snapshotFromModel($parentProgress),
-                        ProjectProgressDiffService::snapshotFromModel($draftProgress)
-                    );
-
-                    foreach ($progressDiff['new'] as $label => $newVal) {
-                        $parentData[$label] = $progressDiff['old'][$label] ?? '';
-                        $draftData[$label] = $newVal;
-                    }
-                }
+            if ($project->is_draft && $project->parent_id) {
+                $currentPair = $this->buildProjectDiffData($mainProject, $project);
+                $parentData = $currentPair['parentData'];
+                $draftData = $currentPair['draftData'];
             }
         }
 
         return view('backend.project.create', compact(
             'project',
+            'mainProject',
             'option_types',
             'option_industries',
             'option_districts',
@@ -305,8 +279,108 @@ class ProjectController extends Controller
             'railway_industry_number',
             'option_invest_statuses',
             'parentData',
-            'draftData'
+            'draftData',
+            'peerDrafts',
+            'peerDraftDiffs',
+            'versionsCount'
         ));
+    }
+
+    private function buildProjectDiffData(Project $parent, Project $draft): array
+    {
+        $parentData = [];
+        $draftData = [];
+
+        $standardFields = [
+            'price' => 'Giá',
+            'area' => 'Diện tích',
+            'unit' => 'Đơn vị tính',
+            'lat' => 'Vĩ độ (Lat)',
+            'lng' => 'Kinh độ (Lng)',
+            'boundary' => 'Tọa độ boundary',
+            'type_number' => 'Loại dự án',
+            'industry_number' => 'Ngành/Lĩnh vực',
+            'railway_lines' => 'Các tuyến ĐSĐT liên kết',
+            'has_occupancy_rate' => 'Bật tỷ lệ lấp đầy',
+            'occupancy_rate' => 'Tỷ lệ lấp đầy',
+            'link' => 'Link dự án',
+            'link_vrtour' => 'Link VR360',
+            'hide_vrtour' => 'Ẩn VR Tour',
+            'link_sand_table' => 'Link Sa Bàn',
+            'hide_saban' => 'Ẩn sa bàn ảo',
+            'is_invest' => 'Trạng thái đầu tư (0,1,2)',
+            'layout_id' => 'Layout hiển thị',
+            'is_pinned' => 'Có ghim dự án',
+            'pin_order' => 'Thứ tự ghim',
+            'is_hidden' => 'Ẩn dự án',
+            'banner_image' => 'Ảnh Banner',
+            'detail_image' => 'Ảnh chi tiết',
+            'location_image' => 'Ảnh vị trí',
+        ];
+        foreach ($standardFields as $field => $label) {
+            $pVal = $parent->$field ?? '';
+            $dVal = $draft->$field ?? '';
+            if (is_array($pVal)) $pVal = implode(', ', $pVal);
+            if (is_array($dVal)) $dVal = implode(', ', $dVal);
+            $parentData[$label] = (string) $pVal;
+            $draftData[$label] = (string) $dVal;
+        }
+
+        if ($parent->relationLoaded('districts') || $parent->districts()->exists() || $draft->districts()->exists()) {
+            $parentData['Khu vực'] = $parent->districts->pluck('name')->implode(', ');
+            $draftData['Khu vực'] = $draft->districts->pluck('name')->implode(', ');
+        }
+
+        $locales = ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh'];
+        foreach ($draft->translatable as $field) {
+            foreach ($locales as $locale => $localeName) {
+                $parentVal = $parent->getTranslation($field, $locale, false);
+                $draftVal = $draft->getTranslation($field, $locale, false);
+
+                if (is_array($parentVal) || is_object($parentVal)) $parentVal = json_encode($parentVal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if (is_array($draftVal) || is_object($draftVal)) $draftVal = json_encode($draftVal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+                $parentData["{$field} ({$localeName})"] = (string) $parentVal;
+                $draftData["{$field} ({$localeName})"] = (string) $draftVal;
+            }
+        }
+
+        $trailingFields = [
+            'advantage_images' => 'Ảnh thế mạnh',
+            'design_images' => 'Ảnh thiết kế',
+            'legal_file' => 'Tệp đính kèm văn bản pháp quy',
+            'legal_access_levels' => 'Cấp độ quyền tài liệu pháp lý',
+            'pdf_file' => 'Tệp PDF',
+        ];
+        foreach ($trailingFields as $field => $label) {
+            $parentData[$label] = (string) ($parent->$field ?? '');
+            $draftData[$label] = (string) ($draft->$field ?? '');
+        }
+
+        // So sánh thay đổi Tiến độ triển khai dự án (chỉ khi bản nháp có lưu bản chỉnh sửa tiến độ riêng)
+        $draftProgress = ProjectProgress::with(['milestones.items'])
+            ->where('project_id', $draft->id)
+            ->first();
+        if ($draftProgress) {
+            $parentProgress = ProjectProgress::with(['milestones.items'])
+                ->where('project_id', $parent->id)
+                ->first();
+
+            $progressDiff = ProjectProgressDiffService::buildDiffPairs(
+                ProjectProgressDiffService::snapshotFromModel($parentProgress),
+                ProjectProgressDiffService::snapshotFromModel($draftProgress)
+            );
+
+            foreach ($progressDiff['new'] as $label => $newVal) {
+                $parentData[$label] = $progressDiff['old'][$label] ?? '';
+                $draftData[$label] = $newVal;
+            }
+        }
+
+        return [
+            'parentData' => $parentData,
+            'draftData'  => $draftData,
+        ];
     }
 
     private function normalizeRailwayLineSelection(array $selectedLines, array $options): array
@@ -535,6 +609,8 @@ class ProjectController extends Controller
                 $project->max_approval = 2;
                 $project->is_draft = false;
                 $project->status = $user->is_super_admin ? 'approved' : 'pending';
+                $project->submitted_by = $user->id;
+                $project->submitted_at = now();
 
                 // Tạo slug unique cho tất cả ngôn ngữ
                 $slugTranslations = [];
@@ -554,11 +630,19 @@ class ProjectController extends Controller
                 $project->link = $request->input('link') ?? url("/project-detail/$firstLocaleSlug");
                 $project->save();
 
-                if ($project->status === 'approved') {
-                    $this->writeDocumentFile($project);
-                }
                 if ($request->filled('districts')) {
                     $project->districts()->sync($request->input('districts'));
+                }
+
+                if ($project->status === 'approved') {
+                    $this->writeDocumentFile($project);
+                    ProjectVersionService::recordVersion(
+                        $project->fresh(),
+                        'created',
+                        'Tạo mới dự án',
+                        $user->id,
+                        $user->id
+                    );
                 }
 
                 if (Gate::allows('project/add')) {
@@ -567,7 +651,13 @@ class ProjectController extends Controller
             } else {
                 if ($user->is_super_admin) {
                     // 🟦 Super admin merge nháp vào bản chính
+                    $wasDraft = (bool) $project->is_draft;
+                    $proposedBy = $wasDraft ? $project->submitted_by : null;
+                    $proposerName = $wasDraft ? (optional($project->submitter)->name ?: optional($project->submitter)->email) : null;
                     $mainProject = $project->parent_id ? Project::find($project->parent_id) : $project;
+
+                    // Đảm bảo có bản gốc trong lịch sử phiên bản trước khi ghi đè
+                    ProjectVersionService::ensureBaselineVersion($mainProject, $user->id);
 
                     // Merge dữ liệu đơn ngữ
                     $mainProject->fill($validated);
@@ -584,6 +674,8 @@ class ProjectController extends Controller
                     $mainProject->status = 'approved';
                     $mainProject->is_draft = false;
                     $mainProject->parent_id = null;
+                    $mainProject->submitted_by = null;
+                    $mainProject->submitted_at = null;
 
                     // Slug unique cho tất cả ngôn ngữ
                     $mainProjectSlugTranslations = [];
@@ -615,16 +707,15 @@ class ProjectController extends Controller
                         $mainProject->districts()->detach();
                     }
 
-                    // Xoá toàn bộ nháp cũ và xử lý tiến độ triển khai thống nhất trên bản chính
-                    $drafts = Project::where('parent_id', $mainProject->id)->get();
-                    foreach ($drafts as $draft) {
+                    // Nếu đang thao tác trên 1 bản nháp cụ thể, chỉ gộp/xoá bản nháp đó (giữ nguyên bản nháp của user khác nếu có)
+                    if ($wasDraft && $project->id !== $mainProject->id) {
                         if ($progressCheck['has_progress']) {
-                            \App\Http\Controllers\ProjectProgressController::deleteProgressForProject($draft->id);
+                            \App\Http\Controllers\ProjectProgressController::deleteProgressForProject($project->id);
                         } else {
-                            \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($draft, $mainProject);
+                            \App\Http\Controllers\ProjectProgressController::mergeDraftProgressIntoParent($project, $mainProject);
                         }
-                        $this->removeProjectFromScope($draft->id);
-                        $draft->delete();
+                        $this->removeProjectFromScope($project->id);
+                        $project->delete();
                     }
 
                     if ($progressCheck['has_progress']) {
@@ -636,17 +727,37 @@ class ProjectController extends Controller
                         );
                     }
 
+                    // Lưu phiên bản mới vào Version History (giữ ít nhất 5 phiên bản)
+                    ProjectVersionService::recordVersion(
+                        $mainProject->fresh(),
+                        $wasDraft ? 'approved' : 'updated',
+                        $wasDraft
+                            ? ($proposerName ? "Duyệt & cập nhật đề xuất của {$proposerName}" : 'Duyệt & cập nhật đề xuất chỉnh sửa')
+                            : 'Super Admin cập nhật trực tiếp',
+                        $user->id,
+                        $proposedBy
+                    );
+
                     $project = $mainProject;
                 } else {
-                    // 🟨 Người dùng thường
-                    if ($project->status === 'approved' && !$project->is_draft) {
-                        // Bản chính đã duyệt → kiểm tra xem đã có bản nháp chưa
-                        $draft = $project->draft;
+                    // 🟨 Người dùng thường (hỗ trợ mỗi user có bản đề xuất riêng khi nhiều user cùng sửa 1 dự án)
+                    $isEditingApprovedMain = ($project->status === 'approved' && !$project->is_draft);
+                    $isEditingOtherUsersDraft = ($project->is_draft && $project->parent_id && $project->submitted_by && (int) $project->submitted_by !== (int) $user->id);
+
+                    if ($isEditingApprovedMain || $isEditingOtherUsersDraft) {
+                        $baseParentId = $isEditingApprovedMain ? $project->id : $project->parent_id;
+                        $baseParent = $isEditingApprovedMain ? $project : (Project::find($baseParentId) ?? $project);
+
+                        // Tìm bản nháp riêng của user hiện tại (không ghi đè bản nháp của user khác)
+                        $draft = Project::where('parent_id', $baseParentId)
+                            ->where('is_draft', true)
+                            ->where('submitted_by', $user->id)
+                            ->where('status', '!=', 'pending_delete')
+                            ->first();
                         
                         if (!$draft) {
-                            // Chưa có nháp -> tạo nháp mới từ bản chính
-                            $draft = $project->replicate();
-                            $draft->parent_id = $project->id;
+                            $draft = $baseParent->replicate();
+                            $draft->parent_id = $baseParentId;
                             $draft->is_draft = true;
                         }
 
@@ -656,6 +767,8 @@ class ProjectController extends Controller
                         $draft->legal_access_levels = $validated['files_access_levels'] ?? null;
                         $draft->status = 'pending';
                         $draft->approval_level = $user->is_approve ? 1 : 0;
+                        $draft->submitted_by = $user->id;
+                        $draft->submitted_at = now();
 
                         // Xử lý slug cho bản nháp (luôn có hậu tố -draft và đảm bảo unique)
                         $draftSlugTranslations = [];
@@ -686,6 +799,8 @@ class ProjectController extends Controller
 
                         if ($request->filled('districts')) {
                             $draft->districts()->sync($request->input('districts'));
+                        } else {
+                            $draft->districts()->detach();
                         }
 
                         $this->addProjectToScope($user, $draft->id);
@@ -701,7 +816,7 @@ class ProjectController extends Controller
 
                         $project = $draft;
                     } else {
-                        // Cập nhật bản hiện tại (nháp/chưa duyệt)
+                        // Cập nhật bản hiện tại (nháp của chính user hoặc dự án mới chưa duyệt)
                         $project->fill($validated);
                         $project->legal_file = $validated['files_images'];
                         $project->legal_access_levels = $validated['files_access_levels'] ?? null;
@@ -728,6 +843,8 @@ class ProjectController extends Controller
 
                         $project->status = 'pending';
                         $project->approval_level = $user->is_approve ? 1 : 0;
+                        $project->submitted_by = $project->submitted_by ?: $user->id;
+                        $project->submitted_at = now();
                         $project->save();
 
                         if ($request->filled('districts')) {
@@ -842,6 +959,12 @@ class ProjectController extends Controller
             if ($project->parent_id) {
                 $parent = Project::find($project->parent_id);
                 if ($parent) {
+                    $proposedBy = $project->submitted_by;
+                    $proposerName = optional($project->submitter)->name ?: optional($project->submitter)->email;
+
+                    // Đảm bảo bản gốc được lưu vào Version History trước khi duyệt ghi đè
+                    ProjectVersionService::ensureBaselineVersion($parent, $user->id);
+
                     $draftData = $project->toArray();
                     $draftDistricts = $project->districts->pluck('id')->toArray();
 
@@ -861,6 +984,8 @@ class ProjectController extends Controller
                     $parent->is_draft = false;
                     $parent->status = 'approved';
                     $parent->approval_level = $parent->max_approval;
+                    $parent->submitted_by = null;
+                    $parent->submitted_at = null;
 
                     // Tạo slug unique cho tất cả ngôn ngữ khi duyệt
                     $parentSlugTranslations = [];
@@ -896,6 +1021,15 @@ class ProjectController extends Controller
 
                     $parent->districts()->sync($draftDistricts);
 
+                    // Lưu phiên bản mới vào Version History
+                    ProjectVersionService::recordVersion(
+                        $parent->fresh(),
+                        'approved',
+                        $proposerName ? "Duyệt đề xuất của {$proposerName}" : 'Duyệt đề xuất chỉnh sửa',
+                        $user->id,
+                        $proposedBy
+                    );
+
                     $project = $parent;
                 } else {
                     $project->save();
@@ -909,6 +1043,10 @@ class ProjectController extends Controller
                     }
                 }
             } else {
+                $proposedBy = $project->submitted_by;
+                $proposerName = optional($project->submitter)->name ?: optional($project->submitter)->email;
+                $project->submitted_by = null;
+                $project->submitted_at = null;
                 $project->save();
                 if ($progressCheck['has_progress']) {
                     \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
@@ -918,6 +1056,13 @@ class ProjectController extends Controller
                         $request
                     );
                 }
+                ProjectVersionService::recordVersion(
+                    $project->fresh(),
+                    'approved',
+                    $proposerName ? "Duyệt dự án mới của {$proposerName}" : 'Duyệt dự án mới',
+                    $user->id,
+                    $proposedBy
+                );
             }
         } elseif ($user->is_approve) {
             if ($project->approval_level < 1) {
@@ -962,6 +1107,135 @@ class ProjectController extends Controller
         return redirect()
             ->route('backend_project')
             ->with('success', 'Từ chối duyệt dự án thành công');
+    }
+
+    /**
+     * GET /backend/project/{project}/versions
+     * Trả về danh sách phiên bản lịch sử của dự án chính.
+     */
+    public function versions(Project $project)
+    {
+        if (!Gate::allows('project/edit', $project) && !Gate::allows('project')) {
+            return response()->json(['message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        if (!ProjectVersionService::tableReady()) {
+            return response()->json(['versions' => []]);
+        }
+
+        $mainProject = $project->parent_id ? Project::find($project->parent_id) : $project;
+        if (!$mainProject) {
+            return response()->json(['versions' => []]);
+        }
+
+        $rows = ProjectVersion::with(['creator', 'proposer'])
+            ->where('project_id', $mainProject->id)
+            ->orderByDesc('version_number')
+            ->get();
+
+        $latestVersionNumber = $rows->first()?->version_number;
+
+        $versions = $rows->map(function (ProjectVersion $v) use ($mainProject, $latestVersionNumber) {
+            return [
+                'id'             => $v->id,
+                'version_number' => $v->version_number,
+                'action'         => $v->action,
+                'action_label'   => ProjectVersionService::actionLabel($v->action),
+                'summary'        => $v->summary ?: ProjectVersionService::actionLabel($v->action),
+                'creator_name'   => $v->creator ? ($v->creator->name ?: $v->creator->email) : 'Hệ thống',
+                'proposer_name'  => $v->proposer ? ($v->proposer->name ?: $v->proposer->email) : null,
+                'created_at'     => $v->created_at ? $v->created_at->format('H:i d/m/Y') : '',
+                'is_latest'      => $v->version_number === $latestVersionNumber,
+                'diff_url'       => route('backend_project_version_diff', [$mainProject->id, $v->id]),
+                'restore_url'    => route('backend_project_version_restore', [$mainProject->id, $v->id]),
+                'delete_url'     => route('backend_project_version_delete', [$mainProject->id, $v->id]),
+            ];
+        })->values()->all();
+
+        return response()->json(['versions' => $versions]);
+    }
+
+    /**
+     * GET /backend/project/{project}/versions/{version}/diff
+     * So sánh một phiên bản lịch sử với bản hiện tại của dự án chính.
+     */
+    public function versionDiff(Project $project, ProjectVersion $version)
+    {
+        if (!Gate::allows('project/edit', $project) && !Gate::allows('project')) {
+            return response()->json(['message' => 'Không có quyền truy cập.'], 403);
+        }
+
+        $mainProject = $project->parent_id ? Project::findOrFail($project->parent_id) : $project;
+        if ((int) $version->project_id !== (int) $mainProject->id) {
+            return response()->json(['message' => 'Phiên bản không thuộc dự án này.'], 404);
+        }
+
+        $diff = ProjectVersionService::buildDiffPairsAgainstCurrent($mainProject, $version);
+
+        return response()->json([
+            'version_number' => $version->version_number,
+            'created_at'     => $version->created_at ? $version->created_at->format('H:i d/m/Y') : '',
+            'old'            => $diff['old'],
+            'new'            => $diff['new'],
+        ]);
+    }
+
+    /**
+     * POST /backend/project/{project}/versions/{version}/restore
+     * Khôi phục dự án chính về một phiên bản lịch sử (tự động sao lưu bản hiện tại trước khi khôi phục).
+     */
+    public function restoreVersion(Project $project, ProjectVersion $version)
+    {
+        $user = auth('web')->user();
+        if (!$user || !$user->is_super_admin) {
+            abort(403, 'Chỉ Super Admin mới có quyền khôi phục phiên bản dự án.');
+        }
+
+        $mainProject = $project->parent_id ? Project::findOrFail($project->parent_id) : $project;
+        if ((int) $version->project_id !== (int) $mainProject->id) {
+            abort(404, 'Phiên bản không thuộc dự án này.');
+        }
+
+        $restored = ProjectVersionService::restoreVersion($mainProject, $version, $user->id);
+
+        $this->writeDocumentFile($restored);
+        createFile('vrtour/' . $restored->vrtour_code, 'location.js');
+        file_put_contents('vrtour/' . $restored->vrtour_code . '/location.js', json_encode([
+            'location' => $restored->location_in_tour,
+            'general'  => $restored->link,
+        ]));
+
+        return redirect()
+            ->route('backend_project_edit', $restored->id)
+            ->with('success', "Đã khôi phục dự án về phiên bản v{$version->version_number} thành công!");
+    }
+
+    /**
+     * DELETE /backend/project/{project}/versions/{version}
+     * Xoá một phiên bản trong lịch sử phiên bản (chỉ Super Admin).
+     */
+    public function deleteVersion(Project $project, ProjectVersion $version)
+    {
+        $user = auth('web')->user();
+        if (!$user || !$user->is_super_admin) {
+            return response()->json(['message' => 'Chỉ Super Admin mới có quyền xoá phiên bản lịch sử.'], 403);
+        }
+
+        $mainProject = $project->parent_id ? Project::findOrFail($project->parent_id) : $project;
+        if ((int) $version->project_id !== (int) $mainProject->id) {
+            return response()->json(['message' => 'Phiên bản không thuộc dự án này.'], 404);
+        }
+
+        $verNum = $version->version_number;
+        $version->delete();
+
+        $remaining = ProjectVersion::where('project_id', $mainProject->id)->count();
+
+        return response()->json([
+            'success'         => true,
+            'message'         => "Đã xoá phiên bản v{$verNum} khỏi lịch sử.",
+            'remaining_count' => $remaining,
+        ]);
     }
 
     protected function addProjectToScope($user, $projectId)

@@ -39,7 +39,8 @@ class MapController extends Controller
 
             $query->filterByRequest($request);
         } else {
-            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects', 'progress.milestones']);
+            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects', 'progress.milestones'])
+                ->whereIn('industry_number', [6, 16]);
 
             if (!$hasFilters) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
@@ -167,7 +168,8 @@ class MapController extends Controller
 
             $query->filterByRequest($request);
         } else {
-            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects']);
+            $query = Project::with(['type', 'industry', 'districts', 'industrialProjects'])
+                ->whereIn('industry_number', [6, 16]);
 
             if (!$hasFilters && $request->filled(['minLat', 'maxLat', 'minLng', 'maxLng'])) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);

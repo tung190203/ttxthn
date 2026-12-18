@@ -501,7 +501,12 @@ class ProjectProgressController extends Controller
             }
         } else {
             if ($project->status === 'approved' && !$project->is_draft) {
-                $draft = $project->draft;
+                $draft = Project::withoutGlobalScopes()
+                    ->where('parent_id', $project->id)
+                    ->where('is_draft', true)
+                    ->where('submitted_by', $user?->id)
+                    ->where('status', '!=', 'pending_delete')
+                    ->first();
                 if (!$draft) {
                     $locales = config('app.locales', ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh']);
                     $draft = $project->replicate();
@@ -528,6 +533,8 @@ class ProjectProgressController extends Controller
 
                 $draft->status = 'pending';
                 $draft->approval_level = $user && $user->is_approve ? 1 : 0;
+                $draft->submitted_by = $user?->id;
+                $draft->submitted_at = now();
                 $draft->save();
 
                 if ($createdNewDraft) {
