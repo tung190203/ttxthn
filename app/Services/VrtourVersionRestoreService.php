@@ -217,8 +217,8 @@ class VrtourVersionRestoreService
 
         foreach ($types as $type) {
             if ($type === 'location') {
-                $file    = 'location.js';
-                $content = json_encode(['location' => $project->location_in_tour, 'general' => $project->link]);
+                $project->syncLocationJs();
+                continue;
             } else {
                 [$class, $file] = self::SKIN_MODELS[$type];
                 $content = $class::where('vrtour_id', $project->id)->first()?->toJson() ?? 'null';

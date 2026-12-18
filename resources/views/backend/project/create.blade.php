@@ -234,8 +234,6 @@
                         </div>
                         <x-forms.input name="price" value="{{ old('price') ?: $project->price }}" label="Vốn đầu tư"
                             :messages="$errors->get('price')" />
-                        <x-forms.input name="link" value="{{ old('link') ?: $project->link }}" label="Link dự án"
-                            :messages="$errors->get('link')" />
                         <x-forms.upload name="location_image"
                             value="{{ old('location_image') ?: $project->location_image }}"
                             label="Ảnh sơ đồ liên kết dự án" type="image" :messages="$errors->get('location_image')" />
@@ -294,7 +292,7 @@
                                         <x-forms.input name="name[{{ $locale }}]" 
                                             value="{!! old('name.'.$locale) ?: $project->getTranslation('name', $locale, false) !!}" 
                                             label="Tên dự án ({{ $label }})" :required="$locale === $firstLocale"
-                                            onkeyup="changeNameToSlug('name[{{ $locale }}]', 'slug[{{ $locale }}]', false)" 
+                                            oninput="changeNameToSlug('name[{{ $locale }}]', 'slug[{{ $locale }}]', false)" 
                                             :messages="$errors->get('name.'.$locale)" />
                                             
                                         <x-forms.input

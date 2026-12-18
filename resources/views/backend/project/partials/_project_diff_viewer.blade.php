@@ -122,6 +122,28 @@
                     .replace(/'/g, '&#39;');
             }
 
+            function normalizeToPlainText(val) {
+                let str = String(val ?? '');
+                if (!str) return '';
+                if (/<[a-z\/][^>]*>|&[a-z0-9#]+;/i.test(str)) {
+                    str = str.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+                    str = str.replace(/<br\s*\/?>/gi, '\n');
+                    str = str.replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, '\n');
+                    str = str.replace(/<li\b[^>]*>/gi, '• ');
+                    str = str.replace(/<[^>]+>/g, '');
+                    const doc = new DOMParser().parseFromString(str, 'text/html');
+                    str = doc.documentElement.textContent || '';
+                }
+                return str
+                    .replace(/\u00A0/g, ' ')
+                    .replace(/\r\n|\r/g, '\n')
+                    .split('\n')
+                    .map(line => line.replace(/[ \t]+/g, ' ').trim())
+                    .join('\n')
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+            }
+
             function extractPathsFromRawText(rawText) {
                 if (!rawText) return [];
                 const match = rawText.match(/\/(uploads|storage)\/[^\s;"']+/gi);
@@ -191,8 +213,12 @@
 
                 let html = '';
                 allKeys.forEach(key => {
-                    const oldVal = String(parentData[key] ?? '');
-                    const newVal = String(draftData[key] ?? '');
+                    const oldRaw = String(parentData[key] ?? '');
+                    const newRaw = String(draftData[key] ?? '');
+                    if (oldRaw === newRaw) return;
+
+                    const oldVal = normalizeToPlainText(oldRaw);
+                    const newVal = normalizeToPlainText(newRaw);
                     if (oldVal === newVal) return;
 
                     let leftHtml = '';
@@ -217,8 +243,8 @@
                     }
 
                     const isImageField = /Ảnh/i.test(key);
-                    const oldExtra = isImageField ? (renderMainImage(oldVal) || renderImagesFromText(oldVal)) : renderFilesFromText(oldVal);
-                    const newExtra = isImageField ? (renderMainImage(newVal) || renderImagesFromText(newVal)) : renderFilesFromText(newVal);
+                    const oldExtra = isImageField ? (renderMainImage(oldRaw) || renderImagesFromText(oldRaw)) : renderFilesFromText(oldRaw);
+                    const newExtra = isImageField ? (renderMainImage(newRaw) || renderImagesFromText(newRaw)) : renderFilesFromText(newRaw);
 
                     html += `
                         <div class="diff-container">

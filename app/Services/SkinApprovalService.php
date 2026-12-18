@@ -276,11 +276,7 @@ class SkinApprovalService
         $project->fill($approval->payload);
         $project->save();
 
-        createFile('vrtour/' . $project->vrtour_code, 'location.js');
-        file_put_contents('vrtour/' . $project->vrtour_code . '/location.js', json_encode([
-            'location' => $project->location_in_tour,
-            'general'  => $project->link,
-        ]));
+        $project->syncLocationJs();
 
         return $this->change($approval->type, $approval->vrtour_id, $project, $before);
     }

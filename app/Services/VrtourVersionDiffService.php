@@ -474,12 +474,20 @@ class VrtourVersionDiffService
 
         $text = (string) $val;
 
-        if (in_array($field, self::HTML_FIELDS, true)) {
-            $text = preg_replace('#</(p|div|li|h[1-6])>#i', "\n", $text);
-            $text = preg_replace('#<br[^>]*>#i', "\n", $text);
+        if (
+            in_array($field, self::HTML_FIELDS, true)
+            || preg_match('/<[a-z\/][^>]*>|&[a-z0-9#]+;/i', $text)
+        ) {
+            $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $text);
+            $text = preg_replace('#<br\s*/?>#i', "\n", $text);
+            $text = preg_replace('#</(p|div|li|tr|h[1-6]|blockquote)>#i', "\n", $text);
+            $text = preg_replace('#<li\b[^>]*>#i', '• ', $text);
             $text = strip_tags($text);
             $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $text = str_replace("\xC2\xA0", ' ', $text);
+            $text = str_replace(["\xC2\xA0", "\r\n", "\r"], [' ', "\n", "\n"], $text);
+            $lines = array_map(fn($line) => preg_replace('/[ \t]+/', ' ', trim($line)), explode("\n", $text));
+            $text = implode("\n", $lines);
+            $text = preg_replace("/\n{3,}/", "\n\n", $text);
             $text = trim($text);
         }
 
