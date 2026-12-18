@@ -40,7 +40,13 @@ class DashboardController extends Controller
         // they can see the same reporting screen without receiving permissions
         // for any content or system-management module.
         if ($user->isSuperAdmin() || $user->hasPermission('dashboard')) {
-            $quantityProjects = Project::count() ?? 0;
+            $quantityProjects = Project::whereNull('parent_id')
+                ->where('is_draft', false)
+                ->where('status', 'approved')
+                ->where(function ($q) {
+                    $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
+                })
+                ->count() ?? 0;
             $quantityUser = Guest::count() ?? 0;
             $quantityPost = Post::count() ?? 0;
             $quantityInvestmentGuide = InvestmentGuide::count() ?? 0;
@@ -354,7 +360,14 @@ class DashboardController extends Controller
             $industryData = [];
             foreach ($industries as $industry) {
                 $industryLabels[] = $industry->getTranslation('name', app()->getLocale());
-                $count = Project::where('industry_number', $industry->id)->count();
+                $count = Project::where('industry_number', $industry->id)
+                    ->whereNull('parent_id')
+                    ->where('is_draft', false)
+                    ->where('status', 'approved')
+                    ->where(function ($q) {
+                        $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
+                    })
+                    ->count();
                 $industryData[] = $count;
             }
 

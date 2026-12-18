@@ -231,7 +231,10 @@ Route::localized(function () {
             Route::get('delete/{id}', [ProjectController::class, 'delete'])->name('backend_project_delete');
             Route::post('bulk_delete', [ProjectController::class, 'bulkDelete'])->name('backend_project_bulk_delete');
             Route::post('/approve/{project}', [ProjectController::class, 'approve'])->name('backend_project_approve');
+            Route::post('/bulk-approve', [ProjectController::class, 'bulkApprove'])->name('backend_project_bulk_approve');
             Route::post('/reject/{project}', [ProjectController::class, 'reject'])->name('backend_project_reject');
+            Route::post('/remove-from-map/{project}', [ProjectController::class, 'removeFromMap'])->name('backend_project_remove_from_map');
+            Route::post('/restore-to-map/{project}', [ProjectController::class, 'restoreToMap'])->name('backend_project_restore_to_map');
             Route::get('/{project}/versions', [ProjectController::class, 'versions'])->name('backend_project_versions');
             Route::get('/{project}/versions/{version}/diff', [ProjectController::class, 'versionDiff'])->name('backend_project_version_diff');
             Route::post('/{project}/versions/{version}/restore', [ProjectController::class, 'restoreVersion'])->name('backend_project_version_restore');

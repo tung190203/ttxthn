@@ -107,9 +107,9 @@
 
                         <x-forms.switch name="status" value="{{ $user->status ?? 1 }}" label="Trạng thái"
                                         :messages="$errors->get('status')"/>
-                        <x-forms.switch name="is_super_admin" value="{{ $user->is_super_admin ?? 1 }}" label="Is Super Admin"
+                        <x-forms.switch name="is_super_admin" value="{{ $user->is_super_admin ?? 0 }}" label="Is Super Admin"
                                         :messages="$errors->get('is_super_admin')"/>
-                        <x-forms.switch name="is_approve" value="{{ $user->is_approve ?? 1 }}" label="Is Approve"
+                        <x-forms.switch name="is_approve" value="{{ $user->is_approve ?? 0 }}" label="Is Approve"
                                         :messages="$errors->get('is_approve')"/>
 
                         <x-forms.input name="password" value="" label="Password"

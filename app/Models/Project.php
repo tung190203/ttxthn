@@ -50,6 +50,7 @@ class Project extends Model
         'description',
         'lat',
         'lng',
+        'marker_icon',
         'area',
         'unit',
         'type_number',
@@ -94,6 +95,10 @@ class Project extends Model
         'boundary',
         'railway_lines',
         'is_hidden',
+        'map_removed_reason',
+        'map_removed_by',
+        'map_removed_at',
+        'map_removal_history',
         'hide_vrtour',
         'hide_saban',
         'has_occupancy_rate',
@@ -156,6 +161,8 @@ class Project extends Model
         'submitted_at' => 'datetime',
         'rejected_at' => 'datetime',
         'revision_history' => 'array',
+        'map_removed_at' => 'datetime',
+        'map_removal_history' => 'array',
     ];
 
     /**
@@ -339,9 +346,25 @@ class Project extends Model
         return $this->belongsTo(User::class, 'submitted_by');
     }
 
+    public const MARKER_ICONS = [
+        ''              => 'Mặc định theo ngành/trạng thái',
+        'industrial'    => 'Khu / Cụm công nghiệp (Xanh dương)',
+        'hightech'      => 'Công nghệ cao / Đổi mới sáng tạo (Tím)',
+        'infrastructure'=> 'Hạ tầng giao thông / ĐSĐT (Cam)',
+        'urban'         => 'Đô thị / Bất động sản (Xanh lá)',
+        'commercial'    => 'Thương mại / Dịch vụ / Du lịch (Vàng)',
+        'agriculture'   => 'Nông nghiệp / Sinh thái (Xanh ngọc)',
+        'priority'      => 'Dự án trọng điểm (Đỏ)',
+    ];
+
     public function rejector()
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function mapRemover()
+    {
+        return $this->belongsTo(User::class, 'map_removed_by');
     }
 
     public function versions()
@@ -422,13 +445,44 @@ class Project extends Model
             return $query;
         }
 
-        $like = '%' . mb_strtolower($normalized) . '%';
+        $lower = mb_strtolower($normalized);
+        $like = '%' . $lower . '%';
         $col = $this->qualifyColumn('name');
+        $shortCol = $this->qualifyColumn('short_desc');
 
-        return $query->where(function ($q) use ($col, $like) {
+        // Tách câu tìm kiếm tự nhiên (VD: "dự án nhà ở xã hội ở Gia Lâm" -> ["nhà ở xã hội", "gia lâm"])
+        $cleaned = preg_replace('/(?<![\p{L}\d])(dự án|tìm kiếm|tìm|khu vực|thành phố hà nội|tp\.?\s*hà nội|hà nội)(?![\p{L}\d])/iu', ' ', $lower);
+        $cleaned = trim(preg_replace('/\s+/u', ' ', (string) $cleaned));
+        $segments = preg_split('/\s+(?:ở|tại|thuộc|khu vực|quận|huyện|xã|phường)\s+/iu', $cleaned) ?: [];
+        $segments = array_values(array_filter(array_map('trim', $segments), fn($s) => mb_strlen($s) >= 2));
+
+        return $query->where(function ($q) use ($col, $shortCol, $like, $segments) {
             $q->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.vi'))) LIKE ?", [$like])
                 ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.en'))) LIKE ?", [$like])
                 ->orWhereRaw("LOWER({$col}) LIKE ?", [$like]);
+
+            if (!empty($segments)) {
+                $q->orWhere(function ($naturalQ) use ($col, $shortCol, $segments) {
+                    foreach ($segments as $seg) {
+                        $segLike = '%' . $seg . '%';
+                        $naturalQ->where(function ($partQ) use ($col, $shortCol, $segLike) {
+                            $partQ->whereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.vi'))) LIKE ?", [$segLike])
+                                ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$col}, '$.en'))) LIKE ?", [$segLike])
+                                ->orWhereRaw("LOWER({$col}) LIKE ?", [$segLike])
+                                ->orWhereRaw("LOWER(JSON_UNQUOTE(JSON_EXTRACT({$shortCol}, '$.vi'))) LIKE ?", [$segLike])
+                                ->orWhereHas('districts', function ($dq) use ($segLike) {
+                                    $dq->whereRaw('LOWER(name) LIKE ?', [$segLike]);
+                                })
+                                ->orWhereHas('industry', function ($iq) use ($segLike) {
+                                    $iq->whereRaw('LOWER(name) LIKE ?', [$segLike]);
+                                })
+                                ->orWhereHas('type', function ($tq) use ($segLike) {
+                                    $tq->whereRaw('LOWER(name) LIKE ?', [$segLike]);
+                                });
+                        });
+                    }
+                });
+            }
         });
     }
 

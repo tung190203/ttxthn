@@ -30,10 +30,12 @@ class MapController extends Controller
             ($request->filled('invest_status') && $request->invest_status !== 'all') ||
             $request->filled('district');
 
+        $hasGeoFilter = $request->filled('geo_mode');
+
         if ($request->tab === 'project') {
             $query = Project::with(['type', 'industry', 'districts', 'progress.milestones']);
 
-            if (!$hasFilters) {
+            if (!$hasFilters && !$hasGeoFilter) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
             }
 
@@ -43,7 +45,9 @@ class MapController extends Controller
                 ->whereIn('industry_number', [6, 16]);
 
             if (!$hasFilters) {
-                $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
+                if (!$hasGeoFilter) {
+                    $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
+                }
             } else {
                 $projectIds = IndustrialProject::filterProjectIds($request);
 
@@ -62,6 +66,7 @@ class MapController extends Controller
         }
 
         $projects = $query->whereNull('parent_id')->where('status', 'approved')->get();
+        $projects = $this->applyGeoSearchFilter($projects, $request);
         $data = $this->returnData($projects);
         return response()->json($data);
     }
@@ -159,10 +164,12 @@ class MapController extends Controller
             ($request->filled('invest_status') && $request->invest_status !== 'all') ||
             $request->filled('district');
 
+        $hasGeoFilter = $request->filled('geo_mode');
+
         if ($tab === 'project') {
             $query = Project::with(['type', 'industry', 'districts']);
 
-            if (!$hasFilters && $request->filled(['minLat', 'maxLat', 'minLng', 'maxLng'])) {
+            if (!$hasFilters && !$hasGeoFilter && $request->filled(['minLat', 'maxLat', 'minLng', 'maxLng'])) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
             }
 
@@ -171,7 +178,7 @@ class MapController extends Controller
             $query = Project::with(['type', 'industry', 'districts', 'industrialProjects'])
                 ->whereIn('industry_number', [6, 16]);
 
-            if (!$hasFilters && $request->filled(['minLat', 'maxLat', 'minLng', 'maxLng'])) {
+            if (!$hasFilters && !$hasGeoFilter && $request->filled(['minLat', 'maxLat', 'minLng', 'maxLng'])) {
                 $query->inBounds($request->minLat, $request->maxLat, $request->minLng, $request->maxLng);
             } elseif ($hasFilters) {
                 $projectIds = IndustrialProject::filterProjectIds($request);
@@ -198,6 +205,7 @@ class MapController extends Controller
             ->whereNotNull('lng')
             ->get();
 
+        $projects = $this->applyGeoSearchFilter($projects, $request);
         $data = $this->returnData($projects);
         $timestamp = date('Ymd_His');
 
@@ -510,5 +518,100 @@ class MapController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Lọc danh sách dự án theo vùng Geo Search (bán kính hoặc khung chữ nhật / đa giác)
+     */
+    private function applyGeoSearchFilter($projects, Request $request)
+    {
+        $geoMode = $request->get('geo_mode');
+        if (empty($geoMode)) {
+            return $projects;
+        }
+
+        if ($geoMode === 'circle') {
+            $centerLat = $request->get('geo_lat');
+            $centerLng = $request->get('geo_lng');
+            $radius = (float) $request->get('geo_radius', 0);
+
+            if (!is_numeric($centerLat) || !is_numeric($centerLng) || $radius <= 0) {
+                return $projects;
+            }
+
+            $cLat = (float) $centerLat;
+            $cLng = (float) $centerLng;
+
+            return $projects->filter(function ($project) use ($cLat, $cLng, $radius) {
+                if (!is_numeric($project->lat) || !is_numeric($project->lng)) {
+                    return false;
+                }
+                $lat = (float) $project->lat;
+                $lng = (float) $project->lng;
+                if ($lat == 0.0 && $lng == 0.0) {
+                    return false;
+                }
+                return $this->haversineDistanceMeters($lat, $lng, $cLat, $cLng) <= $radius;
+            })->values();
+        }
+
+        if ($geoMode === 'polygon') {
+            $rawPolygon = $request->get('geo_polygon');
+            $points = is_string($rawPolygon) ? json_decode($rawPolygon, true) : $rawPolygon;
+
+            if (!is_array($points) || count($points) < 3) {
+                return $projects;
+            }
+
+            return $projects->filter(function ($project) use ($points) {
+                if (!is_numeric($project->lat) || !is_numeric($project->lng)) {
+                    return false;
+                }
+                $lat = (float) $project->lat;
+                $lng = (float) $project->lng;
+                if ($lat == 0.0 && $lng == 0.0) {
+                    return false;
+                }
+                return $this->pointInPolygon($lat, $lng, $points);
+            })->values();
+        }
+
+        return $projects;
+    }
+
+    private function haversineDistanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return $earthRadius * $c;
+    }
+
+    private function pointInPolygon(float $lat, float $lng, array $polygon): bool
+    {
+        $inside = false;
+        $count = count($polygon);
+
+        for ($i = 0, $j = $count - 1; $i < $count; $j = $i++) {
+            $xi = (float) ($polygon[$i][0] ?? 0);
+            $yi = (float) ($polygon[$i][1] ?? 0);
+            $xj = (float) ($polygon[$j][0] ?? 0);
+            $yj = (float) ($polygon[$j][1] ?? 0);
+
+            $intersect = (($yi > $lng) !== ($yj > $lng))
+                && ($lat < ($xj - $xi) * ($lng - $yi) / (($yj - $yi) ?: 1e-12) + $xi);
+
+            if ($intersect) {
+                $inside = !$inside;
+            }
+        }
+
+        return $inside;
     }
 }

@@ -70,36 +70,54 @@ class MapLayerService
                 }
             }
 
-            // 2. Chạy internal sub-request (tránh timeout trên php artisan serve single-thread)
-            try {
-                $subRequest = Request::create($fullPath, 'GET');
-                $subResponse = app()->handle($subRequest);
+            // 2. Xử lý trực tiếp các endpoint nội bộ của MapLayerApiController (tránh app()->handle() làm lỗi session/request hiện tại)
+            $normalizedPath = '/' . ltrim(parse_url($fullPath, PHP_URL_PATH) ?: '', '/');
+            $internalRoutes = [
+                '/api/layers/data/boundary' => 'getBoundaryGeoJson',
+                '/vn/api/layers/data/boundary' => 'getBoundaryGeoJson',
+                '/en/api/layers/data/boundary' => 'getBoundaryGeoJson',
+                '/api/layers/data/railway' => 'getRailwayGeoJson',
+                '/vn/api/layers/data/railway' => 'getRailwayGeoJson',
+                '/en/api/layers/data/railway' => 'getRailwayGeoJson',
+            ];
 
-                if ($subResponse->getStatusCode() === 200) {
-                    $data = json_decode($subResponse->getContent(), true);
-                    $count = 0;
-                    if (isset($data['type']) && $data['type'] === 'FeatureCollection' && isset($data['features'])) {
-                        $count = count($data['features']);
-                    } elseif (is_array($data)) {
-                        $count = count($data);
+            if (isset($internalRoutes[$normalizedPath])) {
+                try {
+                    $ctrl = app(\App\Http\Controllers\Api\MapLayerApiController::class);
+                    $method = $internalRoutes[$normalizedPath];
+                    $subResponse = $ctrl->{$method}();
+                    $statusCode = method_exists($subResponse, 'getStatusCode') ? $subResponse->getStatusCode() : 200;
+
+                    if ($statusCode === 200) {
+                        $content = method_exists($subResponse, 'getContent') ? $subResponse->getContent() : '';
+                        $data = json_decode($content, true);
+                        $count = 0;
+                        if (isset($data['type']) && $data['type'] === 'FeatureCollection' && isset($data['features'])) {
+                            $count = count($data['features']);
+                        } elseif (is_array($data)) {
+                            $count = count($data);
+                        }
+
+                        return [
+                            'success' => true,
+                            'code' => 200,
+                            'count' => $count,
+                            'feature_count' => $count,
+                            'message' => "Kết nối thành công! Đã lấy được {$count} đối tượng không gian (features)."
+                        ];
                     }
-
-                    return [
-                        'success' => true,
-                        'code' => 200,
-                        'count' => $count,
-                        'feature_count' => $count,
-                        'message' => "Kết nối thành công! Đã lấy được {$count} đối tượng không gian (features)."
-                    ];
-                } else {
+                } catch (\Throwable $e) {
                     return [
                         'success' => false,
-                        'code' => $subResponse->getStatusCode(),
-                        'message' => "Không kết nối được tới nguồn dữ liệu nội bộ. Mã lỗi: {$subResponse->getStatusCode()}."
+                        'code' => 500,
+                        'message' => 'Lỗi xử lý nguồn dữ liệu nội bộ: ' . $e->getMessage()
                     ];
                 }
-            } catch (\Exception $e) {
-                // Tiếp tục thử bằng HTTP nếu sub-request có lỗi
+            }
+
+            // Nếu là URL nội bộ khác, chuyển sang URL tuyệt đối để kiểm tra qua HTTP
+            if (str_starts_with($url, '/')) {
+                $url = url($fullPath);
             }
         }
 
