@@ -53,6 +53,10 @@
                             </span>
                         @endcan
                         @if ($project->exists)
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#projectVersionHistoryModal">
+                                <i class="fas fa-history" aria-hidden="true"></i> Lịch sử phiên bản
+                                <span id="projectVersionCountBadge" class="badge badge-secondary ml-1 {{ ($versionsCount ?? 0) > 0 ? '' : 'd-none' }}">{{ $versionsCount ?? 0 }}</span>
+                            </button>
                             @can('project/add')
                                 <x-forms.button-url title="Thêm mới" class="btn-info" icon="fa fa-plus"
                                     url="{{ route('backend_project_create') }}" />
@@ -65,7 +69,7 @@
                                 (auth('web')->user()->is_super_admin || auth('web')->user()->is_approve) &&
                                 $project->status === 'pending'
                             )
-                                @include('backend.partials._diff_viewer')
+                                @include('backend.project.partials._project_diff_viewer')
 
                                 <button type="button" class="btn btn-sm fw-bold btn-success" data-toggle="modal" data-target="#approveModal-{{ $project->id }}">
                                     <i class="fa fa-check" aria-hidden="true"></i> Duyệt
@@ -109,6 +113,52 @@
                         @endif
                         </div>
                     </div>
+
+                    @if($project->exists && ($project->is_draft || $project->status === 'pending' || (!empty($peerDrafts) && $peerDrafts->count() > 1)))
+                        @php
+                            $currentSubmitterName = optional($project->submitter)->name ?: optional($project->submitter)->email;
+                            $currentSubmittedAt = ($project->submitted_at ?? $project->updated_at)?->format('H:i d/m/Y');
+                        @endphp
+                        <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap mb-3 py-2 px-3" style="gap: 10px;">
+                            <div class="small">
+                                @if($project->is_draft || $project->status === 'pending')
+                                    <span class="mr-3">
+                                        <i class="fas fa-user-edit text-primary mr-1"></i>
+                                        <strong>Đề xuất bởi:</strong>
+                                        {{ $currentSubmitterName ?: 'Không xác định' }}
+                                        @if($currentSubmittedAt)
+                                            <span class="text-muted">lúc {{ $currentSubmittedAt }}</span>
+                                        @endif
+                                    </span>
+                                    <span>
+                                        <i class="fas fa-tasks text-warning mr-1"></i>
+                                        @if($project->approval_level < ($project->max_approval ?: 2))
+                                            Chờ duyệt cấp {{ $project->approval_level + 1 }}/{{ $project->max_approval ?: 2 }}
+                                        @else
+                                            Đã duyệt
+                                        @endif
+                                    </span>
+                                @endif
+                            </div>
+                            @if(!empty($peerDrafts) && $peerDrafts->count() > 1)
+                                <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                                    <span class="small font-weight-bold text-warning">
+                                        <i class="fas fa-users mr-1"></i>{{ $peerDrafts->count() }} người cùng chỉnh sửa:
+                                    </span>
+                                    @foreach($peerDrafts as $pd)
+                                        @php
+                                            $pdName = optional($pd->submitter)->name ?: (optional($pd->submitter)->email ?: 'User #' . $pd->id);
+                                            $pdTime = ($pd->submitted_at ?? $pd->updated_at)?->format('H:i d/m/Y');
+                                        @endphp
+                                        <a href="{{ route('backend_project_edit', $pd->id) }}"
+                                           class="btn btn-xs {{ $pd->id === $project->id ? 'btn-primary' : 'btn-outline-primary' }}">
+                                            {{ $pdName }}@if($pdTime) ({{ $pdTime }})@endif
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             </div>
             @if($project->exists && \Illuminate\Support\Facades\Gate::allows('project/edit', $project))
@@ -345,6 +395,8 @@
         </div>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     </section>
+
+    @include('backend.project.partials._version_history_modal')
 
     <script>
         function convertToSlug(text) {

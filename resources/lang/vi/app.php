@@ -57,7 +57,7 @@ return [
     'name_project' => 'Tên lô đất',
     'lot' => 'Lô',
     'rental_price' => 'Giá thuê',
-    'search_project' => 'Tìm kiếm tên,lô đất,diện tích,chức năng....',
+    'search_project' => 'Tìm kiếm dự án thu hút đầu tư',
     'industrial_products' => 'Sản phẩm khu, cụm công nghiệp',
     'investment_portfolio' => 'Danh mục đầu tư',
     'all' => 'Tất cả',

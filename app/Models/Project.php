@@ -79,6 +79,8 @@ class Project extends Model
         'max_approval',
         'is_draft',
         'parent_id',
+        'submitted_by',
+        'submitted_at',
         'vrtour_code',
         'status',
         'view_num',
@@ -144,6 +146,7 @@ class Project extends Model
         'hide_saban' => 'boolean',
         'has_occupancy_rate' => 'boolean',
         'occupancy_rate' => 'float',
+        'submitted_at' => 'datetime',
     ];
 
     public function getUnitTypeTextAttribute()
@@ -215,7 +218,33 @@ class Project extends Model
 
     public function draft()
     {
-        return $this->hasOne(Project::class, 'parent_id')->where('is_draft', true);
+        return $this->hasOne(Project::class, 'parent_id')
+            ->where('is_draft', true)
+            ->latest('updated_at');
+    }
+
+    public function drafts()
+    {
+        $query = $this->hasMany(Project::class, 'parent_id')
+            ->where('is_draft', true)
+            ->where('status', '!=', 'rejected');
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'submitted_at')) {
+            $query->orderByDesc('submitted_at');
+        }
+
+        return $query->orderByDesc('updated_at');
+    }
+
+    public function submitter()
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function versions()
+    {
+        return $this->hasMany(ProjectVersion::class, 'project_id')
+            ->orderByDesc('version_number');
     }
 
     public function parent()

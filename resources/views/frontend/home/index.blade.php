@@ -3404,6 +3404,72 @@ function buildRailwayLegend() {
     });
 }
 
+function enableRailwayOverlay() {
+    if (typeof railwayOverlayGroup === 'undefined' || !map) return;
+    if (Object.keys(railwayPolylines).length === 0 && typeof renderRailwayLayers === 'function') {
+        renderRailwayLayers();
+    }
+    if (!map.hasLayer(railwayOverlayGroup)) {
+        map.addLayer(railwayOverlayGroup);
+    }
+    window.isRailwayLayerActive = true;
+    showRailwayLegend();
+    if (typeof syncLayerControlCheckboxes === 'function') {
+        syncLayerControlCheckboxes();
+    }
+}
+
+function findMatchingRailwayLine(searchTerm) {
+    if (typeof railways === 'undefined' || !railways) return null;
+    const raw = String(searchTerm || '').trim();
+    if (!raw) return null;
+
+    const normalized = removeDiacritics(raw).toLowerCase().replace(/,/g, '.').trim();
+    const railwayNames = Object.keys(railways);
+
+    // 1. Khớp trực tiếp theo tên tuyến (vd: "ĐSĐT số 1", "dsdt so 2a")
+    const directMatch = railwayNames.find(name => removeDiacritics(name).toLowerCase() === normalized);
+    if (directMatch) return directMatch;
+
+    // 2. Khớp theo từ khóa tuyến đường sắt đô thị + số tuyến (vd: "tuyến 1", "tuyen 2a", "đường sắt 1", "metro 3", "đsđt 5")
+    const match = normalized.match(/(?:tuyen\s+)?(?:duong\s*sat(?:\s*do\s*thi)?|dsdt|metro|urban\s*railway|line|tuyen)\s*(?:so\s*)?(\d+)\s*([a-z])?(?![a-z0-9])/i);
+    if (!match) return null;
+
+    const targetKey = `${match[1]}${match[2] || ''}`.toUpperCase();
+
+    return railwayNames.find(name => {
+        const exactKey = getRailwayExactLineKey(name);
+        return exactKey && exactKey.toUpperCase() === targetKey;
+    }) || railwayNames.find(name => {
+        const mainKey = getRailwayLineKey(name);
+        return mainKey && mainKey.toUpperCase() === targetKey;
+    }) || null;
+}
+
+function focusRailwayLineByName(railwayName) {
+    if (!railwayName || typeof railways === 'undefined' || !railways[railwayName]) return false;
+
+    enableRailwayOverlay();
+
+    activeRailwayName = railwayName;
+    updateRailwayStyles();
+    if (typeof renderRailwayStations === 'function') {
+        renderRailwayStations(railwayName, railways[railwayName]);
+    }
+    if (typeof renderRailwayDepots === 'function') {
+        renderRailwayDepots(railwayName);
+    }
+
+    const targetPoly = railwayPolylines[railwayName];
+    if (targetPoly) {
+        map.fitBounds(targetPoly.getBounds(), { padding: [50, 50] });
+        showRailwayProjectPopup(railwayName, getRailwayPopupLatLng(targetPoly), targetPoly.getBounds());
+        return true;
+    }
+
+    return false;
+}
+
 function showRailwayLegend() {
     const legend = document.getElementById('railway-legend');
     if (legend) {
@@ -5520,6 +5586,15 @@ function applyFiltersWithBounds() {
     const selectedType = $('#typeFilter').val();
     const industryFilter = $('#industryFilter').val();
 
+    // Khi tìm kiếm tuyến đường sắt đô thị (vd: "tuyến 1", "ĐSĐT số 2A", "metro 3"...), tự bật bản đồ đường sắt và trỏ đến tuyến đó
+    if (activeTab === 'project' && !triggeredByMap && searchTerm) {
+        const matchedRailway = findMatchingRailwayLine(searchTerm);
+        if (matchedRailway) {
+            focusRailwayLineByName(matchedRailway);
+            return;
+        }
+    }
+
     if (activeTab === 'industrial') {
         const hasFilters = [
             selectedDistrict,
@@ -5910,13 +5985,13 @@ function showTab(tab) {
     $('#industrialTabContent').hide();
 
     if (tab === 'project') {
-        resetMap();
         $('#projectTab').addClass('active');
         $('#projectTabContent').show();
-    } else {
         resetMap();
+    } else {
         $('#industrialTab').addClass('active');
         $('#industrialTabContent').show();
+        resetMap();
     }
 }
 window.showTab = showTab;
