@@ -371,6 +371,8 @@ class HomeController extends Controller
 
         $availableLocales = config('app.available_locales', ['vi', 'en']);
         $project = Project::with(['type', 'industry', 'districts', 'plan', 'progress.milestones.items'])
+            ->where('is_draft', false)
+            ->where('status', 'approved')
             ->where(function ($query) use ($slug, $locate, $availableLocales) {
                 $query->where("slug->{$locate}", $slug);
                 foreach ($availableLocales as $loc) {
@@ -383,6 +385,7 @@ class HomeController extends Controller
         if (!$project) {
             if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'old_slugs')) {
                 $redirectProject = Project::where('is_draft', false)
+                    ->where('status', 'approved')
                     ->whereJsonContains('old_slugs', $slug)
                     ->first();
                 if ($redirectProject) {
@@ -469,7 +472,11 @@ class HomeController extends Controller
         $backUrl = url()->previous();
         $backLabel = resolve_ref_label($request->get('ref'));
 
-        if (rtrim($backUrl, '/') === rtrim(url('/'), '/')) {
+        if (
+            rtrim($backUrl, '/') === rtrim(url('/'), '/')
+            || str_contains((string) $backUrl, '/backend')
+            || empty($backLabel)
+        ) {
             $backUrl = null;
             $backLabel = null;
         }

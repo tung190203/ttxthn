@@ -68,15 +68,27 @@ class LoginRequest extends FormRequest
             if ($guest) {
                 $guest->increment('failed_login_attempts');
                 if ($guest->failed_login_attempts >= 5) {
+                    $lockReason = 'Tự động khóa: Nhập sai mật khẩu liên tiếp từ 5 lần trở lên';
                     $guest->update([
                         'status' => 'locked',
                         'locked_until' => now()->addDays(7),
+                        'locked_reason' => $lockReason,
                     ]);
 
-                    $this->sendAlertToAdmin($guest, 'Nhập sai mật khẩu liên tiếp từ 5 lần trở lên');
+                    \App\Models\AuditLog::create([
+                        'user_id'    => null,
+                        'action'     => 'auto_lock',
+                        'model_type' => \App\Models\Guest::class,
+                        'model_id'   => $guest->id,
+                        'changes'    => ['status' => 'locked', 'reason' => $lockReason],
+                        'ip_address' => $this->ip(),
+                        'user_agent' => $this->userAgent(),
+                    ]);
+
+                    $this->sendAlertToAdmin($guest, $lockReason);
 
                     throw ValidationException::withMessages([
-                        'email' => 'Tài khoản tạm khóa do phát hiện đăng nhập bất thường. Liên hệ quản trị viên.',
+                        'email' => 'Tài khoản tạm khóa 7 ngày do nhập sai mật khẩu liên tiếp 5 lần. Vui lòng liên hệ quản trị viên.',
                     ]);
                 }
             }
@@ -109,15 +121,27 @@ class LoginRequest extends FormRequest
         // Check strange IP
         $currentIp = $this->ip();
         if ($guest->last_login_ip && $guest->last_login_ip !== $currentIp) {
+            $lockReason = "Tự động khóa: Phát hiện đăng nhập từ địa chỉ IP lạ ({$currentIp}, IP trước đó: {$guest->last_login_ip})";
             $guest->update([
                 'status' => 'locked',
                 'locked_until' => now()->addDays(7),
+                'locked_reason' => $lockReason,
             ]);
 
-            $this->sendAlertToAdmin($guest, "Phát hiện đăng nhập từ địa chỉ IP lạ: {$currentIp} (Địa chỉ IP trước đó: {$guest->last_login_ip})");
+            \App\Models\AuditLog::create([
+                'user_id'    => null,
+                'action'     => 'auto_lock',
+                'model_type' => \App\Models\Guest::class,
+                'model_id'   => $guest->id,
+                'changes'    => ['status' => 'locked', 'reason' => $lockReason],
+                'ip_address' => $currentIp,
+                'user_agent' => $this->userAgent(),
+            ]);
+
+            $this->sendAlertToAdmin($guest, $lockReason);
 
             throw ValidationException::withMessages([
-                'email' => 'Tài khoản tạm khóa do phát hiện đăng nhập bất thường. Liên hệ quản trị viên.',
+                'email' => 'Tài khoản tạm khóa do phát hiện đăng nhập từ địa chỉ IP lạ. Liên hệ quản trị viên để mở khóa.',
             ]);
         }
 

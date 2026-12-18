@@ -229,6 +229,13 @@ class ProjectController extends Controller
         $selected_railway_lines = $this->normalizeRailwayLineSelection($project->railway_lines ?? [], $option_railway_lines);
         $railway_industry_number = Project::RAILWAY_INDUSTRY_NUMBER;
         $option_invest_statuses = Project::makeListInvestmentStatuses($project->is_invest ?? 0);
+        $option_map_layers = \Illuminate\Support\Facades\Schema::hasTable('map_layers')
+            ? \App\Models\MapLayer::ordered()->pluck('name', 'id')->toArray()
+            : [];
+        $selected_map_layers = ($project->exists && \Illuminate\Support\Facades\Schema::hasTable('project_map_layer'))
+            ? $project->mapLayers()->pluck('map_layers.id')->toArray()
+            : [];
+        $marker_icons = Project::MARKER_ICONS;
 
         $parentData = [];
         $draftData = [];
@@ -296,6 +303,9 @@ class ProjectController extends Controller
             'selected_railway_lines',
             'railway_industry_number',
             'option_invest_statuses',
+            'option_map_layers',
+            'selected_map_layers',
+            'marker_icons',
             'parentData',
             'draftData',
             'peerDrafts',
@@ -470,8 +480,12 @@ class ProjectController extends Controller
         $validationRules = array_merge($validationRules, [
             'banner_image' => 'nullable|max:2048',
             'detail_image' => 'nullable|max:2048',
-            'lat' => 'nullable|numeric',
-            'lng' => 'nullable|numeric',
+            'lat' => 'nullable|numeric|between:-90,90',
+            'lng' => 'nullable|numeric|between:-180,180',
+            'marker_icon' => 'nullable|string|max:255',
+            'map_removed_reason' => 'nullable|string|max:2000',
+            'map_layers' => 'nullable|array',
+            'map_layers.*' => 'integer|exists:map_layers,id',
             'boundary' => 'nullable|string',
             'railway_lines' => 'nullable',
             'area' => 'nullable|numeric|min:0',
@@ -649,6 +663,9 @@ class ProjectController extends Controller
                 if ($request->filled('districts')) {
                     $project->districts()->sync($request->input('districts'));
                 }
+                if (\Illuminate\Support\Facades\Schema::hasTable('project_map_layer')) {
+                    $project->mapLayers()->sync($request->input('map_layers', []));
+                }
 
                 if ($project->status === 'approved') {
                     $this->writeDocumentFile($project);
@@ -678,8 +695,33 @@ class ProjectController extends Controller
                     $previousNames = $mainProject->getTranslations('name');
                     $previousSlugs = $mainProject->getTranslations('slug');
 
+                    $wasHiddenBefore = (bool) $mainProject->is_hidden;
+                    $nowHidden = (bool) ($validated['is_hidden'] ?? false);
+                    if (!$wasHiddenBefore && $nowHidden && trim((string) $request->input('map_removed_reason', '')) === '') {
+                        return redirect()->back()->withInput()->withErrors([
+                            'map_removed_reason' => 'Vui lòng nhập lý do khi ẩn / gỡ dự án khỏi bản đồ.',
+                        ]);
+                    }
+
                     // Merge dữ liệu đơn ngữ
                     $mainProject->fill($validated);
+                    if ($wasHiddenBefore !== $nowHidden && \Illuminate\Support\Facades\Schema::hasColumn('projects', 'map_removal_history')) {
+                        $reason = trim((string) $request->input('map_removed_reason', ''));
+                        $history = is_array($mainProject->map_removal_history) ? $mainProject->map_removal_history : [];
+                        array_unshift($history, [
+                            'action'  => $nowHidden ? 'removed' : 'restored',
+                            'reason'  => $nowHidden ? ($reason ?: 'Ẩn dự án khỏi bản đồ') : 'Hiển thị lại dự án trên bản đồ công khai',
+                            'by'      => $user->id,
+                            'by_name' => $user->name ?: $user->email,
+                            'at'      => now()->format('H:i d/m/Y'),
+                        ]);
+                        $mainProject->map_removal_history = array_slice($history, 0, 30);
+                        if ($nowHidden) {
+                            $mainProject->map_removed_reason = $reason;
+                            $mainProject->map_removed_by = $user->id;
+                            $mainProject->map_removed_at = now();
+                        }
+                    }
                     $mainProject->legal_file = $validated['files_images'];
                     $mainProject->legal_access_levels = $validated['files_access_levels'] ?? null;
 
@@ -734,6 +776,9 @@ class ProjectController extends Controller
                         $mainProject->districts()->sync($validated['districts']);
                     } else {
                         $mainProject->districts()->detach();
+                    }
+                    if (\Illuminate\Support\Facades\Schema::hasTable('project_map_layer')) {
+                        $mainProject->mapLayers()->sync($request->input('map_layers', []));
                     }
 
                     // Nếu đang thao tác trên 1 bản nháp cụ thể, chỉ gộp/xoá bản nháp đó (giữ nguyên bản nháp của user khác nếu có)
@@ -831,6 +876,9 @@ class ProjectController extends Controller
                         } else {
                             $draft->districts()->detach();
                         }
+                        if (\Illuminate\Support\Facades\Schema::hasTable('project_map_layer')) {
+                            $draft->mapLayers()->sync($request->input('map_layers', []));
+                        }
 
                         $this->addProjectToScope($user, $draft->id);
 
@@ -893,6 +941,9 @@ class ProjectController extends Controller
                             $project->districts()->sync($request->input('districts'));
                         } else {
                             $project->districts()->detach();
+                        }
+                        if (\Illuminate\Support\Facades\Schema::hasTable('project_map_layer')) {
+                            $project->mapLayers()->sync($request->input('map_layers', []));
                         }
 
                         if (Gate::allows('project/add')) {
@@ -1127,6 +1178,9 @@ class ProjectController extends Controller
                 );
             }
         } elseif ($user->is_approve) {
+            if ($project->submitted_by && (int) $project->submitted_by === (int) $user->id) {
+                return redirect()->back()->withErrors(['error' => 'Bạn không thể tự duyệt dự án do chính mình đề xuất.']);
+            }
             if ($project->approval_level < 1) {
                 $project->approval_level = 1;
                 if ($project->status !== 'pending_delete') {
@@ -1218,6 +1272,101 @@ class ProjectController extends Controller
         return redirect()
             ->route('backend_project', ['tab' => 'rejected'])
             ->with('success', 'Đã gửi yêu cầu chỉnh sửa về cho người soạn thảo.');
+    }
+
+    public function bulkApprove(Request $request)
+    {
+        $user = auth('web')->user();
+        if (!($user->is_super_admin || $user->is_approve)) {
+            abort(403, 'Bạn không có quyền phê duyệt hàng loạt dự án.');
+        }
+
+        $ids = array_values(array_filter(array_map('intval', (array) $request->input('ids', []))));
+        if (empty($ids)) {
+            return redirect()->back()->withErrors(['error' => 'Vui lòng chọn ít nhất một dự án chờ duyệt.']);
+        }
+
+        $approvedCount = 0;
+        $targets = Project::whereIn('id', $ids)->whereIn('status', ['pending', 'pending_delete'])->get();
+        foreach ($targets as $item) {
+            try {
+                $subReq = Request::create(route('backend_project_approve', $item->id), 'POST');
+                $subReq->setUserResolver(fn() => $user);
+                $this->approve($subReq, $item);
+                $approvedCount++;
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Bulk approve project #{$item->id} failed: " . $e->getMessage());
+            }
+        }
+
+        return redirect()
+            ->route('backend_project', ['tab' => 'pending'])
+            ->with('success', "Đã phê duyệt hàng loạt {$approvedCount} dự án thành công.");
+    }
+
+    public function removeFromMap(Request $request, Project $project)
+    {
+        if (!Gate::allows('project/edit', $project)) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
+
+        $validated = $request->validate([
+            'map_removed_reason' => 'required|string|min:3|max:2000',
+        ], [
+            'map_removed_reason.required' => 'Vui lòng nhập lý do gỡ dự án khỏi bản đồ.',
+            'map_removed_reason.min'      => 'Lý do gỡ cần tối thiểu 3 ký tự.',
+        ]);
+
+        $user = auth('web')->user();
+        $reason = trim($validated['map_removed_reason']);
+
+        $project->is_hidden = 1;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'map_removed_reason')) {
+            $project->map_removed_reason = $reason;
+            $project->map_removed_by = $user->id;
+            $project->map_removed_at = now();
+
+            $history = is_array($project->map_removal_history) ? $project->map_removal_history : [];
+            array_unshift($history, [
+                'action'  => 'removed',
+                'reason'  => $reason,
+                'by'      => $user->id,
+                'by_name' => $user->name ?: $user->email,
+                'at'      => now()->format('H:i d/m/Y'),
+            ]);
+            $project->map_removal_history = array_slice($history, 0, 30);
+        }
+        $project->save();
+
+        return redirect()
+            ->route('backend_project_edit', $project->id)
+            ->with('success', 'Đã gỡ dự án khỏi bản đồ công khai và lưu lịch sử gỡ.');
+    }
+
+    public function restoreToMap(Project $project)
+    {
+        if (!Gate::allows('project/edit', $project)) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
+
+        $user = auth('web')->user();
+        $project->is_hidden = 0;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'map_removal_history')) {
+            $history = is_array($project->map_removal_history) ? $project->map_removal_history : [];
+            array_unshift($history, [
+                'action'  => 'restored',
+                'reason'  => 'Hiển thị lại dự án trên bản đồ công khai',
+                'by'      => $user->id,
+                'by_name' => $user->name ?: $user->email,
+                'at'      => now()->format('H:i d/m/Y'),
+            ]);
+            $project->map_removal_history = array_slice($history, 0, 30);
+        }
+        $project->save();
+
+        return redirect()
+            ->route('backend_project_edit', $project->id)
+            ->with('success', 'Đã hiển thị lại dự án lên bản đồ công khai.');
     }
 
     /**

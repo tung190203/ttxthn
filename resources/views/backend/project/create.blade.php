@@ -319,6 +319,43 @@
                             </div>
                         </div>
 
+                        {{-- Map Picker & Preview (Module A2) --}}
+                        <div class="form-group row">
+                            <label class="col-lg-3 col-form-label font-weight-bold">
+                                Chọn &amp; xem trước vị trí trên bản đồ
+                            </label>
+                            <div class="col-lg-9">
+                                <div id="projectMapPicker" style="height: 300px; border-radius: 6px; border: 1px solid #ced4da; z-index: 1;"></div>
+                                <small class="form-text text-muted mt-1">
+                                    <i class="fas fa-map-marker-alt text-danger mr-1"></i>
+                                    Nhấp lên bản đồ hoặc kéo ghim để tự động điền tọa độ <strong>Lat / Lng</strong> (cũng dùng làm bản đồ xem trước khi phê duyệt).
+                                </small>
+                            </div>
+                        </div>
+
+                        <div class="form-group row">
+                            <label class="col-lg-3 col-form-label font-weight-bold" for="marker_icon">
+                                Icon đánh dấu bản đồ
+                            </label>
+                            <div class="col-lg-9">
+                                <select name="marker_icon" id="marker_icon" class="form-control">
+                                    @foreach(($marker_icons ?? \App\Models\Project::MARKER_ICONS) as $iconKey => $iconLabel)
+                                        <option value="{{ $iconKey }}" {{ old('marker_icon', $project->marker_icon) === $iconKey ? 'selected' : '' }}>
+                                            {{ $iconLabel }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        @if(!empty($option_map_layers))
+                            <x-forms.select-multiple name="map_layers" label="Lớp bản đồ (Map Layers)"
+                                :options="$option_map_layers"
+                                :selected="old('map_layers', $selected_map_layers ?? [])"
+                                :messages="$errors->get('map_layers')"
+                                help="Gán dự án vào một hoặc nhiều lớp bản đồ chuyên đề trong danh mục Map Layer" />
+                        @endif
+
                         <x-forms.textarea name="boundary" value="{{ old('boundary') ?: $project->boundary }}" label="Tọa độ boundary dự án (khoanh vùng, tuỳ chọn) JSON: [[lat,lng], [lat,lng],...]"
                             :messages="$errors->get('boundary')" />
                         
@@ -360,8 +397,45 @@
                             :messages="$errors->get('is_pinned')" />
                         <x-forms.input name="pin_order" value="{{ old('pin_order') ?: $project->pin_order }}"
                             label="Thứ tự ghim dự án" :messages="$errors->get('pin_order')" />
-                        <x-forms.switch name="is_hidden" label="Ẩn dự án" value="{{ $project->is_hidden ?? 0 }}"
+                        <x-forms.switch name="is_hidden" label="Ẩn dự án" value="{{ old('is_hidden', $project->is_hidden ?? 0) ? 1 : 0 }}"
                             :messages="$errors->get('is_hidden')" help="Nếu bật, dự án sẽ không hiển thị trên bản đồ và danh sách ngoài trang chủ" />
+                        <div id="mapRemovedReasonWrap" class="form-group row" style="display: {{ old('is_hidden', $project->is_hidden ?? 0) ? 'flex' : 'none' }};">
+                            <label class="col-lg-3 col-form-label font-weight-bold" for="map_removed_reason">
+                                Lý do ẩn / gỡ khỏi bản đồ <span class="text-danger">*</span>
+                            </label>
+                            <div class="col-lg-9">
+                                <textarea name="map_removed_reason" id="map_removed_reason" rows="3"
+                                    class="form-control @error('map_removed_reason') is-invalid @enderror"
+                                    placeholder="Nhập lý do ẩn / gỡ dự án khỏi bản đồ công khai...">{{ old('map_removed_reason', $project->map_removed_reason) }}</textarea>
+                                @error('map_removed_reason')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                        @if($project->exists && !empty($project->map_removal_history) && is_array($project->map_removal_history))
+                            <div class="form-group row">
+                                <div class="col-lg-3"></div>
+                                <div class="col-lg-9">
+                                    <a class="small" data-toggle="collapse" href="#mapRemovalHistoryBox" role="button">
+                                        <i class="fas fa-history mr-1"></i> Lịch sử ẩn / hiện trên bản đồ ({{ count($project->map_removal_history) }})
+                                    </a>
+                                    <div class="collapse mt-2" id="mapRemovalHistoryBox">
+                                        <div class="border rounded bg-light p-2 small">
+                                            @foreach($project->map_removal_history as $h)
+                                                <div class="pb-1 mb-1 border-bottom">
+                                                    <span class="badge {{ ($h['action'] ?? '') === 'removed' ? 'badge-danger' : 'badge-success' }}">
+                                                        {{ ($h['action'] ?? '') === 'removed' ? 'Ẩn / gỡ khỏi bản đồ' : 'Hiển thị lại' }}
+                                                    </span>
+                                                    <strong>{{ $h['by_name'] ?? 'Admin' }}</strong>
+                                                    <span class="text-muted">({{ $h['at'] ?? '' }})</span>:
+                                                    {{ $h['reason'] ?? '' }}
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                         <x-forms.input name="link_vrtour" value="{{ old('link_vrtour') ?: $project->link_vrtour }}"
                             label="Link vrtour dự án" :messages="$errors->get('link_vrtour')" />
                             <div class="row mb-4">
@@ -711,5 +785,198 @@
         a.download = 'qr-vr-tour.png';
         a.click();
     }
+    </script>
+
+    @if($project->exists)
+        <form id="restoreToMapForm" method="POST" action="{{ route('backend_project_restore_to_map', $project->id) }}" class="d-none">
+            @csrf
+        </form>
+
+        <div class="modal fade" id="deleteProjectConfirmModal" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title font-weight-bold">
+                            <i class="fas fa-exclamation-triangle mr-1"></i> Xác nhận xóa dự án
+                        </h5>
+                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">
+                            Bạn có chắc chắn muốn xóa dự án: <strong id="deleteProjectNameText" class="text-danger">{{ $project->name }}</strong>?
+                        </p>
+                        <p class="small text-muted mb-0">
+                            Thao tác này không thể hoàn tác. Vui lòng kiểm tra kỹ trước khi xác nhận.
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Hủy</button>
+                        <a href="{{ route('backend_project_delete', $project->id) }}" id="confirmDeleteProjectBtn" class="btn btn-danger btn-sm font-weight-bold">
+                            <i class="fas fa-trash mr-1"></i> Xác nhận xóa
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="removeFromMapModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('backend_project_remove_from_map', $project->id) }}">
+                        @csrf
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title"><i class="fas fa-ban mr-1"></i> Gỡ dự án khỏi bản đồ công khai</h5>
+                            <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-2">Dự án: <strong>{{ $project->name }}</strong></p>
+                            <div class="form-group mb-0">
+                                <label class="font-weight-bold">Lý do gỡ khỏi bản đồ <span class="text-danger">*</span></label>
+                                <textarea name="map_removed_reason" rows="4" class="form-control" required minlength="3" maxlength="2000" placeholder="Nhập lý do gỡ dự án khỏi bản đồ công khai...">{{ old('map_removed_reason') }}</textarea>
+                                <small class="form-text text-muted">Hệ thống sẽ lưu lại lịch sử gỡ (người thực hiện, thời gian, lý do).</small>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Huỷ</button>
+                            <button type="submit" class="btn btn-danger btn-sm fw-bold">Xác nhận gỡ khỏi bản đồ</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Leaflet Map Picker & Preview (Module A2) --}}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const pickerEl = document.getElementById('projectMapPicker');
+            if (!pickerEl || typeof L === 'undefined') return;
+
+            const latInput = document.querySelector('input[name="lat"]');
+            const lngInput = document.querySelector('input[name="lng"]');
+            const boundaryInput = document.querySelector('textarea[name="boundary"]');
+
+            const initLat = parseFloat(latInput && latInput.value) || 21.0285;
+            const initLng = parseFloat(lngInput && lngInput.value) || 105.8542;
+            const hasInitCoord = !!(latInput && latInput.value && lngInput && lngInput.value);
+
+            const hanoiBounds = L.latLngBounds([20.4, 104.9], [21.7, 106.4]);
+
+            // Đồng bộ đúng các API tile & lớp bản đồ nền với bản đồ FE
+            const satelliteLayer = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxNativeZoom: 18,
+                    maxZoom: 21,
+                    bounds: hanoiBounds,
+                    noWrap: true
+                }
+            );
+            const standardLayer = L.tileLayer(
+                'https://api.maptiler.com/maps/outdoor-v2/{z}/{x}/{y}.png?key={{ config('services.maptiler.key') }}', {
+                    maxNativeZoom: 19,
+                    maxZoom: 21,
+                    bounds: hanoiBounds,
+                    noWrap: true,
+                    updateWhenIdle: true,
+                    updateWhenZooming: false,
+                    keepBuffer: 3
+                }
+            );
+            const topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                maxNativeZoom: 17,
+                maxZoom: 21,
+                bounds: hanoiBounds,
+                noWrap: true
+            });
+
+            const pickerMap = L.map('projectMapPicker', {
+                center: [initLat, initLng],
+                zoom: hasInitCoord ? 14 : 11,
+                layers: [satelliteLayer],
+                maxBounds: hanoiBounds,
+                attributionControl: false
+            });
+
+            L.control.layers({
+                "{{ __('app.satellite_map') }}": satelliteLayer,
+                "{{ __('app.standard_map') }}": standardLayer,
+                "{{ __('app.topo_map') }}": topoLayer
+            }).addTo(pickerMap);
+
+            let marker = null;
+            function setMarker(lat, lng, updateInputs = true) {
+                if (marker) {
+                    marker.setLatLng([lat, lng]);
+                } else {
+                    marker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+                    marker.on('dragend', function (ev) {
+                        const pos = ev.target.getLatLng();
+                        if (latInput) latInput.value = pos.lat.toFixed(6);
+                        if (lngInput) lngInput.value = pos.lng.toFixed(6);
+                    });
+                }
+                if (updateInputs) {
+                    if (latInput) latInput.value = Number(lat).toFixed(6);
+                    if (lngInput) lngInput.value = Number(lng).toFixed(6);
+                }
+            }
+
+            if (hasInitCoord) {
+                setMarker(initLat, initLng, false);
+            }
+
+            if (boundaryInput && boundaryInput.value.trim()) {
+                try {
+                    const coords = JSON.parse(boundaryInput.value.trim());
+                    if (Array.isArray(coords) && coords.length >= 3) {
+                        const poly = L.polygon(coords, { color: '#2563eb', fillOpacity: 0.18 }).addTo(pickerMap);
+                        pickerMap.fitBounds(poly.getBounds(), { padding: [20, 20] });
+                    }
+                } catch (e) {}
+            }
+
+            pickerMap.on('click', function (e) {
+                setMarker(e.latlng.lat, e.latlng.lng, true);
+            });
+
+            [latInput, lngInput].forEach(inp => {
+                if (!inp) return;
+                inp.addEventListener('change', function () {
+                    const la = parseFloat(latInput.value);
+                    const ln = parseFloat(lngInput.value);
+                    if (!isNaN(la) && !isNaN(ln) && la >= -90 && la <= 90 && ln >= -180 && ln <= 180) {
+                        setMarker(la, ln, false);
+                        pickerMap.setView([la, ln], Math.max(pickerMap.getZoom(), 14));
+                    }
+                });
+            });
+
+            // Tự hiện ô Lý do ẩn / gỡ khỏi bản đồ khi bật công tắc Ẩn dự án
+            const isHiddenInput = document.querySelector('input[name="is_hidden"]');
+            const reasonWrap = document.getElementById('mapRemovedReasonWrap');
+            if (isHiddenInput && reasonWrap) {
+                const syncHiddenReason = () => {
+                    const checked = isHiddenInput.type === 'checkbox' ? isHiddenInput.checked : (isHiddenInput.value == '1');
+                    reasonWrap.style.display = checked ? 'flex' : 'none';
+                };
+                isHiddenInput.addEventListener('change', syncHiddenReason);
+                if (typeof $ !== 'undefined') {
+                    $(isHiddenInput).on('switchChange.bootstrapSwitch change', syncHiddenReason);
+                }
+            }
+
+            // Xác nhận bằng modal riêng khi bấm nút Xóa dự án (C4)
+            document.querySelectorAll('a[href*="/backend/project/delete/"]').forEach(function (link) {
+                if (link.id === 'confirmDeleteProjectBtn') return;
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    $('#deleteProjectConfirmModal').modal('show');
+                });
+            });
+        });
     </script>
 @endsection

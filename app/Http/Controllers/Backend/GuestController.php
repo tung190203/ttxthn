@@ -234,8 +234,12 @@ class GuestController extends Controller
         }
 
         $guest->update([
-            'status'      => 'active',
-            'locked_until' => null,
+            'status'                => 'active',
+            'email_verified_at'     => $guest->email_verified_at ?? now(),
+            'verification_token'    => null,
+            'locked_until'          => null,
+            'locked_reason'         => null,
+            'failed_login_attempts' => 0,
         ]);
 
         // Gửi email sau khi đã trả response để nút duyệt phản hồi tức thì
@@ -365,6 +369,7 @@ class GuestController extends Controller
             'locked_until'           => null,
             'locked_reason'          => null,
             'failed_login_attempts'  => 0,
+            'last_login_ip'          => null,
         ]);
 
         \App\Models\AuditLog::create([

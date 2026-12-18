@@ -238,7 +238,8 @@ class DataGrid
         if ($delete) {
             $route = data_get($delete, 'route', '');
             $link = route($route, $value->id);
-            $html .= "<a class='btn btn-danger btn-sm' href=\"$link\" title='Xóa'>
+            $itemName = e((string) ($value->name ?? $value->title ?? ('#' . $value->id)));
+            $html .= "<a class='btn btn-danger btn-sm js-datagrid-delete' href=\"$link\" data-delete-name=\"{$itemName}\" title='Xóa'>
                 <i class='fas fa-trash'></i>
             </a>";
         }

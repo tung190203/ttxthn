@@ -825,6 +825,44 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                                 <i class="fas fa-download me-1 mr-1"></i> Tải về
                             </span>
                         </a>
+
+                        <!-- Xuất ảnh bản đồ PNG -->
+                        <a href="#" id="btnExportMapPng" class="export-option-card">
+                            <div class="d-flex align-items-center" style="display: flex; align-items: center; min-width: 0;">
+                                <div class="export-icon">
+                                    <i class="fas fa-image"></i>
+                                </div>
+                                <div style="min-width: 0;">
+                                    <div class="d-flex align-items-center" style="display: flex; align-items: center; gap: 6px;">
+                                        <strong style="font-size: 13.5px; color: #0f172a; font-weight: 600;">Chụp ảnh bản đồ PNG</strong>
+                                        <span class="badge" style="font-size: 10.5px; background: #dcfce7; color: #166534; font-weight: 500; padding: 2px 6px; border-radius: 4px;">.png</span>
+                                    </div>
+                                    <span class="text-muted" style="font-size: 12px; display: block; line-height: 1.4; margin-top: 2px;">Ảnh bản đồ hiện tại kèm Logo đơn vị, thang đo, mũi tên hướng Bắc &amp; ngày xuất</span>
+                                </div>
+                            </div>
+                            <span class="btn btn-sm px-3 ms-2" style="font-size: 12px; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; white-space: nowrap;">
+                                <i class="fas fa-camera me-1 mr-1"></i> Chụp ảnh
+                            </span>
+                        </a>
+
+                        <!-- Xuất bản đồ PDF -->
+                        <a href="#" id="btnExportMapPdf" class="export-option-card">
+                            <div class="d-flex align-items-center" style="display: flex; align-items: center; min-width: 0;">
+                                <div class="export-icon">
+                                    <i class="fas fa-file-pdf"></i>
+                                </div>
+                                <div style="min-width: 0;">
+                                    <div class="d-flex align-items-center" style="display: flex; align-items: center; gap: 6px;">
+                                        <strong style="font-size: 13.5px; color: #0f172a; font-weight: 600;">Xuất bản đồ PDF (A4 ngang)</strong>
+                                        <span class="badge" style="font-size: 10.5px; background: #fee2e2; color: #991b1b; font-weight: 500; padding: 2px 6px; border-radius: 4px;">.pdf</span>
+                                    </div>
+                                    <span class="text-muted" style="font-size: 12px; display: block; line-height: 1.4; margin-top: 2px;">Tài liệu PDF in ấn kèm Logo, thang đo, hướng Bắc, ngày xuất &amp; bộ lọc hiện tại</span>
+                                </div>
+                            </div>
+                            <span class="btn btn-sm px-3 ms-2" style="font-size: 12px; font-weight: 600; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; white-space: nowrap;">
+                                <i class="fas fa-file-pdf me-1 mr-1"></i> Xuất PDF
+                            </span>
+                        </a>
                     </div>
                 </div>
                 <div class="modal-footer py-2 px-4 bg-light d-flex justify-content-between align-items-center" style="border-top: 1px solid #e2e8f0;">
@@ -4154,12 +4192,12 @@ window.addEventListener('resize', () => {
         currentLocation.setPosition(newPosition);
     }
     shareControl.setPosition(newPosition);
-    exportControl.setPosition(newPosition);
+    // exportControl.setPosition(newPosition); // Ẩn nút export trên bản đồ theo yêu cầu khách
     fullScreenControl.setPosition(newPosition);
 
     resetControl.remove();
     shareControl.remove();
-    exportControl.remove();
+    // exportControl.remove();
     currentLocation.remove();
     fullScreenControl.remove();
 
@@ -4169,14 +4207,14 @@ window.addEventListener('resize', () => {
         if (!isUserOutsideHanoi) {
             currentLocation.addTo(map);
         }
-        // // exportControl.addTo(map); // Tạm ẩn nút xuất dữ liệu trên bản đồ // Tạm ẩn nút xuất dữ liệu
+        // exportControl.addTo(map);
         shareControl.addTo(map);
         resetControl.addTo(map);
     } else {
         // Muốn A -> B -> C trên web
         resetControl.addTo(map);
         shareControl.addTo(map);
-        // // exportControl.addTo(map); // Tạm ẩn nút xuất dữ liệu trên bản đồ // Tạm ẩn nút xuất dữ liệu
+        // exportControl.addTo(map);
         if (!isUserOutsideHanoi) {
             currentLocation.addTo(map);
         }
@@ -4524,7 +4562,310 @@ exportControl.onAdd = function(map) {
     return btn;
 };
 
-// exportControl.addTo(map); // Tạm ẩn nút xuất dữ liệu trên bản đồ
+// Ẩn nút xuất dữ liệu trên bản đồ theo yêu cầu khách
+// exportControl.addTo(map);
+
+// MODULE A4: GEO SEARCH (VẼ VÙNG ĐA GIÁC / CHỮ NHẬT / TÌM THEO BÁN KÍNH)
+window.activeGeoSearch = null;
+(function initGeoSearchTool() {
+    let geoPanel = null;
+    let drawMode = null;
+    let geoLayerGroup = L.layerGroup().addTo(map);
+    let tempPoints = [];
+    let tempMarkers = [];
+    let tempPreviewLayer = null;
+
+    const geoSearchControl = L.control({ position: window.innerWidth <= 1024 ? 'topright' : 'bottomright' });
+    geoSearchControl.onAdd = function() {
+        const btn = L.DomUtil.create('button', 'leaflet-bar leaflet-control leaflet-control-custom');
+        btn.innerHTML = '<i class="fas fa-draw-polygon"></i>';
+        btn.title = 'Geo Search: Tìm kiếm theo vùng / bán kính';
+        btn.id = 'mapGeoSearchBtn';
+        btn.setAttribute('type', 'button');
+        btn.setAttribute('aria-label', 'Geo Search');
+        btn.style.backgroundColor = 'white';
+        btn.style.width = '48px';
+        btn.style.height = '48px';
+        btn.style.cursor = 'pointer';
+        btn.style.fontSize = '18px';
+        btn.style.lineHeight = '30px';
+        btn.style.textAlign = 'center';
+        btn.style.margin = '10px';
+        btn.style.marginBottom = '0';
+        btn.style.borderRadius = '4px';
+
+        L.DomEvent.disableClickPropagation(btn);
+        L.DomEvent.disableScrollPropagation(btn);
+
+        const toggleGeoPanel = function(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (!geoPanel) return;
+            const isHidden = geoPanel.style.display === 'none' || !geoPanel.style.display;
+            if (isHidden) {
+                const rect = btn.getBoundingClientRect();
+                const panelW = 300;
+                const leftPos = Math.max(12, rect.left - panelW - 12);
+                geoPanel.style.left = leftPos + 'px';
+                if (window.innerWidth <= 1024) {
+                    geoPanel.style.top = Math.max(70, rect.top) + 'px';
+                    geoPanel.style.bottom = 'auto';
+                } else {
+                    geoPanel.style.top = 'auto';
+                    geoPanel.style.bottom = '20px';
+                }
+                geoPanel.style.display = 'block';
+            } else {
+                geoPanel.style.display = 'none';
+                setDrawMode(null);
+            }
+        };
+
+        L.DomEvent.on(btn, 'click', toggleGeoPanel);
+        return btn;
+    };
+    geoSearchControl.addTo(map);
+
+    geoPanel = document.createElement('div');
+    geoPanel.id = 'geoSearchPanel';
+    geoPanel.style.cssText = 'display:none; position:fixed; width:300px; max-height:calc(100vh - 96px); overflow-y:auto; background:#fff; border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,0.22); border:1px solid #cbd5e1; padding:12px; z-index:100020; font-size:13px; color:#1e293b;';
+    geoPanel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">
+            <strong style="font-size:13.5px;color:#0f172a;"><i class="fas fa-draw-polygon text-primary mr-1"></i> Geo Search (Tìm theo vùng)</strong>
+            <button type="button" id="geoClosePanelBtn" style="border:none;background:none;font-size:18px;line-height:1;cursor:pointer;color:#64748b;">&times;</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="btn btn-sm btn-outline-primary flex-fill text-left" id="geoModeCircleBtn" style="font-size:12px;">
+                    <i class="far fa-circle mr-1"></i> Theo bán kính
+                </button>
+                <select id="geoRadiusSelect" class="form-control form-control-sm" style="width:92px;font-size:12px;">
+                    <option value="1000">1 km</option>
+                    <option value="3000">3 km</option>
+                    <option value="5000" selected>5 km</option>
+                    <option value="10000">10 km</option>
+                    <option value="20000">20 km</option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary text-left" id="geoModeRectBtn" style="font-size:12px;">
+                <i class="far fa-square mr-1"></i> Vẽ khung chữ nhật (2 điểm)
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary text-left" id="geoModePolyBtn" style="font-size:12px;">
+                <i class="fas fa-draw-polygon mr-1"></i> Vẽ vùng đa giác (click nhiều điểm)
+            </button>
+            <button type="button" class="btn btn-sm btn-success" id="geoFinishPolyBtn" style="display:none;font-size:12px;">
+                <i class="fas fa-check mr-1"></i> Hoàn tất vẽ đa giác
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="geoClearBtn" style="display:none;font-size:12px;">
+                <i class="fas fa-trash-alt mr-1"></i> Xóa vùng tìm kiếm
+            </button>
+        </div>
+        <div id="geoSearchHint" style="margin-top:8px;font-size:11.5px;color:#475569;line-height:1.4;background:#f8fafc;padding:6px 8px;border-radius:6px;">
+            Chọn chế độ vẽ rồi nhấp lên bản đồ để lọc dự án trong vùng.
+        </div>
+        <div id="geoSearchResults" style="display:none;margin-top:8px;max-height:190px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;background:#fff;"></div>
+    `;
+    document.body.appendChild(geoPanel);
+
+    let activeGeoLabel = '';
+    let activeGeoProjects = [];
+
+    function escapeGeoHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    window.updateGeoSearchResults = function(projects) {
+        const listEl = document.getElementById('geoSearchResults');
+        if (!window.activeGeoSearch) {
+            if (listEl) {
+                listEl.style.display = 'none';
+                listEl.innerHTML = '';
+            }
+            activeGeoProjects = [];
+            return;
+        }
+
+        activeGeoProjects = Array.isArray(projects) ? projects : [];
+        const count = activeGeoProjects.length;
+        setHint(`<span style="color:#16a34a;font-weight:600;">✓ Đang lọc: ${escapeGeoHtml(activeGeoLabel)}</span> — <b>${count} dự án</b>`);
+
+        if (!listEl) return;
+        listEl.style.display = 'block';
+        if (count === 0) {
+            listEl.innerHTML = '<div style="padding:10px;font-size:12px;color:#64748b;text-align:center;">Không có dự án nào nằm trong vùng đã vẽ.</div>';
+            return;
+        }
+
+        listEl.innerHTML = activeGeoProjects.map((p, idx) => {
+            const district = Array.isArray(p.districts) && p.districts.length ? p.districts.join(', ') : '';
+            const meta = [p.industry_name, district].filter(Boolean).join(' • ');
+            return `
+                <div class="geo-result-item" data-idx="${idx}" style="padding:7px 9px;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#fff'">
+                    <div style="font-weight:600;font-size:12px;color:#0f172a;line-height:1.35;">${escapeGeoHtml(p.name)}</div>
+                    ${meta ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeGeoHtml(meta)}</div>` : ''}
+                </div>
+            `;
+        }).join('');
+    };
+
+    $(document).on('click', '#geoSearchResults .geo-result-item', function() {
+        const idx = Number($(this).attr('data-idx'));
+        const item = activeGeoProjects[idx];
+        if (!item) return;
+        if (typeof window.portalFlyToProject === 'function') {
+            window.portalFlyToProject({ ...item, url: item.link });
+        } else if (item.lat && item.lng) {
+            map.flyTo([parseFloat(item.lat), parseFloat(item.lng)], 16);
+        }
+    });
+
+    function setHint(msg) {
+        const el = document.getElementById('geoSearchHint');
+        if (el) el.innerHTML = msg;
+    }
+
+    function resetTempDraw() {
+        tempPoints = [];
+        tempMarkers.forEach(m => map.removeLayer(m));
+        tempMarkers = [];
+        if (tempPreviewLayer) {
+            map.removeLayer(tempPreviewLayer);
+            tempPreviewLayer = null;
+        }
+        const finBtn = document.getElementById('geoFinishPolyBtn');
+        if (finBtn) finBtn.style.display = 'none';
+    }
+
+    function setDrawMode(mode) {
+        resetTempDraw();
+        drawMode = mode;
+        const mapEl = document.getElementById('map');
+        if (mapEl) mapEl.style.cursor = mode ? 'crosshair' : '';
+        ['geoModeCircleBtn', 'geoModeRectBtn', 'geoModePolyBtn'].forEach(id => {
+            const b = document.getElementById(id);
+            if (!b) return;
+            b.classList.remove('btn-primary', 'text-white');
+            b.classList.add('btn-outline-primary');
+        });
+        if (mode === 'circle') {
+            const b = document.getElementById('geoModeCircleBtn');
+            if (b) { b.classList.remove('btn-outline-primary'); b.classList.add('btn-primary', 'text-white'); }
+            setHint('Nhấp vào <b>1 điểm tâm</b> trên bản đồ để lọc dự án trong bán kính đã chọn.');
+        } else if (mode === 'rectangle') {
+            const b = document.getElementById('geoModeRectBtn');
+            if (b) { b.classList.remove('btn-outline-primary'); b.classList.add('btn-primary', 'text-white'); }
+            setHint('Nhấp <b>góc thứ 1</b> rồi nhấp <b>góc đối diện</b> để tạo khung tìm kiếm.');
+        } else if (mode === 'polygon') {
+            const b = document.getElementById('geoModePolyBtn');
+            if (b) { b.classList.remove('btn-outline-primary'); b.classList.add('btn-primary', 'text-white'); }
+            setHint('Nhấp các đỉnh trên bản đồ (≥3 điểm) rồi bấm <b>Hoàn tất vẽ đa giác</b>.');
+        }
+    }
+
+    function applyGeoShape(shapeObj, leafletLayer, label) {
+        geoLayerGroup.clearLayers();
+        leafletLayer.addTo(geoLayerGroup);
+        window.activeGeoSearch = shapeObj;
+        activeGeoLabel = label;
+        setDrawMode(null);
+        const clearBtn = document.getElementById('geoClearBtn');
+        if (clearBtn) clearBtn.style.display = 'block';
+        const mainBtn = document.getElementById('mapGeoSearchBtn');
+        if (mainBtn) { mainBtn.style.backgroundColor = '#2563eb'; mainBtn.style.color = '#fff'; }
+        setHint(`<span style="color:#16a34a;font-weight:600;">✓ Đang lọc: ${label}...</span>`);
+        if (typeof applyFiltersWithBounds === 'function') applyFiltersWithBounds();
+    }
+
+    window.clearGeoSearch = function() {
+        resetTempDraw();
+        setDrawMode(null);
+        geoLayerGroup.clearLayers();
+        window.activeGeoSearch = null;
+        activeGeoLabel = '';
+        activeGeoProjects = [];
+        const listEl = document.getElementById('geoSearchResults');
+        if (listEl) { listEl.style.display = 'none'; listEl.innerHTML = ''; }
+        const clearBtn = document.getElementById('geoClearBtn');
+        if (clearBtn) clearBtn.style.display = 'none';
+        const mainBtn = document.getElementById('mapGeoSearchBtn');
+        if (mainBtn) { mainBtn.style.backgroundColor = '#fff'; mainBtn.style.color = ''; }
+        setHint('Chọn chế độ vẽ rồi nhấp lên bản đồ để lọc dự án trong vùng.');
+        if (typeof applyFiltersWithBounds === 'function') applyFiltersWithBounds();
+    };
+
+    $(document).on('click', '#geoClosePanelBtn', function() {
+        if (geoPanel) geoPanel.style.display = 'none';
+        setDrawMode(null);
+    });
+    $(document).on('click', '#geoModeCircleBtn', function() { setDrawMode('circle'); });
+    $(document).on('click', '#geoModeRectBtn', function() { setDrawMode('rectangle'); });
+    $(document).on('click', '#geoModePolyBtn', function() { setDrawMode('polygon'); });
+    $(document).on('click', '#geoClearBtn', function() { window.clearGeoSearch(); });
+    $(document).on('change', '#geoRadiusSelect', function() {
+        if (window.activeGeoSearch && window.activeGeoSearch.mode === 'circle') {
+            const r = Number(this.value) || 5000;
+            const c = L.circle([window.activeGeoSearch.lat, window.activeGeoSearch.lng], {
+                radius: r, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.16, weight: 2
+            });
+            applyGeoShape({ mode: 'circle', lat: window.activeGeoSearch.lat, lng: window.activeGeoSearch.lng, radius: r }, c, `Bán kính ${(r/1000).toFixed(1)} km`);
+        }
+    });
+    $(document).on('click', '#geoFinishPolyBtn', function() {
+        if (tempPoints.length < 3) return;
+        const pts = tempPoints.slice();
+        const poly = L.polygon(pts, { color: '#facc15', fillColor: '#38bdf8', fillOpacity: 0.25, weight: 3, interactive: false });
+        resetTempDraw();
+        applyGeoShape({ mode: 'polygon', points: pts }, poly, `Vùng đa giác (${pts.length} đỉnh)`);
+    });
+
+    // Bắt sự kiện ở capture phase trên container bản đồ để không bị bất kỳ lớp phủ/marker nào chặn khi đang vẽ
+    map.getContainer().addEventListener('click', function(ev) {
+        if (!drawMode) return;
+        if (ev.target && (ev.target.closest('.leaflet-control') || ev.target.closest('#geoSearchPanel'))) {
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        const latlng = map.mouseEventToLatLng(ev);
+        if (!latlng) return;
+        const lat = Number(latlng.lat.toFixed(6));
+        const lng = Number(latlng.lng.toFixed(6));
+
+        if (drawMode === 'circle') {
+            const radius = Number((document.getElementById('geoRadiusSelect') || {}).value) || 5000;
+            const circle = L.circle([lat, lng], {
+                radius: radius, color: '#facc15', fillColor: '#38bdf8', fillOpacity: 0.25, weight: 3, interactive: false
+            });
+            applyGeoShape({ mode: 'circle', lat, lng, radius }, circle, `Bán kính ${(radius/1000).toFixed(1)} km`);
+        } else if (drawMode === 'rectangle') {
+            tempPoints.push([lat, lng]);
+            tempMarkers.push(L.circleMarker([lat, lng], { radius: 7, color: '#0f172a', fillColor: '#facc15', fillOpacity: 1, weight: 2, interactive: false }).addTo(map));
+            if (tempPoints.length === 2) {
+                const [[lat1, lng1], [lat2, lng2]] = tempPoints;
+                const rectPts = [
+                    [lat1, lng1],
+                    [lat1, lng2],
+                    [lat2, lng2],
+                    [lat2, lng1]
+                ];
+                const rect = L.polygon(rectPts, { color: '#facc15', fillColor: '#38bdf8', fillOpacity: 0.25, weight: 3, interactive: false });
+                resetTempDraw();
+                applyGeoShape({ mode: 'polygon', points: rectPts }, rect, 'Khung chữ nhật');
+            }
+        } else if (drawMode === 'polygon') {
+            tempPoints.push([lat, lng]);
+            tempMarkers.push(L.circleMarker([lat, lng], { radius: 7, color: '#0f172a', fillColor: '#facc15', fillOpacity: 1, weight: 2, interactive: false }).addTo(map));
+            if (tempPreviewLayer) map.removeLayer(tempPreviewLayer);
+            if (tempPoints.length >= 2) {
+                tempPreviewLayer = L.polyline(tempPoints, { color: '#facc15', dashArray: '6,6', weight: 3, interactive: false }).addTo(map);
+            }
+            const finBtn = document.getElementById('geoFinishPolyBtn');
+            if (finBtn && tempPoints.length >= 3) finBtn.style.display = 'block';
+            setHint(`Đã chấm <b>${tempPoints.length} đỉnh</b>.${tempPoints.length >= 3 ? ' Bấm <b>Hoàn tất vẽ đa giác</b> để lọc.' : ' Chấm thêm ít nhất ' + (3 - tempPoints.length) + ' đỉnh nữa.'}`);
+        }
+    }, true);
+})();
 
 function resetMap() {
     resetProjectTab();
@@ -4861,7 +5202,8 @@ function restoreLayersAndFilterState() {
     }
 
     // --- C. Khôi phục Bộ lọc tìm kiếm từ URL ---
-    if (hasSharedParams) {
+    const hasAnySharedFilter = hasSharedParams || urlParams.has('search') || urlParams.has('district') || urlParams.has('industry') || urlParams.has('type') || urlParams.has('price');
+    if (hasAnySharedFilter) {
         const sharedSearch = urlParams.get('search');
         const sharedDistrict = urlParams.get('district');
         const sharedIndustry = urlParams.get('industry');
@@ -4873,13 +5215,13 @@ function restoreLayersAndFilterState() {
             const industrialTabBtn = document.querySelector('a[href="#industrialTabContent"]') || document.getElementById('tab-industrial-btn');
             if (industrialTabBtn) industrialTabBtn.click();
 
-            if (sharedSearch) $('#searchInputSp').val(sharedSearch);
+            if (sharedSearch) $('#searchInputSp').val(sharedSearch).trigger('input');
             if (sharedDistrict) $('#districtFilterSp').val(sharedDistrict);
             if (sharedPrice) {
                 $('#priceRangeSp').val(sharedPrice).trigger('input');
             }
         } else {
-            if (sharedSearch) $('#searchInput').val(sharedSearch);
+            if (sharedSearch) $('#searchInput').val(sharedSearch).trigger('input');
             if (sharedDistrict) $('#districtFilter').val(sharedDistrict);
             if (sharedIndustry) $('#industryFilter').val(sharedIndustry);
             if (sharedType) $('#typeFilter').val(sharedType);
@@ -4889,9 +5231,15 @@ function restoreLayersAndFilterState() {
         }
 
         setTimeout(() => {
-            isMapTriggered = true;
+            if (sharedSearch) {
+                $('#searchInput').val(sharedSearch);
+                $('#searchInputSp').val(sharedSearch);
+            }
+            isMapTriggered = false;
             if (typeof applyFiltersWithBounds === 'function') {
                 applyFiltersWithBounds();
+            } else if (typeof fetchProjects === 'function') {
+                fetchProjects(false);
             }
         }, 500);
     }
@@ -5090,6 +5438,16 @@ function openExportModal() {
         if (industry && industry !== 'all') params.set('industry', industry);
         if (price && parseInt(price) > 0) params.set('price', price);
         if (type && type !== 'all') params.set('type', type);
+        if (window.activeGeoSearch) {
+            params.set('geo_mode', window.activeGeoSearch.mode);
+            if (window.activeGeoSearch.mode === 'circle') {
+                params.set('geo_lat', window.activeGeoSearch.lat);
+                params.set('geo_lng', window.activeGeoSearch.lng);
+                params.set('geo_radius', window.activeGeoSearch.radius);
+            } else if (window.activeGeoSearch.mode === 'polygon') {
+                params.set('geo_polygon', JSON.stringify(window.activeGeoSearch.points));
+            }
+        }
 
         // Lấy toạ độ bounds hiện tại của bản đồ nếu đang zoom vào khu vực cụ thể
         if (typeof map !== 'undefined' && map) {
@@ -5154,6 +5512,187 @@ $(document).on('click', '#btnDownloadGeoJson, #btnDownloadCsv, #btnDownloadKml',
             }
         } catch(e){}
     }, 1000);
+});
+
+// MODULE A5: CHỤP & XUẤT ẢNH BẢN ĐỒ PNG / PDF (KÈM LOGO, THANG ĐO, HƯỚNG BẮC, NGÀY XUẤT)
+function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+    });
+}
+
+async function exportMapSnapshot(format) {
+    try {
+        const modalEl = document.getElementById('exportMapModal');
+        if (modalEl) {
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            } else if (typeof $ !== 'undefined' && $.fn.modal) {
+                $('#exportMapModal').modal('hide');
+            }
+        }
+
+        if (typeof showMapToast === 'function') {
+            showMapToast(`Đang kết xuất bản đồ (${format.toUpperCase()})...`, 'info');
+        }
+
+        if (typeof html2canvas === 'undefined') {
+            await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+        }
+        if (format === 'pdf' && typeof window.jspdf === 'undefined') {
+            await loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        }
+
+        const mapEl = document.getElementById('map');
+        const mapCanvas = await html2canvas(mapEl, {
+            useCORS: true,
+            allowTaint: false,
+            scale: 1.5,
+            backgroundColor: '#eef2f6',
+            ignoreElements: (el) => el.classList && (el.classList.contains('leaflet-control-container') || el.id === 'geoSearchPanel')
+        });
+
+        const headerH = 72;
+        const footerH = 38;
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = mapCanvas.width;
+        outCanvas.height = mapCanvas.height + headerH + footerH;
+        const ctx = outCanvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.fillStyle = '#0f2d5e';
+        ctx.fillRect(0, 0, outCanvas.width, headerH);
+
+        let titleX = 24;
+        try {
+            const logoImg = await new Promise((res, rej) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => res(img);
+                img.onerror = rej;
+                img.src = '/images/logo.png';
+            });
+            const lh = 46;
+            const lw = (logoImg.width / logoImg.height) * lh;
+            ctx.drawImage(logoImg, 20, (headerH - lh) / 2, lw, lh);
+            titleX = 32 + lw;
+        } catch (e) {}
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText('BẢN ĐỒ SỐ DỰ ÁN THU HÚT ĐẦU TƯ THÀNH PHỐ HÀ NỘI', titleX, 34);
+        ctx.font = '13px Arial, sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(`Trung tâm Xúc tiến Đầu tư và Hỗ trợ Doanh nghiệp Hà Nội  |  Ngày xuất: ${dateStr}`, titleX, 56);
+
+        ctx.drawImage(mapCanvas, 0, headerH);
+
+        const nx = outCanvas.width - 54;
+        const ny = headerH + 54;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(nx, ny, 28, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fill();
+        ctx.strokeStyle = '#0f2d5e';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(nx, ny - 20);
+        ctx.lineTo(nx + 9, ny + 8);
+        ctx.lineTo(nx, ny + 2);
+        ctx.lineTo(nx - 9, ny + 8);
+        ctx.closePath();
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.fillStyle = '#0f2d5e';
+        ctx.font = 'bold 13px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', nx, ny + 22);
+        ctx.restore();
+
+        let scaleText = '1 km';
+        let scalePx = 120;
+        if (typeof map !== 'undefined' && map) {
+            const centerLat = map.getCenter().lat;
+            const metersPerPx = (156543.03392 * Math.cos(centerLat * Math.PI / 180)) / Math.pow(2, map.getZoom());
+            const rawMeters = metersPerPx * 100;
+            const niceSteps = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+            const nice = niceSteps.find(s => s >= rawMeters) || 50000;
+            scalePx = Math.max(60, Math.min(220, Math.round((nice / metersPerPx) * 1.5)));
+            scaleText = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
+        }
+        const sx = 24;
+        const sy = headerH + mapCanvas.height - 34;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillRect(sx - 8, sy - 22, scalePx + 16, 36);
+        ctx.strokeStyle = '#0f2d5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, sy + 7);
+        ctx.lineTo(sx + scalePx, sy + 7);
+        ctx.lineTo(sx + scalePx, sy);
+        ctx.stroke();
+        ctx.fillStyle = '#0f2d5e';
+        ctx.font = 'bold 13px Arial, sans-serif';
+        ctx.fillText(`Thang đo: ${scaleText}`, sx, sy - 6);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, headerH + mapCanvas.height, outCanvas.width, footerH);
+        ctx.fillStyle = '#475569';
+        ctx.font = '12px Arial, sans-serif';
+        const filterSummaryText = ($('#exportFilterSummary').text() || '').replace(/\s+/g, ' ').trim();
+        ctx.fillText(filterSummaryText || 'Bản đồ số đầu tư Hà Nội', 20, headerH + mapCanvas.height + 24);
+
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const dataUrl = outCanvas.toDataURL('image/png');
+
+        if (format === 'png') {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `ban-do-du-an-hanoi_${stamp}.png`;
+            a.click();
+        } else {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            const pageW = pdf.internal.pageSize.getWidth();
+            const pageH = pdf.internal.pageSize.getHeight();
+            const ratio = Math.min((pageW - 12) / outCanvas.width, (pageH - 12) / outCanvas.height);
+            const imgW = outCanvas.width * ratio;
+            const imgH = outCanvas.height * ratio;
+            pdf.addImage(dataUrl, 'PNG', (pageW - imgW) / 2, (pageH - imgH) / 2, imgW, imgH);
+            pdf.save(`ban-do-du-an-hanoi_${stamp}.pdf`);
+        }
+
+        if (typeof showMapToast === 'function') {
+            showMapToast(`Xuất bản đồ ${format.toUpperCase()} thành công!`, 'success');
+        }
+    } catch (err) {
+        console.error('Lỗi xuất ảnh bản đồ:', err);
+        if (typeof showMapToast === 'function') {
+            showMapToast('Không thể chụp bản đồ (kiểm tra lớp nền CORS) — vui lòng thử lại.', 'error');
+        }
+    }
+}
+
+$(document).on('click', '#btnExportMapPng', function(e) {
+    e.preventDefault();
+    exportMapSnapshot('png');
+});
+$(document).on('click', '#btnExportMapPdf', function(e) {
+    e.preventDefault();
+    exportMapSnapshot('pdf');
 });
 
 // Hàm nạp động danh mục Layer bản đồ từ CMS (Module g - Bản đồ số đa lớp)
@@ -5629,6 +6168,16 @@ function applyFiltersWithBounds() {
             industry: industryFilter
         })
     };
+    if (window.activeGeoSearch) {
+        params.geo_mode = window.activeGeoSearch.mode;
+        if (window.activeGeoSearch.mode === 'circle') {
+            params.geo_lat = window.activeGeoSearch.lat;
+            params.geo_lng = window.activeGeoSearch.lng;
+            params.geo_radius = window.activeGeoSearch.radius;
+        } else if (window.activeGeoSearch.mode === 'polygon') {
+            params.geo_polygon = JSON.stringify(window.activeGeoSearch.points);
+        }
+    }
     let lang = document.documentElement.lang || 'vn';
     if (lang === 'vi') lang = 'vn';
 
@@ -5639,6 +6188,9 @@ function applyFiltersWithBounds() {
         success: function(data) {
             rememberProjectResults(data);
             loadMarkers(data, !triggeredByMap);
+            if (typeof window.updateGeoSearchResults === 'function') {
+                window.updateGeoSearchResults(data);
+            }
             const allIndustrial = [];
             data.forEach(project => {
                 (project.industrial || []).forEach(item => {

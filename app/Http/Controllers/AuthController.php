@@ -461,19 +461,31 @@ class AuthController extends Controller
             // Kiểm tra IP bất thường
             $currentIp = request()->ip();
             if ($guest->last_login_ip && $guest->last_login_ip !== $currentIp) {
+                $lockReason = "Tự động khóa: Đăng nhập Google từ IP lạ ({$currentIp}, IP trước đó: {$guest->last_login_ip})";
                 $guest->update([
                     'status' => 'locked',
                     'locked_until' => now()->addDays(7),
+                    'locked_reason' => $lockReason,
+                ]);
+
+                \App\Models\AuditLog::create([
+                    'user_id'    => null,
+                    'action'     => 'auto_lock',
+                    'model_type' => Guest::class,
+                    'model_id'   => $guest->id,
+                    'changes'    => ['status' => 'locked', 'reason' => $lockReason],
+                    'ip_address' => $currentIp,
+                    'user_agent' => request()->userAgent(),
                 ]);
 
                 try {
                     $adminEmail = env('ADMIN_NOTIFICATION_EMAIL', 'ducnh241@gmail.com');
-                    Mail::to($adminEmail)->send(new AccountLockedAlertMail($guest, "Đăng nhập Google từ IP lạ: {$currentIp} (Địa chỉ IP trước đó: {$guest->last_login_ip})", $currentIp));
+                    Mail::to($adminEmail)->send(new AccountLockedAlertMail($guest, $lockReason, $currentIp));
                 } catch (\Exception $ex) {
                     Log::error('Gửi cảnh báo Google IP lạ thất bại: ' . $ex->getMessage());
                 }
 
-                return redirect()->route('home_page')->withErrors(['msg' => 'Tài khoản tạm khóa do phát hiện đăng nhập bất thường. Liên hệ quản trị viên.']);
+                return redirect()->route('home_page')->withErrors(['msg' => 'Tài khoản tạm khóa do phát hiện đăng nhập từ địa chỉ IP lạ. Liên hệ quản trị viên để mở khóa.']);
             }
 
             // Đăng nhập thành công
