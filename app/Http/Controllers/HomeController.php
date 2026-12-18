@@ -419,8 +419,8 @@ class HomeController extends Controller
             ->whereNull('parent_id')
             ->where('status_approve','approved')
             ->where('published_at', '<=', Carbon::now())
-            ->whereHas('projects', function ($q) use ($slug, $locate) {
-                $q->where("slug->{$locate}", $slug);
+            ->whereHas('projects', function ($q) use ($project) {
+                $q->where('projects.id', $project->id);
             })
             ->orderBy('published_at', 'desc')
             ->get()
@@ -435,8 +435,8 @@ class HomeController extends Controller
             ->where('published_at', '<=', Carbon::now())
             ->whereNull('parent_id')
             ->where('status_approve','approved')
-            ->whereHas('projects', function ($q) use ($slug, $locate) {
-                $q->where("slug->{$locate}", $slug);
+            ->whereHas('projects', function ($q) use ($project) {
+                $q->where('projects.id', $project->id);
             })
             ->orderByDesc('published_at')
             ->get()
