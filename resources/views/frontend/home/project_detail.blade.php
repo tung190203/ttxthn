@@ -1100,11 +1100,6 @@
     $hasDesign = count(array_filter(explode(';', $project->design_images ?? ''))) > 0;
     $hasLegal = count(array_filter(explode(';', $project->legal_file ?? ''))) > 0;
     $hasInvestmentGuide = isset($preferential) && count($preferential) > 0;
-    $hasPlan = isset($project->plan) && (
-    !empty(trim(strip_tags($project->plan->content1 ?? ''))) ||
-    !empty(trim(strip_tags($project->plan->content2 ?? ''))) ||
-    !empty(trim(strip_tags($project->plan->content3 ?? '')))
-    );
     $hasNews = isset($posts) && count($posts) > 0;
     $hasProgress = !empty($projectProgress) && !empty($projectProgress['enabled']) && !empty($projectProgress['milestones']);
     $showGeneralSection = $hasGeneralInfo || $hasProgress;
@@ -1136,9 +1131,6 @@
                 @endif
                 @if($hasInvestmentGuide)
                 <li><a href="#thu-tuc-dau-tu">{{ __('app.investment_procedure') }}</a></li>
-                @endif
-                @if($hasPlan)
-                <li><a href="#ke-hoach-trien-khai">{{ __('app.implementation_plan') }}</a></li>
                 @endif
                 @if($hasNews)
                 <li><a href="#tin-tuc">{{ __('app.news') }}</a></li>
@@ -1593,94 +1585,6 @@
 </section>
 @endif
 
-@if($hasPlan)
-<section class="section position-relative" id="ke-hoach-trien-khai">
-    <img src="{{asset('/images/texture-8.png')}}" class="texture texture-bottom-left" alt="">
-    <img src="{{asset('/images/texture-9.png')}}" class="texture texture-top-right" alt="">
-    <div class="container">
-        <h2 class="section__title text-center mb-5">{{ __('app.implementation_plan') }}</h2>
-        <div class="row g-2 align-items-stretch justify-content-center position-relative">
-
-            <!-- Bước 1 -->
-            <div class="col-12 col-md-3 d-flex">
-                <div class="step-card flex-fill d-flex flex-column align-items-center p-4 rounded">
-                    <img src="{{asset('images/search-icon.png')}}" alt="">
-                    <h5 class="fw-bold text-uppercase mb-3 text-center">
-                        {{ __('app.project_preparation') }}
-                    </h5>
-                    <ul class="list-unstyled flex-fill">
-                        @if (app()->getLocale() === 'vi' || app()->getLocale() === 'vn')
-                        {!! optional($project->plan)->content1 ?? '' !!}
-                        @else
-                        {!! optional($project->plan)->content1_en ?? '' !!}
-                        @endif
-                    </ul>
-                </div>
-            </div>
-
-            <!-- Arrow 1 -->
-            <div class="col-12 col-md-1 d-flex justify-content-center align-items-baseline">
-                <div class="arrow-container">
-                    <img src="{{ asset('images/arrow.svg') }}" class="arrow-img" alt="">
-                </div>
-            </div>
-
-            <!-- Bước 2 -->
-            <div class="col-12 col-md-3 d-flex">
-                <div class="step-card flex-fill d-flex flex-column align-items-center p-4 rounded">
-                    <img src="{{asset('images/partner-icon.png')}}" alt="">
-                    <h5 class="fw-bold text-uppercase mb-3 text-center">
-                        {{ __('app.investment_promotion') }}
-                    </h5>
-                    <ul class="list-unstyled flex-fill">
-                        @if (app()->getLocale() === 'vi' || app()->getLocale() === 'vn')
-                        {!! optional($project->plan)->content2 ?? '' !!}
-                        @else
-                        {!! optional($project->plan)->content2_en ?? '' !!}
-                        @endif
-                    </ul>
-                </div>
-            </div>
-
-            <!-- Arrow 2 -->
-            <div class="col-12 col-md-1 d-flex justify-content-center align-items-baseline">
-                <div class="arrow-container">
-                    <img src="{{ asset('images/arrow.svg') }}" class="arrow-img" alt="">
-                </div>
-            </div>
-
-            <!-- Bước 3 -->
-            <div class="col-12 col-md-3 d-flex">
-                <div class="step-card flex-fill d-flex flex-column align-items-center p-4 rounded">
-                    <img src="{{asset('images/analytic-icon.png')}}" alt="">
-                    <h5 class="fw-bold text-uppercase mb-3 text-center">
-                        {{ __('app.implementation_monitoring') }}
-                    </h5>
-                    <ul class="list-unstyled flex-fill">
-                        @if (app()->getLocale() === 'vi' || app()->getLocale() === 'vn')
-                        {!! optional($project->plan)->content3 ?? '' !!}
-                        @else
-                        {!! optional($project->plan)->content3_en ?? '' !!}
-                        @endif
-                    </ul>
-                </div>
-            </div>
-
-        </div>
-        <div class="d-flex justify-content-end align-items-start align-items-md-center mt-4 mt-lg-5 gap-2 gap-md-4 note">
-            <div>
-                <img src="{{asset('images/warning-arrow.svg')}}" style="width:15px;height:15px" alt="">
-                <div class="d-inline-block ms-2">{{ __('app.in_progress') }}</div>
-            </div>
-            <div>
-                <img src="{{asset('images/success-traces.svg')}}" style="width:15px;height:15px" alt="">
-                <div class="d-inline-block ms-2">{{ __('app.completed') }}</div>
-            </div>
-        </div>
-    </div>
-</section>
-@endif
-
 @if($hasNews)
 <section class="section" id="tin-tuc">
     <div class="container">
@@ -1777,23 +1681,6 @@
         // Bọc cụm cuối trang vào 1 thẻ section min-height 100vh (display: block) 
         // để đảm bảo snap lấp đầy màn hình mà KHÔNG phá vỡ layout gốc trên màn hình lớn.
         $('.newsletter-wrapper, .news-links__partners, footer.footer').wrapAll('<section class="section footer-snap-wrapper" style="min-height: 100vh; scroll-snap-align: start; scroll-snap-stop: always; background-color: #F4F7FC;"></section>');
-
-        // Tự động cuộn lướt (Auto-slide) phần Kế hoạch triển khai trên Mobile
-        const planRow = document.querySelector('#ke-hoach-trien-khai .row');
-        if (planRow && window.innerWidth < 768) {
-            setInterval(function() {
-                const card = planRow.querySelector('.col-md-3');
-                if (!card) return;
-                const scrollStep = card.offsetWidth;
-                
-                // Nếu cuộn đến cuối cùng, vòng lại thẻ đầu
-                if (planRow.scrollLeft + planRow.clientWidth >= planRow.scrollWidth - 10) {
-                    planRow.scrollTo({ left: 0, behavior: 'smooth' });
-                } else {
-                    planRow.scrollBy({ left: scrollStep, behavior: 'smooth' });
-                }
-            }, 3000); // Tự động trượt sau mỗi 3 giây
-        }
 
         const $scrollEl = $('.page');
         const $navLinks = $('.project-nav__list a');
@@ -1972,7 +1859,7 @@
 
             function parseProgressHash() {
                 const h = window.location.hash || '';
-                if (h === '#tien-do') {
+                if (h === '#tien-do' || h === '#ke-hoach-trien-khai') {
                     return { matched: true, idx: null };
                 }
                 const m = h.match(/^#tien-do-m(\d+)$/);

@@ -60,6 +60,23 @@ $plan       = load_js('plan');
 $document   = load_js('document');
 $model3d    = load_js('model3d');
 
+// Bổ sung URL mở thẳng mục "Tiến độ dự án" trên web từ VRTour
+$progressUrl = null;
+if (is_array($location)) {
+    if (!empty($location['progress'])) {
+        $progressUrl = $location['progress'];
+    } elseif (!empty($location['general'])) {
+        $progressUrl = strtok($location['general'], '#') . '#tien-do';
+        $location['progress'] = $progressUrl;
+    }
+}
+if ($progressUrl !== null) {
+    if (!is_array($plan)) {
+        $plan = [];
+    }
+    $plan['progress_url'] = $progressUrl;
+}
+
 
 // ========== PROCESS INVESTOR HTML ==========
 

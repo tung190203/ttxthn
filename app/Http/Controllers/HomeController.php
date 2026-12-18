@@ -378,7 +378,27 @@ class HomeController extends Controller
                         $query->orWhere("slug->{$loc}", $slug);
                     }
                 }
-            })->firstOrFail();
+            })->first();
+
+        if (!$project) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('projects', 'old_slugs')) {
+                $redirectProject = Project::where('is_draft', false)
+                    ->whereJsonContains('old_slugs', $slug)
+                    ->first();
+                if ($redirectProject) {
+                    $targetSlug = $redirectProject->getTranslation('slug', $locate, false)
+                        ?: $redirectProject->getTranslation('slug', 'vi', false);
+                    if ($targetSlug) {
+                        $redirectUrl = route('project_detail', ['slug' => $targetSlug]);
+                        if ($qs = $request->getQueryString()) {
+                            $redirectUrl .= '?' . $qs;
+                        }
+                        return redirect($redirectUrl, 301);
+                    }
+                }
+            }
+            abort(404);
+        }
         $currentMonth = now()->format('Y-m');
 
         // Nếu sang tháng mới → reset views_month
@@ -419,8 +439,8 @@ class HomeController extends Controller
             ->whereNull('parent_id')
             ->where('status_approve','approved')
             ->where('published_at', '<=', Carbon::now())
-            ->whereHas('projects', function ($q) use ($slug, $locate) {
-                $q->where("slug->{$locate}", $slug);
+            ->whereHas('projects', function ($q) use ($project) {
+                $q->where('projects.id', $project->id);
             })
             ->orderBy('published_at', 'desc')
             ->get()
@@ -435,8 +455,8 @@ class HomeController extends Controller
             ->where('published_at', '<=', Carbon::now())
             ->whereNull('parent_id')
             ->where('status_approve','approved')
-            ->whereHas('projects', function ($q) use ($slug, $locate) {
-                $q->where("slug->{$locate}", $slug);
+            ->whereHas('projects', function ($q) use ($project) {
+                $q->where('projects.id', $project->id);
             })
             ->orderByDesc('published_at')
             ->get()

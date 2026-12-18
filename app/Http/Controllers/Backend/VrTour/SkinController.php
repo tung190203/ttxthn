@@ -172,10 +172,7 @@ class SkinController extends Controller
             return null;
         }
 
-        $this->writeJs($vrtour, $cfg['file'], json_encode([
-            'location' => $result['model']->location_in_tour,
-            'general'  => $result['model']->link,
-        ]));
+        $result['model']->syncLocationJs();
 
         return $result['change'];
     }

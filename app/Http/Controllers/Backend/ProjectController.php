@@ -303,7 +303,6 @@ class ProjectController extends Controller
             'railway_lines' => 'Các tuyến ĐSĐT liên kết',
             'has_occupancy_rate' => 'Bật tỷ lệ lấp đầy',
             'occupancy_rate' => 'Tỷ lệ lấp đầy',
-            'link' => 'Link dự án',
             'link_vrtour' => 'Link VR360',
             'hide_vrtour' => 'Ẩn VR Tour',
             'link_sand_table' => 'Link Sa Bàn',
@@ -462,7 +461,6 @@ class ProjectController extends Controller
             'type_number' => 'nullable|integer|min:0|exists:project_types,id',
             'industry_number' => 'nullable|integer|min:0|exists:project_industries,id',
             'price' => 'nullable|numeric|min:0',
-            'link' => 'nullable|url',
             'location_image' => 'nullable|max:2048',
             'districts' => 'nullable|array',
             'districts.*' => 'integer|exists:districts,id',
@@ -627,7 +625,7 @@ class ProjectController extends Controller
                 $project->setTranslations('slug', $slugTranslations);
                 $firstLocaleSlug = $slugTranslations[$firstLocale];
                 $project->vrtour_code = 'vrtour-' . $firstLocaleSlug;
-                $project->link = $request->input('link') ?? url("/project-detail/$firstLocaleSlug");
+                $project->link = $project->buildDetailUrl();
                 $project->save();
 
                 if ($request->filled('districts')) {
@@ -659,6 +657,9 @@ class ProjectController extends Controller
                     // Đảm bảo có bản gốc trong lịch sử phiên bản trước khi ghi đè
                     ProjectVersionService::ensureBaselineVersion($mainProject, $user->id);
 
+                    $previousNames = $mainProject->getTranslations('name');
+                    $previousSlugs = $mainProject->getTranslations('slug');
+
                     // Merge dữ liệu đơn ngữ
                     $mainProject->fill($validated);
                     $mainProject->legal_file = $validated['files_images'];
@@ -677,10 +678,20 @@ class ProjectController extends Controller
                     $mainProject->submitted_by = null;
                     $mainProject->submitted_at = null;
 
-                    // Slug unique cho tất cả ngôn ngữ
+                    // Slug unique cho tất cả ngôn ngữ (tự cập nhật theo tên nếu đổi tên dự án)
                     $mainProjectSlugTranslations = [];
                     foreach (array_keys($locales) as $locale) {
-                        $requestedSlug = $translatableData['slug'][$locale] ?: Str::slug($translatableData['name'][$locale]);
+                        $oldName = trim((string) ($previousNames[$locale] ?? ''));
+                        $newName = trim((string) ($translatableData['name'][$locale] ?? ''));
+                        $oldSlug = preg_replace('/-draft$/', '', trim((string) ($previousSlugs[$locale] ?? '')));
+                        $inputSlug = preg_replace('/-draft$/', '', trim((string) ($translatableData['slug'][$locale] ?? '')));
+
+                        $nameChanged = $newName !== '' && $newName !== $oldName;
+                        if ($nameChanged && ($inputSlug === '' || $inputSlug === $oldSlug)) {
+                            $requestedSlug = Str::slug($newName);
+                        } else {
+                            $requestedSlug = $inputSlug ?: Str::slug($newName);
+                        }
                         $slug = preg_replace('/-draft$/', '', Str::slug($requestedSlug));
                         $originalSlug = $slug;
                         $counter = 1;
@@ -690,8 +701,8 @@ class ProjectController extends Controller
                         $mainProjectSlugTranslations[$locale] = $slug;
                     }
                     $mainProject->setTranslations('slug', $mainProjectSlugTranslations);
-                    $firstLocaleSlug = $mainProjectSlugTranslations[$firstLocale];
-                    $mainProject->link = $request->input('link') ?? url("/project-detail/$firstLocaleSlug");
+                    $mainProject->recordOldSlugs($previousSlugs, $mainProjectSlugTranslations);
+                    $mainProject->link = $mainProject->buildDetailUrl();
                     
                     $wasChanged = $mainProject->isDirty(['status', 'legal_file', 'legal_access_levels']);
                     $mainProject->save();
@@ -869,11 +880,9 @@ class ProjectController extends Controller
                 }
             }
 
-            createFile('vrtour/' . $project->vrtour_code, 'location.js');
-            file_put_contents('vrtour/' . $project->vrtour_code . '/location.js', json_encode([
-                'location'  => $project->location_in_tour,
-                'general'   => $project->link
-            ]));
+            if (!$project->is_draft) {
+                $project->syncLocationJs();
+            }
 
             $redirectUrl = route('backend_project_edit', $project);
             if ($request->input('active_tab') === '#project-tab-progress') {
@@ -965,7 +974,11 @@ class ProjectController extends Controller
                     // Đảm bảo bản gốc được lưu vào Version History trước khi duyệt ghi đè
                     ProjectVersionService::ensureBaselineVersion($parent, $user->id);
 
+                    $previousNames = $parent->getTranslations('name');
+                    $previousSlugs = $parent->getTranslations('slug');
+
                     $draftData = $project->toArray();
+                    unset($draftData['old_slugs'], $draftData['link']);
                     $draftDistricts = $project->districts->pluck('id')->toArray();
 
                     // Gộp tiến độ dự án từ bản nháp sang bản chính (hoặc xoá nháp tiến độ nếu người duyệt vừa chỉnh sửa tiến độ mới)
@@ -987,10 +1000,20 @@ class ProjectController extends Controller
                     $parent->submitted_by = null;
                     $parent->submitted_at = null;
 
-                    // Tạo slug unique cho tất cả ngôn ngữ khi duyệt
+                    // Tạo slug unique cho tất cả ngôn ngữ khi duyệt (tự cập nhật theo tên nếu đổi tên dự án)
                     $parentSlugTranslations = [];
                     foreach (array_keys($locales) as $locale) {
-                        $requestedSlug = $parent->getTranslation('slug', $locale) ?: Str::slug($parent->getTranslation('name', $locale));
+                        $oldName = trim((string) ($previousNames[$locale] ?? ''));
+                        $newName = trim((string) $parent->getTranslation('name', $locale, false));
+                        $oldSlug = preg_replace('/-draft$/', '', trim((string) ($previousSlugs[$locale] ?? '')));
+                        $draftSlug = preg_replace('/-draft$/', '', trim((string) $parent->getTranslation('slug', $locale, false)));
+
+                        $nameChanged = $newName !== '' && $newName !== $oldName;
+                        if ($nameChanged && ($draftSlug === '' || $draftSlug === $oldSlug)) {
+                            $requestedSlug = Str::slug($newName);
+                        } else {
+                            $requestedSlug = $draftSlug ?: Str::slug($newName);
+                        }
                         $slug = preg_replace('/-draft$/', '', Str::slug($requestedSlug));
                         $originalSlug = $slug;
                         $counter = 1;
@@ -1000,9 +1023,12 @@ class ProjectController extends Controller
                         $parentSlugTranslations[$locale] = $slug;
                     }
                     $parent->setTranslations('slug', $parentSlugTranslations);
+                    $parent->recordOldSlugs($previousSlugs, $parentSlugTranslations);
+                    $parent->link = $parent->buildDetailUrl();
 
                     $parent->save();
                     $parent->refresh();
+                    $parent->syncLocationJs();
 
                     if ($progressCheck['has_progress']) {
                         \App\Http\Controllers\ProjectProgressController::saveProgressForProject(
@@ -1199,11 +1225,7 @@ class ProjectController extends Controller
         $restored = ProjectVersionService::restoreVersion($mainProject, $version, $user->id);
 
         $this->writeDocumentFile($restored);
-        createFile('vrtour/' . $restored->vrtour_code, 'location.js');
-        file_put_contents('vrtour/' . $restored->vrtour_code . '/location.js', json_encode([
-            'location' => $restored->location_in_tour,
-            'general'  => $restored->link,
-        ]));
+        $restored->syncLocationJs();
 
         return redirect()
             ->route('backend_project_edit', $restored->id)

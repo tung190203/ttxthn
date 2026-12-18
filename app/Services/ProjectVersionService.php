@@ -35,7 +35,6 @@ class ProjectVersionService
         'railway_lines'       => 'Các tuyến ĐSĐT liên kết',
         'has_occupancy_rate'  => 'Bật tỷ lệ lấp đầy',
         'occupancy_rate'      => 'Tỷ lệ lấp đầy',
-        'link'                => 'Link dự án',
         'link_vrtour'         => 'Link VR360',
         'hide_vrtour'         => 'Ẩn VR Tour',
         'link_sand_table'     => 'Link Sa Bàn',
@@ -248,15 +247,58 @@ class ProjectVersionService
     }
 
     /**
+     * Chuẩn hoá chuỗi chứa thẻ HTML / HTML entities về thuần text để hiển thị đối chiếu dễ đọc.
+     */
+    public static function toPlainText(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (!preg_match('/<[a-z\/][^>]*>|&[a-z0-9#]+;/i', $value)) {
+            return trim($value);
+        }
+
+        $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $value);
+        $text = preg_replace('#<br\s*/?>#i', "\n", $text);
+        $text = preg_replace('#</(p|div|li|tr|h[1-6]|blockquote)>#i', "\n", $text);
+        $text = preg_replace('#<li\b[^>]*>#i', '• ', $text);
+        $text = strip_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace(["\xC2\xA0", "\r\n", "\r"], [' ', "\n", "\n"], $text);
+        $lines = array_map(fn($line) => preg_replace('/[ \t]+/', ' ', trim($line)), explode("\n", $text));
+        $text = implode("\n", $lines);
+        $text = preg_replace("/\n{3,}/", "\n\n", $text);
+
+        return trim($text);
+    }
+
+    /**
      * So sánh một phiên bản lịch sử với trạng thái hiện tại của dự án chính.
-     * Trả về ['old' => [...], 'new' => [...]] (old = bản phiên bản lịch sử, new = bản hiện tại).
+     * Trả về ['old' => [...], 'new' => [...]] (old = bản phiên bản lịch sử, new = bản hiện tại), đã chuẩn hoá thuần text.
      */
     public static function buildDiffPairsAgainstCurrent(Project $mainProject, ProjectVersion $version): array
     {
         $hist = is_array($version->snapshot) ? $version->snapshot : [];
         $curr = self::captureSnapshot($mainProject);
 
-        return self::buildDiffPairsBetweenSnapshots($mainProject, $hist, $curr);
+        $diff = self::buildDiffPairsBetweenSnapshots($mainProject, $hist, $curr);
+
+        $oldClean = [];
+        $newClean = [];
+        foreach (array_keys($diff['new']) as $label) {
+            $oldText = self::toPlainText((string) ($diff['old'][$label] ?? ''));
+            $newText = self::toPlainText((string) ($diff['new'][$label] ?? ''));
+            if ($oldText !== $newText) {
+                $oldClean[$label] = $oldText;
+                $newClean[$label] = $newText;
+            }
+        }
+
+        return [
+            'old' => $oldClean,
+            'new' => $newClean,
+        ];
     }
 
     /**
@@ -293,6 +335,7 @@ class ProjectVersionService
                 }
 
                 if ($field === 'slug') {
+                    $previousSlugs = $mainProject->getTranslations('slug');
                     $slugTranslations = [];
                     foreach (array_keys($locales) as $loc) {
                         $rawSlug = (string) ($translations['slug'][$loc] ?? '');
@@ -308,6 +351,8 @@ class ProjectVersionService
                         $slugTranslations[$loc] = $slug;
                     }
                     $mainProject->setTranslations('slug', $slugTranslations);
+                    $mainProject->recordOldSlugs($previousSlugs, $slugTranslations);
+                    $mainProject->link = $mainProject->buildDetailUrl();
                 } else {
                     $mainProject->setTranslations($field, $translations[$field]);
                 }

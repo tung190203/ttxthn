@@ -45,6 +45,7 @@ class Project extends Model
     protected $fillable = [
         'name',
         'slug',
+        'old_slugs',
         'short_desc',
         'description',
         'lat',
@@ -98,6 +99,7 @@ class Project extends Model
     public $translatable = [
         'name',
         'slug',
+        'old_slugs',
         'short_desc',
         'description',
         'advantage_titles',
@@ -141,6 +143,7 @@ class Project extends Model
     protected $appends = ['unit_type_text'];
 
     protected $casts = [
+        'old_slugs' => 'array',
         'railway_lines' => 'array',
         'hide_vrtour' => 'boolean',
         'hide_saban' => 'boolean',
@@ -148,6 +151,95 @@ class Project extends Model
         'occupancy_rate' => 'float',
         'submitted_at' => 'datetime',
     ];
+
+    /**
+     * Tự sinh URL chi tiết dự án chuẩn theo slug hiện tại (không phụ thuộc giá trị nhập tay).
+     */
+    public function buildDetailUrl(?string $locale = null): ?string
+    {
+        $locales = array_keys(config('app.locales', ['vi' => 'Tiếng Việt', 'en' => 'Tiếng Anh']));
+        $targetLocale = $locale ?: ($locales[0] ?? 'vi');
+
+        $slug = (string) $this->getTranslation('slug', $targetLocale, false);
+        if ($slug === '') {
+            foreach ($locales as $loc) {
+                $candidate = (string) $this->getTranslation('slug', $loc, false);
+                if ($candidate !== '') {
+                    $slug = $candidate;
+                    break;
+                }
+            }
+        }
+
+        $slug = preg_replace('/-draft$/', '', trim($slug));
+        if ($slug === '') {
+            return null;
+        }
+
+        return url('/project-detail/' . $slug);
+    }
+
+    /**
+     * Tự sinh URL mở thẳng mục Tiến độ dự án trên web (dùng cho VRTour).
+     */
+    public function buildProgressUrl(?string $locale = null): ?string
+    {
+        $detailUrl = $this->buildDetailUrl($locale);
+        return $detailUrl ? ($detailUrl . '#tien-do') : null;
+    }
+
+    /**
+     * Luôn trả về link chuẩn tự sinh theo slug hiện tại (fallback về cột DB nếu chưa có slug).
+     */
+    public function getLinkAttribute($value)
+    {
+        return $this->buildDetailUrl() ?: $value;
+    }
+
+    /**
+     * Lưu lại các slug cũ khi đổi tên/slug để hỗ trợ redirect 301 tránh gãy link đã phát hành.
+     */
+    public function recordOldSlugs(array $previousSlugs, array $newSlugs): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn($this->getTable(), 'old_slugs')) {
+            return;
+        }
+
+        $existing = is_array($this->old_slugs) ? $this->old_slugs : [];
+        $currentSet = array_values(array_filter(array_map(
+            fn($s) => preg_replace('/-draft$/', '', trim((string) $s)),
+            $newSlugs
+        )));
+
+        foreach ($previousSlugs as $prev) {
+            $cleanPrev = preg_replace('/-draft$/', '', trim((string) $prev));
+            if ($cleanPrev !== '' && !in_array($cleanPrev, $currentSet, true) && !in_array($cleanPrev, $existing, true)) {
+                $existing[] = $cleanPrev;
+            }
+        }
+
+        // Loại bỏ bất kỳ slug nào đang là slug hiện tại
+        $existing = array_values(array_diff($existing, $currentSet));
+        $this->old_slugs = !empty($existing) ? $existing : null;
+    }
+
+    /**
+     * Đồng bộ file public/vrtour/<vrtour_code>/location.js (general + progress tự sinh theo slug).
+     */
+    public function syncLocationJs(): void
+    {
+        if (empty($this->vrtour_code)) {
+            return;
+        }
+
+        $dir = 'vrtour/' . $this->vrtour_code;
+        createFile($dir, 'location.js');
+        file_put_contents($dir . '/location.js', json_encode([
+            'location' => $this->location_in_tour,
+            'general'  => $this->buildDetailUrl(),
+            'progress' => $this->buildProgressUrl(),
+        ]));
+    }
 
     public function getUnitTypeTextAttribute()
     {
