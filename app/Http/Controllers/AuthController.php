@@ -340,6 +340,21 @@ class AuthController extends Controller
         $guest->organization_name = $request->input('organization_name');
         $guest->tax_code = $request->input('tax_code');
         $guest->interested_sectors = $request->input('interested_sectors', []);
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('guests', 'expected_capital')) {
+            $guest->expected_capital = $request->input('expected_capital');
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('guests', 'target_districts')) {
+            $guest->target_districts = array_values(array_filter((array) $request->input('target_districts', [])));
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('guests', 'notification_preferences')) {
+            $currentPrefs = is_array($guest->notification_preferences) ? $guest->notification_preferences : [];
+            $guest->notification_preferences = array_merge($currentPrefs, [
+                'email_enabled' => $request->boolean('notify_email'),
+                'browser_push_enabled' => $request->boolean('notify_browser_push'),
+                'project_updates' => $request->boolean('notify_project_updates'),
+            ]);
+        }
         
         if($request->filled('password')) {
             $guest->password = Hash::make($request->input('password'));
@@ -370,6 +385,109 @@ class AuthController extends Controller
         $guest->save();
 
         return redirect()->back()->with('success', 'Chỉnh sửa thông tin thành công');
+    }
+
+    /**
+     * Cập nhật nhanh cấu hình thông báo (Email & Push trình duyệt) - Module B1
+     */
+    public function updateNotificationPreferences(Request $request)
+    {
+        $guest = Auth::guard('guest')->user();
+        if (!$guest) {
+            return response()->json(['success' => false, 'message' => 'Chưa đăng nhập'], 401);
+        }
+
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('guests', 'notification_preferences')) {
+            return response()->json(['success' => false, 'message' => 'Hệ thống chưa chạy migration cập nhật cấu hình thông báo.'], 500);
+        }
+
+        $currentPrefs = is_array($guest->notification_preferences) ? $guest->notification_preferences : [];
+        $updatedPrefs = array_merge($currentPrefs, [
+            'email_enabled' => $request->has('email_enabled') ? $request->boolean('email_enabled') : ($currentPrefs['email_enabled'] ?? true),
+            'browser_push_enabled' => $request->has('browser_push_enabled') ? $request->boolean('browser_push_enabled') : ($currentPrefs['browser_push_enabled'] ?? false),
+            'project_updates' => $request->has('project_updates') ? $request->boolean('project_updates') : ($currentPrefs['project_updates'] ?? true),
+        ]);
+
+        $guest->notification_preferences = $updatedPrefs;
+        $guest->save();
+
+        return response()->json([
+            'success' => true,
+            'preferences' => $updatedPrefs,
+            'message' => 'Đã lưu cài đặt thông báo.',
+        ]);
+    }
+
+    /**
+     * Tự xóa tài khoản và dữ liệu cá nhân theo Điều 16 Nghị định 13/2023/NĐ-CP - Module B1
+     */
+    public function deleteAccount(Request $request)
+    {
+        $guest = Auth::guard('guest')->user();
+        if (!$guest) {
+            return redirect()->route('home_page')->withErrors(['msg' => 'Vui lòng đăng nhập để thực hiện thao tác này.']);
+        }
+
+        $validated = $request->validate([
+            'confirm_nd13' => 'accepted',
+            'confirm_text' => ['required', 'string', function ($attribute, $value, $fail) {
+                if (strtoupper(trim($value)) !== 'XOA TAI KHOAN') {
+                    $fail('Vui lòng nhập chính xác cụm từ "XOA TAI KHOAN" để xác nhận xóa tài khoản.');
+                }
+            }],
+            'delete_reason' => 'nullable|string|max:500',
+        ], [
+            'confirm_nd13.accepted' => 'Bạn cần xác nhận đồng ý xóa vĩnh viễn dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.',
+            'confirm_text.required' => 'Vui lòng nhập cụm từ xác nhận "XOA TAI KHOAN".',
+        ]);
+
+        $guestId = $guest->id;
+        $reason = trim((string) ($validated['delete_reason'] ?? ''));
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($guest, $guestId, $reason, $request) {
+            // Xóa file ảnh đại diện nếu có
+            if ($guest->avatar && Storage::disk('public')->exists($guest->avatar)) {
+                Storage::disk('public')->delete($guest->avatar);
+            }
+
+            // Xóa dữ liệu cá nhân liên quan (bookmark, lịch sử xem, phiên so sánh, thông báo)
+            $guest->interests()->delete();
+            $guest->viewHistories()->delete();
+            $guest->notifications()->delete();
+
+            if (class_exists(\App\Models\CompareSession::class)) {
+                $sessionIds = \App\Models\CompareSession::where('guest_id', $guestId)->pluck('id');
+                if ($sessionIds->isNotEmpty() && class_exists(\App\Models\CompareNote::class)) {
+                    \App\Models\CompareNote::whereIn('compare_session_id', $sessionIds)->delete();
+                }
+                \App\Models\CompareSession::where('guest_id', $guestId)->delete();
+            }
+
+            // Ghi nhận AuditLog ẩn danh (không lưu PII) phục vụ đối soát tuân thủ NĐ 13/2023/NĐ-CP
+            if (class_exists(\App\Models\AuditLog::class)) {
+                \App\Models\AuditLog::create([
+                    'user_id' => null,
+                    'action' => 'self_delete_nd13',
+                    'model_type' => Guest::class,
+                    'model_id' => $guestId,
+                    'changes' => [
+                        'compliance' => 'ND_13_2023_ND_CP',
+                        'reason' => $reason !== '' ? $reason : 'Người dùng tự yêu cầu xóa tài khoản',
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+            }
+
+            $guest->delete();
+        });
+
+        Auth::guard('guest')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('home_page')
+            ->with('success', 'Tài khoản và toàn bộ dữ liệu cá nhân của bạn đã được xóa vĩnh viễn theo Nghị định 13/2023/NĐ-CP.');
     }
     public function redirectToGoogle()
     {

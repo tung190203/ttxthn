@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Backend\CategoryController;
 use App\Http\Controllers\Backend\ContactController;
+use App\Http\Controllers\Backend\BiDashboardController;
 use App\Http\Controllers\Backend\DashboardController;
+use App\Http\Controllers\Backend\KpiAlertController;
+use App\Http\Controllers\Backend\PeriodicReportController;
+use App\Http\Controllers\Backend\SystemHealthController;
 use App\Http\Controllers\Backend\MenuController;
 use App\Http\Controllers\Backend\PopupController;
 use App\Http\Controllers\Backend\PostController;
@@ -15,6 +19,7 @@ use App\Http\Controllers\Backend\UserController;
 use App\Http\Controllers\Backend\GroupController;
 use App\Http\Controllers\Backend\GuestController;
 use App\Http\Controllers\Backend\InvestMentGuideController;
+use App\Http\Controllers\Backend\LegalDocumentController;
 use App\Http\Controllers\Backend\NotificationController;
 use App\Http\Controllers\Backend\VrTour\SkinController;
 use App\Http\Controllers\Backend\VrTour\HotspotController;
@@ -24,6 +29,7 @@ use App\Http\Controllers\Backend\AIChatMonitorController;
 use App\Http\Controllers\Backend\VrTour\ApprovalController;
 use App\Http\Controllers\Backend\MapLayerController;
 use App\Http\Controllers\Backend\MapSourceMonitorController;
+use App\Http\Controllers\Backend\VrTour\DistributionController;
 use App\Http\Controllers\Backend\VrTour\VersionHistoryController;
 use Illuminate\Support\Facades\Route;
 
@@ -105,6 +111,47 @@ Route::localized(function () {
             Route::get('/investor-behavior', [\App\Http\Controllers\Backend\ReportController::class, 'investorBehavior'])->name('backend.reports.investor_behavior');
         });
 
+        // Dashboard BI tổng hợp
+        Route::prefix('bi-dashboard')->group(function () {
+            Route::get('/', [BiDashboardController::class, 'index'])->name('backend_bi_dashboard');
+            Route::get('/data', [BiDashboardController::class, 'getData'])->name('backend_bi_dashboard_data');
+            Route::get('/drilldown', [BiDashboardController::class, 'drilldown'])->name('backend_bi_dashboard_drilldown');
+            Route::post('/preferences', [BiDashboardController::class, 'savePreferences'])->name('backend_bi_dashboard_preferences');
+            Route::get('/export-pdf', [BiDashboardController::class, 'exportPdf'])->name('backend_bi_dashboard_export_pdf');
+        });
+
+        // Báo cáo định kỳ & Ký duyệt điện tử
+        Route::prefix('periodic-reports')->group(function () {
+            Route::get('/', [PeriodicReportController::class, 'index'])->name('backend_periodic_reports_index');
+            Route::get('/preview', [PeriodicReportController::class, 'preview'])->name('backend_periodic_reports_preview');
+            Route::post('/generate', [PeriodicReportController::class, 'generate'])->name('backend_periodic_reports_generate');
+            Route::post('/{report}/sign', [PeriodicReportController::class, 'sign'])->name('backend_periodic_reports_sign');
+            Route::get('/{report}/download-pdf', [PeriodicReportController::class, 'downloadPdf'])->name('backend_periodic_reports_pdf');
+            Route::get('/{report}/download-excel', [PeriodicReportController::class, 'downloadExcel'])->name('backend_periodic_reports_excel');
+            Route::delete('/{report}', [PeriodicReportController::class, 'delete'])->name('backend_periodic_reports_delete');
+            Route::post('/schedules', [PeriodicReportController::class, 'storeSchedule'])->name('backend_periodic_reports_schedule_store');
+            Route::post('/schedules/{schedule}/toggle', [PeriodicReportController::class, 'toggleSchedule'])->name('backend_periodic_reports_schedule_toggle');
+            Route::delete('/schedules/{schedule}', [PeriodicReportController::class, 'deleteSchedule'])->name('backend_periodic_reports_schedule_delete');
+        });
+
+        // Cấu hình KPI & Cảnh báo ngưỡng
+        Route::prefix('kpi-alerts')->group(function () {
+            Route::get('/', [KpiAlertController::class, 'index'])->name('backend_kpi_alerts_index');
+            Route::post('/save/{kpi?}', [KpiAlertController::class, 'save'])->name('backend_kpi_alerts_save');
+            Route::post('/check-now', [KpiAlertController::class, 'checkNow'])->name('backend_kpi_alerts_check_now');
+            Route::post('/clone-period', [KpiAlertController::class, 'clonePeriod'])->name('backend_kpi_alerts_clone_period');
+            Route::delete('/{kpi}', [KpiAlertController::class, 'delete'])->name('backend_kpi_alerts_delete');
+        });
+
+        // Giám sát sức khỏe hệ thống & SLA
+        Route::prefix('system-health')->group(function () {
+            Route::get('/', [SystemHealthController::class, 'index'])->name('backend_system_health_index');
+            Route::post('/check-now', [SystemHealthController::class, 'checkNow'])->name('backend_system_health_check_now');
+            Route::post('/thresholds', [SystemHealthController::class, 'saveThresholds'])->name('backend_system_health_thresholds');
+            Route::get('/export-sla-pdf', [SystemHealthController::class, 'exportSlaPdf'])->name('backend_system_health_sla_pdf');
+            Route::get('/export-logs-csv', [SystemHealthController::class, 'exportLogsCsv'])->name('backend_system_health_export_csv');
+        });
+
         Route::prefix('post')->group(function () {
             Route::get('/', [PostController::class, 'index'])->name('backend_post');
             Route::post('/', [PostController::class, 'saveDataIndex'])->name('backend_post_save_data_index');
@@ -137,6 +184,17 @@ Route::localized(function () {
             Route::post('import', [InvestMentGuideController::class, 'importFromUrl'])->name('backend_investment_guide_import');
             Route::post('approve/{investment_guide}', [InvestMentGuideController::class, 'approve'])->name('backend_investment_guide_approve');
             Route::post('/reject/{investment_guide}', [InvestmentGuideController::class, 'reject'])->name('backend_investment_guide_reject');
+        });
+
+        Route::prefix('legal-documents')->group(function () {
+            Route::get('/', [LegalDocumentController::class, 'index'])->name('backend_legal_document_index');
+            Route::get('/create', [LegalDocumentController::class, 'create'])->name('backend_legal_document_create');
+            Route::get('/edit/{document}', [LegalDocumentController::class, 'edit'])->name('backend_legal_document_edit');
+            Route::post('/save/{document?}', [LegalDocumentController::class, 'save'])->name('backend_legal_document_save');
+            Route::post('/mark-expired/{document}', [LegalDocumentController::class, 'markExpired'])->name('backend_legal_document_mark_expired');
+            Route::post('/sync-ai/{document}', [LegalDocumentController::class, 'syncAi'])->name('backend_legal_document_sync_ai');
+            Route::get('/download/{document}', [LegalDocumentController::class, 'download'])->name('backend_legal_document_download');
+            Route::delete('/delete/{document}', [LegalDocumentController::class, 'delete'])->name('backend_legal_document_delete');
         });
 
         Route::get('file-manager', [FileManagerController::class, 'index'])->name('backend_file_manager');
@@ -263,6 +321,8 @@ Route::localized(function () {
                 Route::post('reject/{hotspot}', [HotspotController::class, 'reject'])->name('backend_vrtour_hotspot_reject');
                 Route::post('bulk-status', [HotspotController::class, 'bulkUpdateStatus'])->name('backend_vrtour_hotspot_bulk_status');
                 Route::post('export', [HotspotController::class, 'exportExcel'])->name('backend_vrtour_hotspot_export');
+                Route::get('occupancy-stats', [HotspotController::class, 'occupancyStats'])->name('backend_vrtour_hotspot_occupancy_stats');
+                Route::post('vacancy-threshold', [HotspotController::class, 'updateVacancyThreshold'])->name('backend_vrtour_hotspot_vacancy_threshold');
             });
             Route::prefix('content')->group(function () {
                 Route::get('index', [ContentController::class, 'index'])->name('backend_vrtour_content_index');
@@ -275,6 +335,11 @@ Route::localized(function () {
             Route::prefix('approval')->group(function () {
                 Route::get('index',[ApprovalController::class, 'index'])->name('backend_vrtour_approval_index');
                 Route::get('get-pending-count', [ApprovalController::class, 'getPendingCount'])->name('backend_vrtour_approval_get_pending_count');
+                Route::post('schedule/{project}', [ApprovalController::class, 'schedulePublish'])->name('backend_vrtour_approval_schedule');
+                Route::post('schedule/{schedule}/postpone', [ApprovalController::class, 'postponeSchedule'])->name('backend_vrtour_approval_postpone');
+                Route::post('schedule/{schedule}/publish-now', [ApprovalController::class, 'publishScheduleNow'])->name('backend_vrtour_approval_publish_now');
+                Route::post('schedule/{schedule}/cancel', [ApprovalController::class, 'cancelSchedule'])->name('backend_vrtour_approval_cancel');
+                Route::get('check-resources/{project}', [ApprovalController::class, 'checkBrokenResources'])->name('backend_vrtour_approval_check_resources');
             });
             Route::prefix('history')->group(function () {
                 Route::get('/', [VersionHistoryController::class, 'index'])->name('backend_vrtour_history_index');
@@ -282,6 +347,12 @@ Route::localized(function () {
                 Route::post('restore/prepare', [VersionHistoryController::class, 'restorePrepare'])->name('backend_vrtour_history_restore_prepare');
                 Route::post('restore/confirm', [VersionHistoryController::class, 'restoreConfirm'])->name('backend_vrtour_history_restore_confirm');
                 Route::get('export-pdf', [VersionHistoryController::class, 'exportPdf'])->name('backend_vrtour_history_export_pdf');
+            });
+            Route::prefix('distribution')->group(function () {
+                Route::get('/', [DistributionController::class, 'index'])->name('backend_vrtour_distribution_index');
+                Route::post('/generate/{project}', [DistributionController::class, 'generate'])->name('backend_vrtour_distribution_generate');
+                Route::post('/embed-config/{project}', [DistributionController::class, 'saveEmbedConfig'])->name('backend_vrtour_distribution_embed_config');
+                Route::post('/revoke/{qrCode}', [DistributionController::class, 'revoke'])->name('backend_vrtour_distribution_revoke');
             });
 
         });

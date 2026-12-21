@@ -29,6 +29,9 @@ class Guest extends Auththenticatable
         'password',
         'investor_type',
         'interested_sectors',
+        'expected_capital',
+        'target_districts',
+        'notification_preferences',
         'organization_name',
         'tax_code',
         'status',
@@ -42,6 +45,8 @@ class Guest extends Auththenticatable
 
     protected $casts = [
         'interested_sectors' => 'array',
+        'target_districts' => 'array',
+        'notification_preferences' => 'array',
         'locked_until' => 'datetime',
         'email_verified_at' => 'datetime',
         'dashboard_layout' => 'array',
@@ -87,5 +92,14 @@ class Guest extends Auththenticatable
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new GuestResetPasswordNotification($token));
+    }
+
+    public function getNotificationPreference(string $key, bool $default = true): bool
+    {
+        $prefs = $this->notification_preferences;
+        if (!is_array($prefs) || !array_key_exists($key, $prefs)) {
+            return $default;
+        }
+        return (bool) $prefs[$key];
     }
 }

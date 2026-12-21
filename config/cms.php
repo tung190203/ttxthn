@@ -32,6 +32,11 @@ return [
                     'route' => 'backend_investment_guide',
                     'title' => 'Cẩm nang đầu tư',
                 ],
+                'legal_document' => [
+                    'icon' => 'fas fa-balance-scale',
+                    'route' => 'backend_legal_document_index',
+                    'title' => 'Văn bản pháp lý',
+                ],
                 'menu' => [
                     'icon' => 'fas fa-bars',
                     'route' => 'backend_menu',
@@ -62,6 +67,28 @@ return [
                     'route' => 'backend.reports.investor_behavior',
                     'title' => 'Phân tích hành vi NĐT',
                 ],
+                'bi_analytics' => [
+                    'icon' => 'fas fa-chart-area',
+                    'title' => 'Báo cáo & BI',
+                    'items' => [
+                        'bi_dashboard' => [
+                            'title' => 'Phân tích đầu tư (BI)',
+                            'route' => 'backend_bi_dashboard',
+                        ],
+                        'periodic_reports' => [
+                            'title' => 'Báo cáo định kỳ',
+                            'route' => 'backend_periodic_reports_index',
+                        ],
+                        'kpi_alerts' => [
+                            'title' => 'Cấu hình KPI & Cảnh báo',
+                            'route' => 'backend_kpi_alerts_index',
+                        ],
+                        'system_health' => [
+                            'title' => 'Giám sát hệ thống & SLA',
+                            'route' => 'backend_system_health_index',
+                        ],
+                    ],
+                ],
                 'map' => [
                     'icon' => 'fas fa-map-marked-alt',
                     'title' => 'Bản đồ số',
@@ -80,6 +107,10 @@ return [
                    'icon' => 'fas fa-vr-cardboard',
                    'title' => 'VrTour',
                    'items' => [
+                        'distribution' => [
+                            'title' => 'Phân phối QR & Embed',
+                            'route' => 'backend_vrtour_distribution_index',
+                        ],
                         'history' => [
                             'title' => 'Lịch sử phiên bản',
                             'route' => 'backend_vrtour_history_index',

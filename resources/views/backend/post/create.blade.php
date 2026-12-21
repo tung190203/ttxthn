@@ -284,7 +284,7 @@
                         });
                     }
                 })();
-                if (document.querySelector('textarea[name="content[{{ $locale }}]"]')) {
+                if (document.querySelector('textarea[name="content[{{ $locale }}]"]') && typeof CKEDITOR !== 'undefined' && !CKEDITOR.instances['content[{{ $locale }}]']) {
                     CKEDITOR.replace('content[{{ $locale }}]', {
                         filebrowserBrowseUrl: '/ckfinder/browser',
                         filebrowserUploadUrl: '/ckfinder/connector?command=QuickUpload&type=Files'

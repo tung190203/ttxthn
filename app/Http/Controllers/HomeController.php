@@ -34,7 +34,7 @@ class HomeController extends Controller
     {
         $setting = Setting::getAllSetting();
         $setting['meta_title'] = app()->getLocale() === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
-        $list_post_popular = Post::where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve','approved')->get();
+        $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve','approved')->get();
         $rawProjects = Project::withRelations()->whereNull('parent_id')->where('status','approved')->get();
         $projects = $rawProjects->map([ProjectTransformer::class, 'transform']);
         $types = ProjectType::all()->map(function ($type) {
@@ -71,7 +71,9 @@ class HomeController extends Controller
                 'name' => $productType->name,
             ];
         })->toArray();
-        $posts = Post::with(['interests', 'category'])->where('published_at', '<=', Carbon::now())
+        $posts = Post::with(['interests', 'category'])
+            ->where('status', Post::STATUS_ACTIVE)
+            ->where('published_at', '<=', Carbon::now())
             ->whereNull('parent_id')
             ->where('status_approve','approved')
             ->orderBy('published_at', 'desc')
@@ -200,7 +202,7 @@ class HomeController extends Controller
         $setting['menu_active'] = __('app.project_link');
         $setting['meta_title'] = __('app.investment_projects');
         
-        $list_post_popular = Post::popular(Post::POSTS_TAKE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())->get();
+        $list_post_popular = Post::popular(Post::POSTS_TAKE)->where('status', Post::STATUS_ACTIVE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())->get();
 
         $list_types = ProjectType::all()->map(function ($type) {
             return [
@@ -365,7 +367,7 @@ class HomeController extends Controller
         if($locate == 'vn'){
             $locate = 'vi';
         }
-        $list_post_popular = Post::popular(Post::POSTS_TAKE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())
+        $list_post_popular = Post::popular(Post::POSTS_TAKE)->where('status', Post::STATUS_ACTIVE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())
             ->orderBy('published_at', 'desc')
             ->get();
 
@@ -439,6 +441,7 @@ class HomeController extends Controller
 
         $guestId = Auth::guard('guest')->id();
         $preferential = InvestmentGuide::whereIn('cat_id', $categoryIds)
+            ->where('status', InvestmentGuide::STATUS_ACTIVE)
             ->whereNull('parent_id')
             ->where('status_approve','approved')
             ->where('published_at', '<=', Carbon::now())
@@ -455,6 +458,7 @@ class HomeController extends Controller
             });
 
         $posts = Post::where('cat_id', Category::CATEGORY_TYPE_POST)
+            ->where('status', Post::STATUS_ACTIVE)
             ->where('published_at', '<=', Carbon::now())
             ->whereNull('parent_id')
             ->where('status_approve','approved')
@@ -509,7 +513,7 @@ class HomeController extends Controller
         ));
     }
 
-    public function showVrtour($slug)
+    protected function resolveVrtourProject(string $slug): Project
     {
         $locate = app()->getLocale();
         if ($locate == 'vn') {
@@ -533,14 +537,196 @@ class HomeController extends Controller
             abort(404);
         }
 
-        $link_vrtour = $project->link_vrtour;
+        return $project;
+    }
 
-        // Đi thẳng vào link VR Tour luôn
-        if (str_starts_with($link_vrtour, 'http://') || str_starts_with($link_vrtour, 'https://')) {
-            return redirect()->away($link_vrtour);
+    protected function resolveVrtourHotspot(Project $project, $hotspotParam = null)
+    {
+        $key = $hotspotParam ?? request()->query('hotspot');
+        if ($key === null || $key === '') {
+            return null;
         }
 
-        return view('frontend.home.tour', compact('link_vrtour'));
+        return \App\Models\Hotspot::with('investmentProductStatus')
+            ->where('vrtour_id', $project->id)
+            ->where('is_draft', false)
+            ->where(function ($q) use ($key) {
+                if (is_numeric($key)) {
+                    $q->where('id', (int) $key)->orWhere('potision', (string) $key);
+                } else {
+                    $q->where('potision', (string) $key);
+                }
+            })
+            ->first();
+    }
+
+    protected function buildVrtourIframeUrl(Project $project, $activeHotspot = null, array $embedOptions = []): string
+    {
+        $baseUrl = trim((string) $project->link_vrtour);
+        $params = [];
+
+        if (!empty($embedOptions['autoplay'])) {
+            $params['autoplay'] = '1';
+        } elseif (array_key_exists('autoplay', $embedOptions) && !$embedOptions['autoplay']) {
+            $params['autoplay'] = '0';
+        }
+
+        if (array_key_exists('controls', $embedOptions)) {
+            $params['controls'] = $embedOptions['controls'] ? '1' : '0';
+        }
+
+        $scene = $embedOptions['scene'] ?? request()->query('scene');
+        if (!empty($scene)) {
+            $params['scene'] = $scene;
+        }
+
+        if ($activeHotspot) {
+            $params['hotspot'] = $activeHotspot->potision ?: $activeHotspot->id;
+        }
+
+        if (empty($params)) {
+            return $baseUrl;
+        }
+
+        $separator = str_contains($baseUrl, '?') ? '&' : '?';
+        return $baseUrl . $separator . http_build_query($params);
+    }
+
+    public function showVrtour(Request $request, $slug, $hotspot = null)
+    {
+        $project = $this->resolveVrtourProject($slug);
+        $activeHotspot = $this->resolveVrtourHotspot($project, $hotspot);
+        $hasDeepLink = $activeHotspot !== null || $request->filled('hotspot') || $request->filled('scene');
+
+        // Nếu không có deep-link hotspot/scene và là link VR Tour ngoài, giữ nguyên luồng redirect cũ
+        if (!$hasDeepLink && (str_starts_with($project->link_vrtour, 'http://') || str_starts_with($project->link_vrtour, 'https://'))) {
+            return redirect()->away($project->link_vrtour);
+        }
+
+        $embedOptions = [
+            'autoplay' => $request->boolean('autoplay', true),
+            'controls' => $request->boolean('controls', true),
+            'scene' => $request->query('scene'),
+            'is_embed' => false,
+        ];
+
+        $iframeUrl = $this->buildVrtourIframeUrl($project, $activeHotspot, $embedOptions);
+        $hotspots = \App\Models\Hotspot::with('investmentProductStatus')
+            ->where('vrtour_id', $project->id)
+            ->where('is_draft', false)
+            ->orderBy('id')
+            ->get();
+
+        return view('frontend.home.vrtour_embed', compact(
+            'project',
+            'iframeUrl',
+            'activeHotspot',
+            'hotspots',
+            'embedOptions'
+        ));
+    }
+
+    /**
+     * Module B4: Iframe Embed API cho website sở/ngành & portal đối tác
+     * Hỗ trợ tham số: ?autoplay=1|0&controls=1|0&hotspot={id|code}&scene={name}
+     */
+    public function embedVrtour(Request $request, $slug, $hotspot = null)
+    {
+        $project = $this->resolveVrtourProject($slug);
+        $activeHotspot = $this->resolveVrtourHotspot($project, $hotspot);
+
+        $embedOptions = [
+            'autoplay' => $request->boolean('autoplay', true),
+            'controls' => $request->boolean('controls', true),
+            'scene' => $request->query('scene'),
+            'is_embed' => true,
+        ];
+
+        $iframeUrl = $this->buildVrtourIframeUrl($project, $activeHotspot, $embedOptions);
+        $hotspots = \App\Models\Hotspot::with('investmentProductStatus')
+            ->where('vrtour_id', $project->id)
+            ->where('is_draft', false)
+            ->orderBy('id')
+            ->get();
+
+        // Ghi nhận thống kê lượt xem kênh iframe (Module B7)
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('vrtour_distribution_logs')) {
+                $activeQr = \Illuminate\Support\Facades\Schema::hasTable('vrtour_qr_codes')
+                    ? \App\Models\VrtourQrCode::where('project_id', $project->id)->where('status', 'active')->latest('version')->first()
+                    : null;
+
+                \App\Models\VrtourDistributionLog::create([
+                    'project_id' => $project->id,
+                    'vrtour_qr_code_id' => $activeQr?->id,
+                    'channel' => 'iframe',
+                    'referer' => substr((string) $request->headers->get('referer', ''), 0, 500) ?: null,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500) ?: null,
+                    'created_at' => now(),
+                ]);
+
+                if ($activeQr) {
+                    $activeQr->increment('embed_view_count');
+                }
+            }
+        } catch (\Throwable $e) {
+            // Không chặn hiển thị VRTour nếu ghi log gặp lỗi
+        }
+
+        return view('frontend.home.vrtour_embed', compact(
+            'project',
+            'iframeUrl',
+            'activeHotspot',
+            'hotspots',
+            'embedOptions'
+        ));
+    }
+
+    /**
+     * Module B7: Shortlink mã QR động (/qr/{code}) — ghi nhận lượt quét QR & xử lý mã đã vô hiệu hóa
+     */
+    public function redirectQrShortlink(Request $request, string $code)
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('vrtour_qr_codes')) {
+            abort(404);
+        }
+
+        $qr = \App\Models\VrtourQrCode::with('project')->where('code', $code)->firstOrFail();
+
+        if ($qr->status !== 'active') {
+            $latestActive = $qr->project
+                ? \App\Models\VrtourQrCode::where('project_id', $qr->project_id)->where('status', 'active')->latest('version')->first()
+                : null;
+            $fallbackUrl = $latestActive
+                ? $latestActive->short_url
+                : ($qr->project ? route('project_detail', ['slug' => $qr->project->slug]) : route('home_page'));
+
+            return response()->view('frontend.home.vrtour_qr_revoked', [
+                'qr' => $qr,
+                'fallbackUrl' => $fallbackUrl,
+            ], 410);
+        }
+
+        $qr->increment('scan_count');
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('vrtour_distribution_logs')) {
+                \App\Models\VrtourDistributionLog::create([
+                    'project_id' => $qr->project_id,
+                    'vrtour_qr_code_id' => $qr->id,
+                    'channel' => 'qr',
+                    'referer' => substr((string) $request->headers->get('referer', ''), 0, 500) ?: null,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 500) ?: null,
+                    'created_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // Ignore log errors
+        }
+
+        return redirect()->to($qr->target_url);
     }
 
     public function account(Request $request)
@@ -551,6 +737,15 @@ class HomeController extends Controller
             'id' => $industry->id,
             'name' => $industry->name,
         ])->toArray();
+
+        $districts = District::query()
+            ->select('id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn($d) => [
+                'id' => $d->id,
+                'name' => $d->name,
+            ])->toArray();
 
         $list_project_interest = collect();
         $list_post_interest = [];
@@ -616,7 +811,8 @@ class HomeController extends Controller
             'user',
             'list_project_interest',
             'list_post_interest',
-            'industries'
+            'industries',
+            'districts'
         ));
     }
     public function introducePotential(Request $request)
@@ -854,6 +1050,7 @@ class HomeController extends Controller
         $postPage = $request->input('post_page', 1);
         $posts = Post::with('interests')
             ->whereNull('parent_id')
+            ->where('status', Post::STATUS_ACTIVE)
             ->where('status_approve', 'approved')
             ->where('published_at', '<=', now())
             ->when($keyword, function ($query, $keyword) {
@@ -881,6 +1078,9 @@ class HomeController extends Controller
         $projects = Project::withRelations()
             ->whereNull('parent_id')
             ->where('status', 'approved')
+            ->where(function ($q) {
+                $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
+            })
             ->when($keyword, function ($query, $keyword) {
                 return $query->searchByName($keyword);
             })
@@ -906,6 +1106,7 @@ class HomeController extends Controller
         $guidePage = $request->input('guide_page', 1);
         $investment_guides = InvestmentGuide::with('interests')
             ->whereNull('parent_id')
+            ->where('status', InvestmentGuide::STATUS_ACTIVE)
             ->where('status_approve', 'approved')
             ->where('published_at', '<=', now())
             ->when($keyword, function ($query, $keyword) {
@@ -1320,10 +1521,8 @@ class HomeController extends Controller
 
         // 4. Có Cẩm nang đầu tư mới đăng tải trong vòng 30 ngày gần đây
         try {
-            $guides = InvestmentGuide::where(function($q) {
-                    $q->where('status_approve', 'approved')
-                      ->orWhere('status', 1);
-                })
+            $guides = InvestmentGuide::where('status_approve', 'approved')
+                ->where('status', InvestmentGuide::STATUS_ACTIVE)
                 ->whereNull('parent_id')
                 ->where('created_at', '>=', $since)
                 ->orderBy('created_at', 'desc')
