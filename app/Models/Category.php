@@ -75,6 +75,27 @@ class Category extends Model
         return Util::url_category($this);
     }
 
+    public static function getUrlByType(int $type, ?string $fallbackSlug = null): string
+    {
+        static $cache = [];
+        $cacheKey = $type . ':' . app()->getLocale();
+        if (array_key_exists($cacheKey, $cache)) {
+            return $cache[$cacheKey];
+        }
+
+        $category = self::where('status', self::STATUS_ACTIVE)
+            ->where('type', $type)
+            ->orderByRaw('CASE WHEN parent_id IS NULL OR parent_id = 0 THEN 0 ELSE 1 END')
+            ->orderBy('id', 'asc')
+            ->first();
+
+        if ($category && $category->slug) {
+            return $cache[$cacheKey] = Util::url_category($category);
+        }
+
+        return $cache[$cacheKey] = $fallbackSlug ? route('category', $fallbackSlug) : '#!';
+    }
+
     public function getAll($type = -1)
     {
         $query = Category::select($this->getSimpleField())

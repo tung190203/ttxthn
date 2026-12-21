@@ -492,10 +492,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 <div class="home-section-kicker text-uppercase">— {{ __('app.key_projects') }}</div>
                 <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mb-4 gap-3">
                     <h2 class="section__title m-0 font-heading" style="text-transform: none; font-size: clamp(20px, 4vw, 32px); font-weight: 800; line-height: 1.3;">{!! __('app.outstanding_investment_opportunities') !!}</h2>
-                            @php
-                                $localeLink = $locale === 'vi' ? 'vn' : $locale;
-                            @endphp
-                    <a href="{{ url($localeLink . '/' . __('app.projects_link') ) }}" class="text-decoration-none fw-bold flex-shrink-0" style="color: #1A6DFF;">{{ __('app.view_more') }}
+                    <a href="{{ route('projects') }}" class="text-decoration-none fw-bold flex-shrink-0" style="color: #1A6DFF;">{{ __('app.view_more') }}
                         <i class="fas fa-arrow-right ms-1"></i></a>
                 </div>
 
@@ -602,10 +599,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 <div class="d-flex justify-content-between align-items-center mb-4 position-relative">
                     <h2 class="section__title m-0 font-heading" style="text-transform: none; font-size: clamp(24px, 4vw, 32px); font-weight: 800;">{!! __('app.latest_updates') !!}</h2>
                     <div class="d-flex align-items-center gap-4">
-                        @php
-                            $locale = app()->getLocale() === 'vi' ? 'vn' : app()->getLocale();
-                        @endphp
-                        <a href="{{ url($locale . '/' . __('app.news_link')) }}" class="text-decoration-none fw-bold"
+                        <a href="{{ \App\Models\Category::getUrlByType(\App\Models\Category::CATEGORY_TYPE_POST) }}" class="text-decoration-none fw-bold"
                             style="color: #1677ff; font-size: 14px;">{{ __('app.view_more') }} <i class="fas fa-arrow-right ms-1"></i></a>
                     </div>
                 </div>
