@@ -1364,16 +1364,188 @@
             <h2 class="section__title text-white" style="pointer-events: auto; text-shadow: 0 2px 10px rgba(0,0,0,0.8);">{{ __('app.virtual_map') }}</h2>
             
             @if($effectiveVrtourLink)
-            <div class="mt-4" style="pointer-events: auto; position: relative; height: 100px;">
+            <div class="mt-4 d-flex justify-content-center align-items-center flex-wrap gap-3" style="pointer-events: auto; position: relative; z-index: 20;">
                 <a href="{{ $effectiveVrtourLink }}" class="btn btn-warning text-white custom-btn-vrtour"
+                    style="position: static; left: auto; transform: none; display: inline-flex; align-items: center;"
                     target="_blank" rel="noopener noreferrer">
                     {{ __('app.view_vr_tour') }}
                 </a>
+                <button type="button" class="btn btn-light fw-bold shadow" data-bs-toggle="modal" data-bs-target="#vrtourShareEmbedModal"
+                    style="border-radius: 12px; padding: 16px 24px; font-size: 1.05rem; color: #0f172a; box-shadow: 0 4px 12px rgba(0,0,0,0.3); white-space: nowrap;">
+                    <i class="fas fa-qrcode me-2"></i>QR &amp; Nhúng iframe
+                </button>
             </div>
             @endif
         </div>
     </div>
 </section>
+
+@if($effectiveVrtourLink)
+@php
+    $vrPublicHotspots = \App\Models\Hotspot::where('vrtour_id', $project->id)
+        ->where('is_draft', false)
+        ->orderBy('id')
+        ->get(['id', 'potision', 'tooltip']);
+    $vrBaseDirectUrl = route('show_Vrtour', ['slug' => $project->slug]);
+    $vrBaseEmbedUrl = route('show_Vrtour_embed', ['slug' => $project->slug]);
+@endphp
+<div class="modal fade" id="vrtourShareEmbedModal" tabindex="-1" aria-labelledby="vrtourShareEmbedLabel" aria-hidden="true" style="z-index: 100060;">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="vrtourShareEmbedLabel">
+                    <i class="fas fa-qrcode me-2"></i>Truy cập VRTour qua Mã QR &amp; Nhúng iframe
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-4">
+                    <div class="col-md-5 text-center border-end">
+                        <div class="fw-semibold mb-2">Quét mã QR mở trực tiếp VRTour</div>
+                        <div id="feVrtourQrBox" class="d-inline-flex justify-content-center align-items-center p-3 bg-white border rounded shadow-sm mb-2" style="min-width: 196px; min-height: 196px;"></div>
+                        <div class="mb-2 text-start">
+                            <label class="form-label small fw-semibold mb-1" for="feVrHotspotSelect">Điểm đến (Hotspot deep-link)</label>
+                            <select id="feVrHotspotSelect" class="form-select form-select-sm">
+                                <option value="">Toàn cảnh VRTour dự án</option>
+                                @foreach($vrPublicHotspots as $hs)
+                                    <option value="{{ $hs->id }}">{{ $hs->tooltip ?: ($hs->potision ?: ('Hotspot #' . $hs->id)) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="d-flex justify-content-center gap-2 mt-2">
+                            <button type="button" id="feVrDownloadQrBtn" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-download me-1"></i>Tải QR (PNG)
+                            </button>
+                            <a id="feVrOpenDirectBtn" href="{{ $vrBaseDirectUrl }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm">
+                                Mở link ↗
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <div class="fw-semibold mb-2">Mã nhúng <code>&lt;iframe&gt;</code> cho Website Sở/Ngành &amp; Đối tác</div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small mb-1" for="feVrWidth">Chiều rộng</label>
+                                <input type="text" id="feVrWidth" class="form-control form-control-sm" value="100%">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small mb-1" for="feVrHeight">Chiều cao</label>
+                                <input type="text" id="feVrHeight" class="form-control form-control-sm" value="600px">
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch mt-1">
+                                    <input class="form-check-input" type="checkbox" id="feVrAutoplay" checked>
+                                    <label class="form-check-label small" for="feVrAutoplay">Tự động phát (autoplay)</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch mt-1">
+                                    <input class="form-check-input" type="checkbox" id="feVrControls" checked>
+                                    <label class="form-check-label small" for="feVrControls">Hiện thanh điều hướng</label>
+                                </div>
+                            </div>
+                        </div>
+                        <label class="form-label small fw-semibold mb-1" for="feVrEmbedCode">Đoạn mã nhúng HTML</label>
+                        <textarea id="feVrEmbedCode" class="form-control form-control-sm font-monospace" rows="4" readonly></textarea>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <a id="feVrPreviewEmbedBtn" href="{{ $vrBaseEmbedUrl }}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm">
+                                <i class="fas fa-external-link-alt me-1"></i>Xem thử giao diện nhúng
+                            </a>
+                            <button type="button" id="feVrCopyEmbedBtn" class="btn btn-primary btn-sm">
+                                <i class="fas fa-copy me-1"></i>Sao chép mã nhúng
+                            </button>
+                        </div>
+                        <div id="feVrCopyStatus" class="small text-success mt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    (function () {
+        const directBase = @json($vrBaseDirectUrl);
+        const embedBase = @json($vrBaseEmbedUrl);
+        const qrBox = document.getElementById('feVrtourQrBox');
+        const hsSel = document.getElementById('feVrHotspotSelect');
+        const wInp = document.getElementById('feVrWidth');
+        const hInp = document.getElementById('feVrHeight');
+        const autoChk = document.getElementById('feVrAutoplay');
+        const ctrlChk = document.getElementById('feVrControls');
+        const codeArea = document.getElementById('feVrEmbedCode');
+        const openDirectBtn = document.getElementById('feVrOpenDirectBtn');
+        const previewBtn = document.getElementById('feVrPreviewEmbedBtn');
+        const copyBtn = document.getElementById('feVrCopyEmbedBtn');
+        const copyStatus = document.getElementById('feVrCopyStatus');
+        const dlBtn = document.getElementById('feVrDownloadQrBtn');
+
+        function renderShareControls() {
+            if (!qrBox || !codeArea) return;
+            const hsId = hsSel ? hsSel.value : '';
+            const qs = new URLSearchParams({
+                autoplay: autoChk && autoChk.checked ? '1' : '0',
+                controls: ctrlChk && ctrlChk.checked ? '1' : '0'
+            }).toString();
+
+            const directUrl = hsId ? (directBase + '/hotspot/' + encodeURIComponent(hsId)) : directBase;
+            const embedUrl = (hsId ? (embedBase + '/hotspot/' + encodeURIComponent(hsId)) : embedBase) + '?' + qs;
+            const w = (wInp && wInp.value.trim()) || '100%';
+            const h = (hInp && hInp.value.trim()) || '600px';
+
+            if (openDirectBtn) openDirectBtn.href = directUrl;
+            if (previewBtn) previewBtn.href = embedUrl;
+            codeArea.value = `<iframe src="${embedUrl}" width="${w}" height="${h}" style="border:0;border-radius:8px;" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; xr-spatial-tracking"></iframe>`;
+
+            qrBox.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(qrBox, {
+                    text: directUrl,
+                    width: 170,
+                    height: 170,
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        }
+
+        [hsSel, wInp, hInp, autoChk, ctrlChk].forEach(el => {
+            if (el) el.addEventListener('change', renderShareControls);
+            if (el && el.tagName === 'INPUT' && el.type === 'text') {
+                el.addEventListener('input', renderShareControls);
+            }
+        });
+
+        const modalEl = document.getElementById('vrtourShareEmbedModal');
+        if (modalEl) {
+            modalEl.addEventListener('shown.bs.modal', renderShareControls);
+        }
+
+        if (copyBtn && codeArea) {
+            copyBtn.addEventListener('click', function () {
+                navigator.clipboard.writeText(codeArea.value).then(() => {
+                    if (copyStatus) {
+                        copyStatus.textContent = 'Đã sao chép mã nhúng iframe!';
+                        setTimeout(() => { copyStatus.textContent = ''; }, 2500);
+                    }
+                });
+            });
+        }
+
+        if (dlBtn && qrBox) {
+            dlBtn.addEventListener('click', function () {
+                const canvas = qrBox.querySelector('canvas');
+                const img = qrBox.querySelector('img');
+                const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+                if (!dataUrl) return;
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = 'vrtour-qr-{{ $project->slug }}.png';
+                a.click();
+            });
+        }
+    })();
+</script>
+@endif
 
 <script>
     function enableVrInteraction() {

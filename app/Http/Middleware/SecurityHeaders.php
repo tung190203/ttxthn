@@ -21,23 +21,31 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        $isVrtourEmbed = $request->is('embed/vrtour/*')
+            || $request->is('vn/embed/vrtour/*')
+            || $request->is('en/embed/vrtour/*');
+
         $response->headers->remove('X-Powered-By');
-        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        if (!$isVrtourEmbed) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        } else {
+            $response->headers->remove('X-Frame-Options');
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy());
+        $isSecure = $request->isSecure() || app()->environment('production');
+        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($isVrtourEmbed, $isSecure));
 
         return $response;
     }
 
-    private function contentSecurityPolicy(): string
+    private function contentSecurityPolicy(bool $allowExternalFrame = false, bool $upgradeInsecure = false): string
     {
-        return implode('; ', [
+        $directives = [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            "frame-ancestors 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "img-src 'self' data: blob: https:",
@@ -45,9 +53,20 @@ class SecurityHeaders
             "connect-src 'self' https:",
             "worker-src 'self' blob:",
             "child-src 'self' blob:",
-            "frame-src 'self' https://www.facebook.com https://web.facebook.com https://momento360.com https://www.momento360.com",
+            $allowExternalFrame
+                ? "frame-src 'self' https: http:"
+                : "frame-src 'self' https://www.facebook.com https://web.facebook.com https://momento360.com https://www.momento360.com",
             "object-src 'none'",
-            "upgrade-insecure-requests",
-        ]);
+        ];
+
+        if (!$allowExternalFrame) {
+            $directives[] = "frame-ancestors 'self'";
+        }
+
+        if ($upgradeInsecure) {
+            $directives[] = "upgrade-insecure-requests";
+        }
+
+        return implode('; ', $directives);
     }
 }

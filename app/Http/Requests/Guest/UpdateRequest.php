@@ -34,6 +34,12 @@ class UpdateRequest extends FormRequest
             'tax_code' => 'nullable|string|max:50',
             'interested_sectors' => 'nullable|array',
             'interested_sectors.*' => 'exists:project_industries,id',
+            'expected_capital' => 'nullable|string|max:100',
+            'target_districts' => 'nullable|array',
+            'target_districts.*' => 'string|max:150',
+            'notify_email' => 'nullable|boolean',
+            'notify_browser_push' => 'nullable|boolean',
+            'notify_project_updates' => 'nullable|boolean',
         ];
     }
 

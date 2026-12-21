@@ -68,7 +68,13 @@ class PostController extends Controller
     public function detail(Request $request, $slug, $id)
     {
         /* @var $post Post */
-        $post = Post::where('id', $id)->firstOrFail();
+        $postQuery = Post::where('id', $id);
+        if (!auth('web')->check()) {
+            $postQuery->where('status', Post::STATUS_ACTIVE)
+                ->where('status_approve', 'approved')
+                ->whereNull('parent_id');
+        }
+        $post = $postQuery->firstOrFail();
 
         $category = Category::where('id', data_get($post, 'cat_id'))->first();
 

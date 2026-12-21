@@ -13,7 +13,7 @@
     <link href="{{ asset('backend_assets/vendor/bootstrap/tempusdominus-bootstrap-4.min.css') }}" rel="stylesheet">
     <link href="{{ asset('backend_assets/vendor/bootstrap/icheck-bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('backend_assets/css/adminlte.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('backend_assets/vendor/overlayScrollbars/OverlayScrollbars.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('backend_assets/vendor/OverlayScrollbars/OverlayScrollbars.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.3.0/css/flag-icon.min.css">
     <link rel="stylesheet" href="{{ asset('backend_assets/vendor/toastr/toastr.min.css') }}">
     <link href="{{ asset('backend_assets/css/style.css') }}?v=1.1.1" rel="stylesheet">
@@ -93,7 +93,7 @@
     </div>
 
     <script src="{{ asset('backend_assets/vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
-    <script src="{{ asset('backend_assets/vendor/overlayScrollbars/jquery.overlayScrollbars.min.js') }}"></script>
+    <script src="{{ asset('backend_assets/vendor/OverlayScrollbars/jquery.overlayScrollbars.min.js') }}"></script>
     <script src="{{ asset('backend_assets/vendor/bootstrap/bootstrap-switch.min.js') }}"></script>
     <script src="{{ asset('backend_assets/js/adminlte.js') }}"></script>
     <script src="{{ asset('backend_assets/vendor/toastr/toastr.min.js') }}"></script>

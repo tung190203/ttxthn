@@ -15,9 +15,14 @@ class InvestMentGuideController extends Controller
 {
     public function detail(Request $request, $slug, $id)
     {
-        $investment_guide = InvestmentGuide::
-            where('published_at' , '<=', Carbon::now())
-            ->where('id', $id)->firstOrFail();
+        $guideQuery = InvestmentGuide::where('published_at', '<=', Carbon::now())
+            ->where('id', $id);
+        if (!auth('web')->check()) {
+            $guideQuery->where('status', InvestmentGuide::STATUS_ACTIVE)
+                ->where('status_approve', 'approved')
+                ->whereNull('parent_id');
+        }
+        $investment_guide = $guideQuery->firstOrFail();
 
         $category = Category::where('id', data_get($investment_guide, 'cat_id'))->first();
         $investment_guide->increment('view_num');

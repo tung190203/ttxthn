@@ -27,6 +27,7 @@ Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConne
 Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
 Route::get('/api/public/recent-updates', [HomeController::class, 'getRecentProjectUpdates'])->name('api_public_recent_updates_direct');
 Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow'])->name('api_project_progress');
+Route::get('/qr/{code}', [HomeController::class, 'redirectQrShortlink'])->name('vrtour.qr.redirect');
 
 Route::localized(function () {
     Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow']);
@@ -58,6 +59,8 @@ Route::localized(function () {
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('guest_password_update');
         Route::get('/logout', [AuthController::class, 'logout'])->name('guest_logout');
         Route::post('/update-info', [AuthController::class, 'updateAccount'])->name('guest_update_account');
+        Route::post('/notification-preferences', [AuthController::class, 'updateNotificationPreferences'])->name('guest_notification_preferences');
+        Route::post('/delete-account', [AuthController::class, 'deleteAccount'])->name('guest_delete_account');
         Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('google_login');
         Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
         
@@ -70,6 +73,7 @@ Route::localized(function () {
         Route::get('/compare/{id}', [\App\Http\Controllers\GuestDashboardController::class, 'showCompareSession'])->name('guest.compare.show');
         Route::post('/compare/{id}/notes', [\App\Http\Controllers\GuestDashboardController::class, 'saveCompareNotes'])->name('guest.compare.notes.save');
         Route::get('/compare/{id}/export-pdf', [\App\Http\Controllers\GuestDashboardController::class, 'exportComparePdf'])->name('guest.compare.export_pdf');
+        Route::get("/notifications/unread-poll", [\App\Http\Controllers\GuestNotificationController::class, "unreadPoll"])->name("guest.notifications.unread_poll");
         Route::get("/notifications/{id}", [\App\Http\Controllers\GuestNotificationController::class, "read"])->name("guest.notifications.read");
         Route::post("/notifications/read-all", [\App\Http\Controllers\GuestNotificationController::class, "markAllAsRead"])->name("guest.notifications.read_all");
     });
@@ -84,9 +88,15 @@ Route::localized(function () {
     Route::get('/api/railway-projects', [MapController::class, 'getRailwayProjects'])->name('api_railway_projects');
     Route::get('/api/public/recent-updates', [HomeController::class, 'getRecentProjectUpdates'])->name('api_public_recent_updates');
     Route::get('/projects', [HomeController::class, 'projects'])->name('projects');
+    Route::get('/van-ban-phap-ly', [\App\Http\Controllers\LegalDocumentPublicController::class, 'index'])->name('legal_documents.index');
+    Route::get('/van-ban-phap-ly/{slug}', [\App\Http\Controllers\LegalDocumentPublicController::class, 'show'])->name('legal_documents.show');
+    Route::get('/van-ban-phap-ly/{slug}/download', [\App\Http\Controllers\LegalDocumentPublicController::class, 'download'])->name('legal_documents.download');
     Route::get('/industrial-projects', [HomeController::class, 'industrialProjects'])->name('industrial_projects');
     Route::get('/project-detail/{slug}', [HomeController::class, 'projectDetail'])->name('project_detail');
     Route::get('/vrtour/{slug}', [HomeController::class, 'showVrtour'])->name('show_Vrtour');
+    Route::get('/vrtour/{slug}/hotspot/{hotspot}', [HomeController::class, 'showVrtour'])->name('show_Vrtour_hotspot');
+    Route::get('/embed/vrtour/{slug}', [HomeController::class, 'embedVrtour'])->name('show_Vrtour_embed');
+    Route::get('/embed/vrtour/{slug}/hotspot/{hotspot}', [HomeController::class, 'embedVrtour'])->name('show_Vrtour_embed_hotspot');
     Route::get('/account', [HomeController::class, 'account'])->name('account');
     Route::get('/sitemap.xml', [HomeController::class, 'siteMap'])->name('site_map');
     Route::match(['get', 'post'], '/lien-he', [HomeController::class, 'contact'])->name('contact');

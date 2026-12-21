@@ -31,7 +31,16 @@ class ProjectUpdatedNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database'];
+        $emailEnabled = method_exists($notifiable, 'getNotificationPreference')
+            ? $notifiable->getNotificationPreference('email_enabled', true)
+            : true;
+
+        if ($emailEnabled) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
     }
 
     protected function resolveProjectName(): string

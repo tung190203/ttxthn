@@ -92,6 +92,17 @@
                                             @endif
                                         </li>
                                     @endforeach
+                                    @php
+                                        $hasLegalMenu = collect($share['main_menu'] ?? [])->contains(fn($m) => str_contains((string) ($m['href'] ?? ''), 'van-ban-phap-ly'));
+                                    @endphp
+                                    @if(!$hasLegalMenu)
+                                        <li class="menu-item">
+                                            <a class="menu-link {{ request()->routeIs('legal_documents.*') ? 'active' : '' }}"
+                                               href="{{ route('legal_documents.index') }}">
+                                                {{ app()->getLocale() === 'en' ? 'Legal Documents' : 'Văn bản pháp lý' }}
+                                            </a>
+                                        </li>
+                                    @endif
                                 </ul>
 
                             </div>
@@ -204,3 +215,49 @@
         </nav>
     </div>
 </header>
+@auth('guest')
+    @if(auth('guest')->user()->getNotificationPreference('browser_push_enabled', false))
+        <script>
+            (function () {
+                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                const pollUrl = @json(route('guest.notifications.unread_poll'));
+                const seenKey = 'guest_browser_push_seen_ids';
+
+                function getSeenIds() {
+                    try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch (e) { return []; }
+                }
+                function saveSeenIds(ids) {
+                    try { localStorage.setItem(seenKey, JSON.stringify(ids.slice(-50))); } catch (e) {}
+                }
+
+                function pollGuestPush() {
+                    fetch(pollUrl, { headers: { 'Accept': 'application/json' } })
+                        .then(r => r.ok ? r.json() : null)
+                        .then(data => {
+                            if (!data || !data.enabled || !Array.isArray(data.notifications)) return;
+                            const seen = getSeenIds();
+                            let changed = false;
+                            data.notifications.forEach(item => {
+                                if (!seen.includes(item.id)) {
+                                    seen.push(item.id);
+                                    changed = true;
+                                    const n = new Notification(item.title || 'Bản đồ đầu tư Hà Nội', {
+                                        body: item.message || 'Bạn có cập nhật mới.'
+                                    });
+                                    n.onclick = function () {
+                                        window.focus();
+                                        if (item.url) window.location.href = item.url;
+                                    };
+                                }
+                            });
+                            if (changed) saveSeenIds(seen);
+                        })
+                        .catch(() => {});
+                }
+
+                setTimeout(pollGuestPush, 3000);
+                setInterval(pollGuestPush, 60000);
+            })();
+        </script>
+    @endif
+@endauth

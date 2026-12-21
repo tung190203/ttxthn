@@ -45,7 +45,8 @@ class HotspotController extends Controller
         }
         $vrtour = $query->orderBy('name')->get();
         $investmentStatuses = InvestmentProductStatus::orderBy('id')->get();
-        return view('backend.vrtour.hotspot.index', compact('vrtour', 'investmentStatuses'));
+        $vacancyThreshold = $this->getVacancyThreshold();
+        return view('backend.vrtour.hotspot.index', compact('vrtour', 'investmentStatuses', 'vacancyThreshold'));
     }
 
     public function getHotspot(Request $request, $vrtour_id)
@@ -767,5 +768,197 @@ class HotspotController extends Controller
             ),
             $filename
         );
+    }
+
+    private function getVacancyThreshold(): float
+    {
+        try {
+            $setting = \App\Models\Setting::where('skey', 'hotspot_vacancy_alert_threshold')->first();
+            if ($setting) {
+                $raw = $setting->getTranslation('svalue', 'vi', false) ?: $setting->svalue;
+                if (is_numeric($raw)) {
+                    return (float) $raw;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fallback mặc định 40%
+        }
+        return 40.0;
+    }
+
+    /**
+     * Phân loại trạng thái lô đất: vacant (trống) | negotiating (đang thương lượng) | occupied (đã lấp đầy)
+     */
+    private function classifyLotStatus(?string $statusName): string
+    {
+        if (!$statusName) {
+            return 'vacant';
+        }
+        $lower = mb_strtolower(trim($statusName));
+        if (str_contains($lower, 'trống') || str_contains($lower, 'vacant') || str_contains($lower, 'available') || str_contains($lower, 'chưa')) {
+            return 'vacant';
+        }
+        if (str_contains($lower, 'thương lượng') || str_contains($lower, 'đàm phán') || str_contains($lower, 'negotiat') || str_contains($lower, 'giữ chỗ')) {
+            return 'negotiating';
+        }
+        return 'occupied';
+    }
+
+    /**
+     * API thống kê tỷ lệ lấp đầy theo KCN/VRTour, so sánh giữa các kỳ (tháng/quý) & cảnh báo tỷ lệ trống vượt ngưỡng
+     */
+    public function occupancyStats(Request $request)
+    {
+        $user = auth('web')->user();
+        $period = $request->input('period', 'month') === 'quarter' ? 'quarter' : 'month';
+        $filterProjectId = $request->filled('vrtour_id') ? (int) $request->input('vrtour_id') : null;
+
+        $threshold = $this->getVacancyThreshold();
+
+        $projectQuery = Project::query()->visibleFor($user);
+        $scope = $user->getScope('project');
+        if (!empty($scope)) {
+            $projectQuery->whereIn('id', $scope);
+        }
+        $accessibleProjects = $projectQuery->orderBy('name')->get(['id', 'name'])->keyBy('id');
+        $accessibleIds = $accessibleProjects->keys()->all();
+
+        $targetIds = ($filterProjectId && in_array($filterProjectId, $accessibleIds, true))
+            ? [$filterProjectId]
+            : $accessibleIds;
+
+        $statusMap = InvestmentProductStatus::pluck('name', 'id')->all();
+
+        $hotspots = empty($targetIds)
+            ? collect()
+            : Hotspot::whereIn('vrtour_id', $targetIds)
+                ->where('is_draft', 0)
+                ->where('type', 2)
+                ->get(['id', 'vrtour_id', 'investment_product_statuses_id', 'created_at', 'updated_at']);
+
+        // 1. Tổng hợp hiện tại theo từng KCN / VRTour
+        $byProject = [];
+        foreach ($hotspots as $hs) {
+            $pid = (int) $hs->vrtour_id;
+            if (!isset($byProject[$pid])) {
+                $byProject[$pid] = [
+                    'id' => $pid,
+                    'name' => $accessibleProjects[$pid]->name ?? ('Dự án #' . $pid),
+                    'total' => 0,
+                    'occupied' => 0,
+                    'negotiating' => 0,
+                    'vacant' => 0,
+                ];
+            }
+            $byProject[$pid]['total']++;
+            $cat = $this->classifyLotStatus($statusMap[$hs->investment_product_statuses_id] ?? null);
+            $byProject[$pid][$cat]++;
+        }
+
+        $projectsSummary = [];
+        $alerts = [];
+        foreach ($byProject as $row) {
+            $total = max(1, $row['total']);
+            $occRate = round(($row['occupied'] / $total) * 100, 1);
+            $vacRate = round(($row['vacant'] / $total) * 100, 1);
+            $isAlert = $vacRate >= $threshold;
+            $item = array_merge($row, [
+                'occupancy_rate' => $occRate,
+                'vacancy_rate' => $vacRate,
+                'is_alert' => $isAlert,
+            ]);
+            $projectsSummary[] = $item;
+            if ($isAlert) {
+                $alerts[] = $item;
+            }
+        }
+
+        usort($projectsSummary, fn($a, $b) => $b['vacancy_rate'] <=> $a['vacancy_rate']);
+        usort($alerts, fn($a, $b) => $b['vacancy_rate'] <=> $a['vacancy_rate']);
+
+        // 2. So sánh tỷ lệ lấp đầy giữa các kỳ (6 tháng hoặc 4 quý gần nhất)
+        $periods = [];
+        $totalLots = $hotspots->count();
+        $bucketCount = $period === 'quarter' ? 4 : 6;
+
+        for ($i = $bucketCount - 1; $i >= 0; $i--) {
+            if ($period === 'quarter') {
+                $endOfPeriod = now()->subQuarters($i)->endOfQuarter();
+                $qNum = (int) ceil($endOfPeriod->month / 3);
+                $label = 'Q' . $qNum . '/' . $endOfPeriod->year;
+            } else {
+                $endOfPeriod = now()->subMonths($i)->endOfMonth();
+                $label = $endOfPeriod->format('m/Y');
+            }
+
+            // Đếm các lô đã tồn tại & được cập nhật sang trạng thái lấp đầy tính đến cuối kỳ đó
+            $lotsUpToPeriod = $hotspots->filter(fn($h) => !$h->created_at || $h->created_at->lte($endOfPeriod));
+            $periodTotal = $lotsUpToPeriod->count();
+            if ($periodTotal === 0) {
+                $periodTotal = $totalLots;
+                $lotsUpToPeriod = $hotspots;
+            }
+
+            $occCount = 0;
+            $vacCount = 0;
+            foreach ($lotsUpToPeriod as $h) {
+                $cat = $this->classifyLotStatus($statusMap[$h->investment_product_statuses_id] ?? null);
+                $updatedBeforeEnd = !$h->updated_at || $h->updated_at->lte($endOfPeriod);
+                if ($cat === 'occupied' && $updatedBeforeEnd) {
+                    $occCount++;
+                } else {
+                    $vacCount++;
+                }
+            }
+
+            $denom = max(1, $periodTotal);
+            $periods[] = [
+                'label' => $label,
+                'total' => $periodTotal,
+                'occupied' => $occCount,
+                'vacant' => $vacCount,
+                'occupancy_rate' => $periodTotal > 0 ? round(($occCount / $denom) * 100, 1) : 0,
+                'vacancy_rate' => $periodTotal > 0 ? round(($vacCount / $denom) * 100, 1) : 0,
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'threshold' => $threshold,
+            'period' => $period,
+            'projects' => $projectsSummary,
+            'alerts' => $alerts,
+            'periods' => $periods,
+        ]);
+    }
+
+    /**
+     * Lưu ngưỡng cảnh báo tỷ lệ đất trống (%)
+     */
+    public function updateVacancyThreshold(Request $request)
+    {
+        $validated = $request->validate([
+            'threshold' => 'required|numeric|min:1|max:100',
+        ], [
+            'threshold.required' => 'Vui lòng nhập ngưỡng cảnh báo (%).',
+            'threshold.min' => 'Ngưỡng tối thiểu là 1%.',
+            'threshold.max' => 'Ngưỡng tối đa là 100%.',
+        ]);
+
+        $val = (string) round((float) $validated['threshold'], 1);
+        $setting = \App\Models\Setting::where('skey', 'hotspot_vacancy_alert_threshold')->first();
+        if (!$setting) {
+            $setting = new \App\Models\Setting();
+            $setting->skey = 'hotspot_vacancy_alert_threshold';
+        }
+        $setting->setTranslation('svalue', 'vi', $val);
+        $setting->setTranslation('svalue', 'en', $val);
+        $setting->save();
+
+        return response()->json([
+            'success' => true,
+            'threshold' => round((float) $validated['threshold'], 1),
+            'message' => 'Đã cập nhật ngưỡng cảnh báo tỷ lệ đất trống.',
+        ]);
     }
 }
