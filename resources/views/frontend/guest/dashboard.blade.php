@@ -421,10 +421,7 @@
                     </div>
                 </div>
             </div>
-            @php
-                $locale = app()->getLocale() === 'vi' ? 'vn' : app()->getLocale();
-            @endphp
-            <nav class="d-flex justify-content-center mt-40 mt-lg-60"><a class="button" href="{{ url($locale . '/' . __('app.projects_link')) }}" style="text-transform: capitalize;">{{ __('app.view_more') }}</a></nav>
+            <nav class="d-flex justify-content-center mt-40 mt-lg-60"><a class="button" href="{{ route('projects') }}" style="text-transform: capitalize;">{{ __('app.view_more') }}</a></nav>
             @endif
         </div>
     </section>
@@ -490,11 +487,8 @@
                         </div>
                     </div>
                 </div>
-                @php
-                    $locale = app()->getLocale() === 'vi' ? 'vn' : app()->getLocale();
-                @endphp
                 <nav class="d-flex justify-content-center mt-40 mt-lg-60">
-                    <a class="button" href="{{ url($locale . '/' . __('app.news_link')) }}" style="text-transform: capitalize;">{{ __('app.view_more') }}</a>
+                    <a class="button" href="{{ \App\Models\Category::getUrlByType(\App\Models\Category::CATEGORY_TYPE_POST) }}" style="text-transform: capitalize;">{{ __('app.view_more') }}</a>
                 </nav>
             @endif
         </div>

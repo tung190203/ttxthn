@@ -19,9 +19,12 @@
         <nav class="project-nav">
             <div class="container">
                 <ul class="project-nav__list">
+                    @php
+                        $currentCategorySlug = request()->route('slug') ?: $setting['menu_active'];
+                    @endphp
                     <li>
                         <a 
-                            href="{{ route('category', array_merge(['slug' => $setting['menu_active']], request()->only('keyword'), ['cat_id' => null])) }}" 
+                            href="{{ route('category', array_merge(['slug' => $currentCategorySlug], request()->only('keyword'), ['cat_id' => null])) }}" 
                             class="{{ empty($selectedCatId) ? 'active' : '' }}">
                             {{ __('app.all') }}
                         </a>
@@ -29,7 +32,7 @@
                     @foreach($childCategories as $id => $name)
                         <li>
                             <a 
-                                href="{{ route('category', array_merge(['slug' => $setting['menu_active']], request()->only('keyword'), ['cat_id' => $id])) }}" 
+                                href="{{ route('category', array_merge(['slug' => $currentCategorySlug], request()->only('keyword'), ['cat_id' => $id])) }}" 
                                 class="{{ (int)$selectedCatId === $id ? 'active' : '' }}">
                                 {{ $name }}
                             </a>
@@ -42,7 +45,7 @@
             <div class="container">
                 <div class="row g-20">
                     <div class="col-lg-3">
-                        <form class="aside-form" method="GET" action="{{ route('category',['slug' => $setting['menu_active']]) }}">
+                        <form class="aside-form" method="GET" action="{{ route('category',['slug' => $currentCategorySlug]) }}">
                             <div class="mb-4">
                                 <div class="input-group">
                                     <input class="form-control" type="text" name="keyword" placeholder="{{ __('app.search') }}"
