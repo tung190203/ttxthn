@@ -92,17 +92,6 @@
                                             @endif
                                         </li>
                                     @endforeach
-                                    @php
-                                        $hasLegalMenu = collect($share['main_menu'] ?? [])->contains(fn($m) => str_contains((string) ($m['href'] ?? ''), 'van-ban-phap-ly'));
-                                    @endphp
-                                    @if(!$hasLegalMenu)
-                                        <li class="menu-item">
-                                            <a class="menu-link {{ request()->routeIs('legal_documents.*') ? 'active' : '' }}"
-                                               href="{{ route('legal_documents.index') }}">
-                                                {{ app()->getLocale() === 'en' ? 'Legal Documents' : 'Văn bản pháp lý' }}
-                                            </a>
-                                        </li>
-                                    @endif
                                 </ul>
 
                             </div>
