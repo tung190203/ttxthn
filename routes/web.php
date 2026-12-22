@@ -27,6 +27,17 @@ Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConne
 Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
 Route::get('/api/public/recent-updates', [HomeController::class, 'getRecentProjectUpdates'])->name('api_public_recent_updates_direct');
 Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow'])->name('api_project_progress');
+Route::get('/api/docs', function () {
+    return view('docs.swagger');
+})->name('api_docs');
+Route::get('/api/docs/openapi.yaml', function () {
+    $path = public_path('docs/openapi.yaml');
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'application/yaml; charset=utf-8',
+    ]);
+})->name('api_docs_spec');
 Route::get('/qr/{code}', [HomeController::class, 'redirectQrShortlink'])->name('vrtour.qr.redirect');
 
 Route::localized(function () {

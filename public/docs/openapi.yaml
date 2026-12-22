@@ -1,0 +1,726 @@
+openapi: 3.0.3
+info:
+  title: API Cổng thông tin xúc tiến đầu tư TP. Hà Nội (Giai đoạn 2 - 2026)
+  version: 2.0.0
+  description: |
+    Tài liệu mô tả các giao diện lập trình ứng dụng (REST API) của **Cổng thông tin xúc tiến đầu tư và trang quản trị nội dung** (`https://dautuhanoi.hanoi.gov.vn` / bản kiểm thử `https://test.hanoiinvestment.com`), phục vụ:
+    - Tra cứu, lọc dữ liệu dự án thu hút đầu tư và sản phẩm đầu tư trên Bản đồ số đa lớp (Multi-layer GIS).
+    - Khai thác dữ liệu không gian (GeoJSON, KML) và xuất dữ liệu mở (CSV, Excel, PDF) chuẩn hóa sẵn sàng kết nối LGSP Hà Nội.
+    - Tiện ích Nhà đầu tư (Dashboard, lưu quan tâm, so sánh tối đa 04 dự án, xuất PDF, thông báo).
+    - Văn bản pháp lý V2.0, tiến độ dự án và tích hợp Webhook đồng bộ với phân hệ AI Trợ lý ảo.
+
+    > **Lưu ý bảo mật:** API Key / Webhook Secret và thông tin tài khoản kiểm thử không lưu trong tài liệu này mà được gửi riêng cho đơn vị kiểm thử.
+  contact:
+    name: Công ty TNHH Dịch vụ Truyền thông Hải Minh
+servers:
+  - url: https://test.hanoiinvestment.com
+    description: Môi trường kiểm thử (Staging / Test)
+  - url: https://dautuhanoi.hanoi.gov.vn
+    description: Môi trường vận hành chính thức (Production - chỉ xem/đối chiếu)
+
+tags:
+  - name: GIS & Bản đồ đa lớp
+    description: API quản lý, truy vấn lớp bản đồ số đa lớp (GeoJSON, WMS/WFS/Tile), ranh giới hành chính và tuyến đường sắt đô thị.
+  - name: Dự án & Tra cứu
+    description: API truy vấn dự án theo khung nhìn bản đồ, lọc không gian (bán kính/đa giác), tiến độ dự án và cập nhật gần đây.
+  - name: Xuất dữ liệu
+    description: API xuất dữ liệu dự án, bản đồ và báo cáo sang định dạng GeoJSON, KML, CSV, Excel (.xlsx) và PDF.
+  - name: Tiện ích Nhà đầu tư
+    description: API phục vụ Dashboard Nhà đầu tư, lưu quan tâm, so sánh dự án (≤4 dự án) và thông báo thời gian thực.
+  - name: Văn bản pháp lý V2.0
+    description: Giao diện tra cứu và tải văn bản pháp lý công khai.
+  - name: Webhook tích hợp
+    description: Endpoint nhận sự kiện đồng bộ tri thức từ phân hệ AI Trợ lý ảo (xác thực HMAC-SHA256).
+
+components:
+  securitySchemes:
+    GuestSessionCookie:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: Phiên đăng nhập của tài khoản Nhà đầu tư (`auth:guest`).
+    AdminSessionCookie:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: Phiên đăng nhập của tài khoản Quản trị viên (`auth:web`).
+    TtxtWebhookSignature:
+      type: apiKey
+      in: header
+      name: X-TTXT-Signature
+      description: Chữ ký HMAC-SHA256 dạng `sha256=<hex>` ký trên raw request body bằng `TTXT_WEBHOOK_SECRET` (gửi riêng).
+
+  schemas:
+    MapLayer:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: object
+          example:
+            vi: Ranh giới hành chính Hà Nội
+            en: Hanoi Administrative Boundaries
+        type:
+          type: string
+          enum: [GeoJSON, WMS, WFS, Tile, KML]
+          example: GeoJSON
+        url_endpoint:
+          type: string
+          nullable: true
+          example: /api/layers/data/boundary
+        file_path:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        display_order:
+          type: integer
+          example: 1
+        layer_options:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    GeoJsonFeatureCollection:
+      type: object
+      properties:
+        type:
+          type: string
+          example: FeatureCollection
+        name:
+          type: string
+          example: Hanoi_Investment_Projects
+        features:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                example: Feature
+              properties:
+                type: object
+                additionalProperties: true
+              geometry:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum: [Point, LineString, MultiLineString, Polygon]
+                  coordinates:
+                    type: array
+                    items: {}
+
+    MapProjectItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 105
+        name:
+          type: string
+          example: Khu công nghiệp Bắc Phú Xuyên
+        lat:
+          type: number
+          format: double
+          example: 20.7421
+        lng:
+          type: number
+          format: double
+          example: 105.9134
+        type_number:
+          type: integer
+          nullable: true
+        type_name:
+          type: string
+          nullable: true
+          example: Đầu tư theo Luật Đầu tư
+        industry_number:
+          type: integer
+          nullable: true
+        industry_name:
+          type: string
+          nullable: true
+          example: Hạ tầng khu công nghiệp
+        area:
+          type: number
+          nullable: true
+          example: 327
+        unit:
+          type: string
+          example: ha
+        price:
+          type: number
+          nullable: true
+          example: 4500
+        link:
+          type: string
+          example: https://test.hanoiinvestment.com/project-detail/khu-cong-nghiep-bac-phu-xuyen
+        link_vrtour:
+          type: string
+          nullable: true
+          example: https://test.hanoiinvestment.com/vrtour/khu-cong-nghiep-bac-phu-xuyen
+
+    ProjectProgressResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          example: true
+        note:
+          type: string
+          example: Đang triển khai giải phóng mặt bằng giai đoạn 1
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_date_display:
+          type: string
+          nullable: true
+          example: 20/12/2026
+        milestones:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              status:
+                type: string
+              items:
+                type: array
+                items:
+                  type: object
+
+    TestConnectionRequest:
+      type: object
+      required: [url_endpoint]
+      properties:
+        url_endpoint:
+          type: string
+          example: https://test.hanoiinvestment.com/api/layers/data/boundary
+        type:
+          type: string
+          enum: [GeoJSON, WMS, WFS, Tile]
+          default: GeoJSON
+
+    TestConnectionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: OK
+        message:
+          type: string
+          example: Kết nối thành công (30 đối tượng GeoJSON).
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Unauthenticated.
+
+paths:
+  /api/layers:
+    get:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Lấy danh sách các lớp bản đồ số đa lớp đang hoạt động
+      description: Trả về danh sách layer công khai đang bật (cache 60 giây, đảm bảo thay đổi từ CMS phản ánh dưới 60 giây). Alias `/layers`.
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MapLayer'
+
+  /api/layers/data/boundary:
+    get:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Dữ liệu GeoJSON ranh giới hành chính TP. Hà Nội
+      description: Trả về FeatureCollection chuẩn GeoJSON (Polygon, tọa độ `[lng, lat]`) của các quận/huyện/thị xã thuộc Hà Nội.
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoJsonFeatureCollection'
+
+  /api/layers/data/railway:
+    get:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Dữ liệu GeoJSON các tuyến đường sắt đô thị Hà Nội
+      description: Trả về FeatureCollection chuẩn GeoJSON (LineString / MultiLineString) kèm thuộc tính màu tuyến.
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoJsonFeatureCollection'
+
+  /api/layers/test-connection:
+    post:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Kiểm tra kết nối tới nguồn dữ liệu bản đồ ngoài (WMS/WFS/GeoJSON/Tile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestConnectionRequest'
+      responses:
+        '200':
+          description: Kết nối thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestConnectionResponse'
+        '400':
+          description: Không thể kết nối hoặc dữ liệu nguồn không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestConnectionResponse'
+        '422':
+          description: URL rỗng hoặc sai định dạng
+
+  /api/districts:
+    get:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Danh sách địa bàn quận/huyện/thị xã kèm ranh giới
+      responses:
+        '200':
+          description: Danh sách quận/huyện
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    name_vi:
+                      type: string
+                    boundary:
+                      nullable: true
+
+  /api/railway-projects:
+    get:
+      tags: [GIS & Bản đồ đa lớp]
+      summary: Danh sách dự án thuộc lĩnh vực đường sắt đô thị
+      responses:
+        '200':
+          description: Danh sách dự án đường sắt có dữ liệu tuyến
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MapProjectItem'
+
+  /map/bounds:
+    get:
+      tags: [Dự án & Tra cứu]
+      summary: Truy vấn danh sách dự án theo khung nhìn bản đồ và bộ lọc
+      description: Hỗ trợ lọc theo bounding box (`minLat`, `maxLat`, `minLng`, `maxLng`), từ khóa, lĩnh vực, loại hình, địa bàn, trạng thái đầu tư và lọc không gian (`geo_mode=radius|polygon`).
+      parameters:
+        - name: minLat
+          in: query
+          required: true
+          schema: { type: number, format: double, example: 20.5 }
+        - name: maxLat
+          in: query
+          required: true
+          schema: { type: number, format: double, example: 21.4 }
+        - name: minLng
+          in: query
+          required: true
+          schema: { type: number, format: double, example: 105.2 }
+        - name: maxLng
+          in: query
+          required: true
+          schema: { type: number, format: double, example: 106.1 }
+        - name: tab
+          in: query
+          required: true
+          schema: { type: string, enum: [project, industrial], default: project }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string }
+        - name: industry
+          in: query
+          schema: { type: string }
+        - name: district
+          in: query
+          schema: { type: string }
+        - name: invest_status
+          in: query
+          schema: { type: string }
+        - name: geo_mode
+          in: query
+          description: Chế độ tìm kiếm không gian (`radius` hoặc `polygon`)
+          schema: { type: string, enum: [radius, polygon] }
+      responses:
+        '200':
+          description: Danh sách dự án phù hợp
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MapProjectItem'
+        '422':
+          description: Thiếu hoặc sai tham số tọa độ khung nhìn
+
+  /api/projects/{id}/progress:
+    get:
+      tags: [Dự án & Tra cứu]
+      summary: Lấy thông tin tiến độ đã xuất bản của dự án
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, example: 105 }
+        - name: lang
+          in: query
+          description: Ngôn ngữ hiển thị (`vi` hoặc `en`)
+          schema: { type: string, enum: [vi, en], default: vi }
+      responses:
+        '200':
+          description: Dữ liệu tiến độ dự án
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectProgressResponse'
+
+  /api/public/recent-updates:
+    get:
+      tags: [Dự án & Tra cứu]
+      summary: Danh sách dự án / VRTour mới cập nhật gần đây
+      responses:
+        '200':
+          description: Danh sách cập nhật mới nhất hiển thị trên Cổng
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /ajax-project-suggestions:
+    get:
+      tags: [Dự án & Tra cứu]
+      summary: Gợi ý tìm kiếm nhanh dự án theo từ khóa
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string, example: Hòa Lạc }
+      responses:
+        '200':
+          description: Danh sách gợi ý dự án
+
+  /api/map/export:
+    get:
+      tags: [Xuất dữ liệu]
+      summary: Xuất dữ liệu dự án trên bản đồ sang GeoJSON / KML / CSV
+      description: Hỗ trợ đầy đủ bộ lọc như `/map/bounds`. Alias `/public/map/export`.
+      parameters:
+        - name: format
+          in: query
+          description: Định dạng tệp xuất ra
+          schema:
+            type: string
+            enum: [geojson, kml, csv]
+            default: geojson
+        - name: tab
+          in: query
+          schema: { type: string, enum: [project, industrial], default: project }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: industry
+          in: query
+          schema: { type: string }
+        - name: district
+          in: query
+          schema: { type: string }
+        - name: invest_status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tệp dữ liệu tải xuống (`.geojson`, `.kml` hoặc `.csv`)
+          content:
+            application/geo+json:
+              schema:
+                $ref: '#/components/schemas/GeoJsonFeatureCollection'
+            application/vnd.google-earth.kml+xml:
+              schema:
+                type: string
+            text/csv:
+              schema:
+                type: string
+
+  /guest/dashboard/export:
+    get:
+      tags: [Xuất dữ liệu, Tiện ích Nhà đầu tư]
+      summary: Xuất danh sách dự án & tin tức quan tâm của Nhà đầu tư ra Excel (.xlsx)
+      security:
+        - GuestSessionCookie: []
+      responses:
+        '200':
+          description: Tệp Excel `danh-sach-quan-tam.xlsx`
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
+  /guest/compare:
+    post:
+      tags: [Tiện ích Nhà đầu tư]
+      summary: Tạo phiên so sánh dự án (từ 2 đến tối đa 4 dự án)
+      security:
+        - GuestSessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [project_ids]
+              properties:
+                project_ids:
+                  type: array
+                  minItems: 2
+                  maxItems: 4
+                  items:
+                    type: integer
+      responses:
+        '302':
+          description: Chuyển hướng tới `/guest/compare/{id}`
+
+  /guest/compare/{id}:
+    get:
+      tags: [Tiện ích Nhà đầu tư]
+      summary: Xem bảng so sánh chi tiết các dự án trong phiên
+      security:
+        - GuestSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Giao diện so sánh dự án
+
+  /guest/compare/{id}/notes:
+    post:
+      tags: [Tiện ích Nhà đầu tư]
+      summary: Lưu tên phiên và ghi chú đánh giá theo từng tiêu chí so sánh
+      security:
+        - GuestSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                notes:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Lưu ghi chú thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+
+  /guest/compare/{id}/export-pdf:
+    get:
+      tags: [Xuất dữ liệu, Tiện ích Nhà đầu tư]
+      summary: Xuất bảng so sánh dự án kèm ghi chú ra tệp PDF
+      security:
+        - GuestSessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Tệp PDF `SoSanhDuAn_YYYYMMDDHHmm.pdf`
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /guest/notifications/unread-poll:
+    get:
+      tags: [Tiện ích Nhà đầu tư]
+      summary: Kiểm tra thông báo chưa đọc của Nhà đầu tư (polling)
+      security:
+        - GuestSessionCookie: []
+      responses:
+        '200':
+          description: Danh sách thông báo chưa đọc
+
+  /interest:
+    post:
+      tags: [Tiện ích Nhà đầu tư]
+      summary: Lưu / bỏ lưu quan tâm dự án hoặc tin tức
+      security:
+        - GuestSessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, type]
+              properties:
+                id:
+                  type: integer
+                type:
+                  type: string
+                  example: App\Models\Project
+      responses:
+        '200':
+          description: Cập nhật trạng thái quan tâm thành công
+
+  /van-ban-phap-ly/{slug}/download:
+    get:
+      tags: [Văn bản pháp lý V2.0, Xuất dữ liệu]
+      summary: Tải tệp đính kèm văn bản pháp lý
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tệp văn bản đính kèm (PDF/DOCX)
+        '403':
+          description: Văn bản yêu cầu đăng nhập hoặc không đủ quyền tải
+        '404':
+          description: Không tìm thấy văn bản
+
+  /backend/bi-dashboard/export-pdf:
+    get:
+      tags: [Xuất dữ liệu]
+      summary: Xuất báo cáo BI Dashboard sang PDF (Quản trị)
+      security:
+        - AdminSessionCookie: []
+      responses:
+        '200':
+          description: Tệp PDF báo cáo BI
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  /backend/periodic-reports/{report}/download-excel:
+    get:
+      tags: [Xuất dữ liệu]
+      summary: Tải báo cáo định kỳ định dạng Excel (Quản trị)
+      security:
+        - AdminSessionCookie: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Tệp Excel báo cáo định kỳ
+
+  /backend/periodic-reports/{report}/download-pdf:
+    get:
+      tags: [Xuất dữ liệu]
+      summary: Tải báo cáo định kỳ định dạng PDF (Quản trị)
+      security:
+        - AdminSessionCookie: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Tệp PDF báo cáo định kỳ
+
+  /ttxt/webhook:
+    post:
+      tags: [Webhook tích hợp]
+      summary: Nhận sự kiện đồng bộ tri thức từ phân hệ AI Trợ lý ảo
+      description: Xác thực bằng chữ ký HMAC-SHA256 trong header `X-TTXT-Signature` và chống trùng sự kiện theo `X-TTXT-Event-Id`.
+      security:
+        - TtxtWebhookSignature: []
+      parameters:
+        - name: X-TTXT-Event-Id
+          in: header
+          required: true
+          schema: { type: string }
+        - name: X-TTXT-Event
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event_id: { type: string }
+                event: { type: string }
+                status: { type: string }
+                mode: { type: string }
+                documents_uploaded: { type: integer }
+                documents_failed: { type: integer }
+                cost_usd_total: { type: number }
+      responses:
+        '200':
+          description: Sự kiện đã được tiếp nhận (hoặc bỏ qua nếu trùng ID)
+        '401':
+          description: Chữ ký HMAC không hợp lệ
+        '422':
+          description: Thiếu `event_id`
