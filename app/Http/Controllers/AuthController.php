@@ -30,7 +30,10 @@ class AuthController extends Controller
         $guest = Auth::guard('guest')->user();
         $isFdi = $guest && $guest->investor_type === 'fdi';
 
-        $previousUrl = url()->previous() ?: url('/');
+        $intendedUrl = $request->session()->pull('guest_intended_url');
+        $previousUrl = $intendedUrl ?: (url()->previous() ?: url('/'));
+        $previousUrl = preg_replace('/([?&])open_login=1(&|$)/', '$1', $previousUrl);
+        $previousUrl = rtrim($previousUrl, '?&');
         $redirectUrl = $this->getRedirectUrlForGuest($previousUrl, $guest);
 
         return response()->json([

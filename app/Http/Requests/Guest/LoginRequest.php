@@ -118,6 +118,12 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if ($guest->status === 'rejected') {
+            throw ValidationException::withMessages([
+                'email' => 'Tài khoản của bạn đã bị từ chối. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
+            ]);
+        }
+
         // Check strange IP
         $currentIp = $this->ip();
         if ($guest->last_login_ip && $guest->last_login_ip !== $currentIp) {

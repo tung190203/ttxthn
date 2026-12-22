@@ -113,7 +113,7 @@ Trang quản trị nội dung truy cập tại đường dẫn `/backend` (đăn
    - Thêm mới lớp bản đồ (hỗ trợ `GeoJSON`, `WMS`, `WFS`, `Tile`, `KML`), nhập URL endpoint hoặc tải tệp lên.
    - Nhấn **Kiểm tra kết nối (Test Connection)** trước khi lưu — hệ thống tự kiểm tra nguồn và báo số lượng feature/tile hợp lệ hoặc mã lỗi.
    - Bật/tắt hiển thị và kéo thả sắp xếp thứ tự lớp (`display_order`) — thay đổi phản ánh ra bản đồ Cổng trong vòng dưới 60 giây.
-2. **Quản lý Người dùng & Phân quyền (`/backend/users`, `/backend/groups`):**
+2. **Quản lý Người dùng & Phân quyền (`/backend/user`, `/backend/group`):**
    - Tạo tài khoản cán bộ, gán nhóm vai trò (QTHT, QL, BTV, LĐ), khóa/mở khóa hoặc đặt lại mật khẩu.
 3. **Quản lý Tài khoản Nhà đầu tư (`/backend/guest`):**
    - Duyệt xác thực nâng cao cho tài khoản tổ chức, khóa/mở khóa tài khoản bị khóa tạm, đặt lại mật khẩu, xuất danh sách nhà đầu tư ra Excel.

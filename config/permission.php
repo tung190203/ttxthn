@@ -40,6 +40,15 @@ return [
         ],
         'super_admin_only' => false,
     ],
+    'legal_document' => [
+        'label' => 'Văn bản pháp lý',
+        'items' => [
+            'add' => 'Thêm',
+            'edit' => 'Sửa',
+            'delete' => 'Xóa',
+        ],
+        'super_admin_only' => false,
+    ],
     'popup' => [
         'label' => 'Popup',
         'items' => [
@@ -52,6 +61,7 @@ return [
     'vr_tour' => [
         'label' => 'Vrtour',
         'items' => [
+            'distribution' => 'Phân phối QR & Embed',
             "history" => "Lịch sử phiên bản",
             "approval" => "Quản lý duyệt vrtour",
             'skin' => 'Sửa skin',
@@ -79,6 +89,16 @@ return [
     ],
     'reports' => [
         'label' => 'Phân tích hành vi NĐT',
+        'super_admin_only' => false,
+    ],
+    'bi_analytics' => [
+        'label' => 'Báo cáo & BI',
+        'items' => [
+            'bi_dashboard' => 'Phân tích đầu tư (BI)',
+            'periodic_reports' => 'Báo cáo định kỳ',
+            'kpi_alerts' => 'Cấu hình KPI & Cảnh báo',
+            'system_health' => 'Giám sát hệ thống & SLA',
+        ],
         'super_admin_only' => false,
     ],
     'map' => [
@@ -135,12 +155,14 @@ return [
             'general' => 'Cài đặt chung',
             'seo' => 'Cài đặt SEO',
             'social' => 'Cài đặt mạng xã hội',
+            'progress_template' => 'Bộ mốc tiến độ mặc định',
         ],
         'super_admin_only' => true,
     ],
     'chatbot_management' => [
         'label' => 'Cấu hình Chatbot',
         'items' => [
+            'overview' => 'Tổng quan',
             'basic' => 'Cài đặt Cơ bản',
             'sync' => 'Đồng bộ Trí thức',
             'knowledge' => 'Tài liệu nội bộ',
@@ -150,6 +172,6 @@ return [
             'blacklist' => 'Rào chắn',
             'sessions' => 'Lịch sử & Insight',
         ],
-        'super_admin_only' => true,
+        'super_admin_only' => false,
     ]
 ];
