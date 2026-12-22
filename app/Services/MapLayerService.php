@@ -6,6 +6,7 @@ use App\Models\MapLayer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class MapLayerService
 {
@@ -89,7 +90,11 @@ class MapLayerService
                     $statusCode = method_exists($subResponse, 'getStatusCode') ? $subResponse->getStatusCode() : 200;
 
                     if ($statusCode === 200) {
-                        $content = method_exists($subResponse, 'getContent') ? $subResponse->getContent() : '';
+                        if ($subResponse instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse) {
+                            $content = File::get($subResponse->getFile()->getPathname());
+                        } else {
+                            $content = method_exists($subResponse, 'getContent') ? (string) $subResponse->getContent() : '';
+                        }
                         $data = json_decode($content, true);
                         $count = 0;
                         if (isset($data['type']) && $data['type'] === 'FeatureCollection' && isset($data['features'])) {
@@ -107,10 +112,14 @@ class MapLayerService
                         ];
                     }
                 } catch (\Throwable $e) {
+                    Log::error('MapLayerService internal route testConnection failed', [
+                        'path' => $normalizedPath,
+                        'error' => $e->getMessage(),
+                    ]);
                     return [
                         'success' => false,
-                        'code' => 500,
-                        'message' => 'Lỗi xử lý nguồn dữ liệu nội bộ: ' . $e->getMessage()
+                        'code' => 'INTERNAL_ERROR',
+                        'message' => 'Không thể xử lý nguồn dữ liệu nội bộ. Vui lòng kiểm tra lại cấu hình.'
                     ];
                 }
             }
@@ -127,6 +136,14 @@ class MapLayerService
                 'success' => false,
                 'code' => 'INVALID_URL',
                 'message' => 'Địa chỉ nguồn dữ liệu không hợp lệ.'
+            ];
+        }
+
+        if (!self::isSafeExternalUrl($url)) {
+            return [
+                'success' => false,
+                'code' => 'BLOCKED_URL',
+                'message' => 'Địa chỉ nguồn dữ liệu không được phép truy cập (chỉ chấp nhận HTTP/HTTPS công khai).'
             ];
         }
 
@@ -281,12 +298,57 @@ class MapLayerService
                     'message' => 'Kết nối thành công! Tệp Shapefile sẵn sàng nạp lên hệ thống.'
                 ];
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::warning('MapLayerService external testConnection failed', [
+                'url' => $url,
+                'type' => $type,
+                'error' => $e->getMessage(),
+            ]);
             return [
                 'success' => false,
-                'code' => 'EXCEPTION',
-                'message' => "Không kết nối được tới nguồn dữ liệu. Mã lỗi: " . ($e->getCode() ?: 'TIMEOUT') . ". Kiểm tra lại địa chỉ hoặc quyền truy cập."
+                'code' => 'CONNECTION_FAILED',
+                'message' => 'Không kết nối được tới nguồn dữ liệu. Vui lòng kiểm tra lại địa chỉ hoặc quyền truy cập.'
             ];
         }
+    }
+
+    /**
+     * Chặn SSRF: chỉ cho phép scheme http/https và không cho phép trỏ tới IP nội bộ/loopback/link-local.
+     */
+    private static function isSafeExternalUrl(string $url): bool
+    {
+        $parsed = parse_url($url);
+        if (!$parsed || empty($parsed['scheme']) || empty($parsed['host'])) {
+            return false;
+        }
+
+        $scheme = strtolower($parsed['scheme']);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return false;
+        }
+
+        $host = strtolower(trim($parsed['host'], '[]'));
+        if ($host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+            return false;
+        }
+
+        // Nếu host là IP trực tiếp
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+
+        // Phân giải DNS và kiểm tra toàn bộ IP trả về
+        $ips = @gethostbynamel($host);
+        if (empty($ips)) {
+            return false;
+        }
+
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -7,6 +7,7 @@ use App\Models\MapLayer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 
 class MapLayerApiController extends Controller
@@ -43,30 +44,34 @@ class MapLayerApiController extends Controller
      */
     public function getBoundaryGeoJson()
     {
-        $cacheKey = 'layer_geojson_boundary';
-        $geoJson = Cache::remember($cacheKey, 3600, function () {
-            $filePath = public_path('js/boundaries.js');
-            if (!File::exists($filePath)) {
-                return ['type' => 'FeatureCollection', 'features' => []];
-            }
+        $sourcePath = public_path('js/boundaries.js');
+        $cacheFile = storage_path('framework/cache/layer_geojson_boundary.json');
 
-            $content = File::get($filePath);
+        if (File::exists($cacheFile) && File::exists($sourcePath)) {
+            $cacheMtime = File::lastModified($cacheFile);
+            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
+                return response()->file($cacheFile, [
+                    'Content-Type' => 'application/json; charset=utf-8',
+                ]);
+            }
+        }
+
+        $geoJson = ['type' => 'FeatureCollection', 'features' => []];
+        if (File::exists($sourcePath)) {
+            $content = File::get($sourcePath);
             if (preg_match('/let boundaries\s*=\s*(\{[\s\S]*\});?/', $content, $matches)) {
-                $jsonStr = $matches[1];
-                $jsonStr = preg_replace('/,\s*([\]\}])/', '$1', $jsonStr);
+                $jsonStr = preg_replace('/,\s*([\]\}])/', '$1', $matches[1]);
                 $boundaries = json_decode($jsonStr, true);
 
                 if (is_array($boundaries)) {
                     $features = [];
                     foreach ($boundaries as $name => $coords) {
-                        // Leaflet coords are [lat, lng], standard GeoJSON Polygon coords are [lng, lat]
                         $polyCoords = [];
                         foreach ($coords as $pt) {
                             if (is_array($pt) && count($pt) >= 2) {
                                 $polyCoords[] = [(float)$pt[1], (float)$pt[0]];
                             }
                         }
-                        // Close ring if not closed
                         if (!empty($polyCoords) && $polyCoords[0] !== end($polyCoords)) {
                             $polyCoords[] = $polyCoords[0];
                         }
@@ -84,15 +89,20 @@ class MapLayerApiController extends Controller
                         ];
                     }
 
-                    return [
+                    $geoJson = [
                         'type' => 'FeatureCollection',
                         'features' => $features
                     ];
                 }
             }
+        }
 
-            return ['type' => 'FeatureCollection', 'features' => []];
-        });
+        $encoded = json_encode($geoJson, JSON_UNESCAPED_UNICODE);
+        if ($encoded !== false) {
+            File::ensureDirectoryExists(dirname($cacheFile));
+            File::put($cacheFile, $encoded);
+            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8']);
+        }
 
         return response()->json($geoJson);
     }
@@ -102,17 +112,23 @@ class MapLayerApiController extends Controller
      */
     public function getRailwayGeoJson()
     {
-        $cacheKey = 'layer_geojson_railway';
-        $geoJson = Cache::remember($cacheKey, 3600, function () {
-            $filePath = public_path('js/railways/railways.js');
-            if (!File::exists($filePath)) {
-                return ['type' => 'FeatureCollection', 'features' => []];
-            }
+        $sourcePath = public_path('js/railways/railways.js');
+        $cacheFile = storage_path('framework/cache/layer_geojson_railway.json');
 
-            $content = File::get($filePath);
+        if (File::exists($cacheFile) && File::exists($sourcePath)) {
+            $cacheMtime = File::lastModified($cacheFile);
+            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
+                return response()->file($cacheFile, [
+                    'Content-Type' => 'application/json; charset=utf-8',
+                ]);
+            }
+        }
+
+        $geoJson = ['type' => 'FeatureCollection', 'features' => []];
+        if (File::exists($sourcePath)) {
+            $content = File::get($sourcePath);
             if (preg_match('/const railways\s*=\s*(\{[\s\S]*\});?/', $content, $matches)) {
-                $jsonStr = $matches[1];
-                $jsonStr = preg_replace('/,\s*([\]\}])/', '$1', $jsonStr);
+                $jsonStr = preg_replace('/,\s*([\]\}])/', '$1', $matches[1]);
                 $railways = json_decode($jsonStr, true);
 
                 if (is_array($railways)) {
@@ -121,10 +137,8 @@ class MapLayerApiController extends Controller
                         $rawCoords = $lineData['coords'] ?? [];
                         $lines = [];
 
-                        // Coordinates can be nested arrays of [lat, lng]
                         if (isset($rawCoords[0]) && is_array($rawCoords[0])) {
                             if (isset($rawCoords[0][0]) && is_array($rawCoords[0][0])) {
-                                // MultiLineString
                                 foreach ($rawCoords as $subLine) {
                                     $subPts = [];
                                     foreach ($subLine as $pt) {
@@ -141,7 +155,6 @@ class MapLayerApiController extends Controller
                                     'coordinates' => $lines
                                 ];
                             } else {
-                                // LineString
                                 $linePts = [];
                                 foreach ($rawCoords as $pt) {
                                     if (is_array($pt) && count($pt) >= 2) {
@@ -168,15 +181,20 @@ class MapLayerApiController extends Controller
                         ];
                     }
 
-                    return [
+                    $geoJson = [
                         'type' => 'FeatureCollection',
                         'features' => $features
                     ];
                 }
             }
+        }
 
-            return ['type' => 'FeatureCollection', 'features' => []];
-        });
+        $encoded = json_encode($geoJson, JSON_UNESCAPED_UNICODE);
+        if ($encoded !== false) {
+            File::ensureDirectoryExists(dirname($cacheFile));
+            File::put($cacheFile, $encoded);
+            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8']);
+        }
 
         return response()->json($geoJson);
     }
@@ -189,11 +207,27 @@ class MapLayerApiController extends Controller
      */
     public function testConnection(Request $request)
     {
-        $url = trim($request->input('url_endpoint', ''));
-        $type = $request->input('type', 'GeoJSON');
+        if (!auth('web')->check()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'UNAUTHENTICATED',
+                'message' => 'Yêu cầu đăng nhập tài khoản quản trị.'
+            ], 401);
+        }
+
+        if (!Gate::allows('backend_access')) {
+            return response()->json([
+                'success' => false,
+                'code' => 'FORBIDDEN',
+                'message' => 'Bạn không có quyền thực hiện thao tác này.'
+            ], 403);
+        }
+
+        $url = trim((string) $request->input('url_endpoint', ''));
+        $type = (string) $request->input('type', 'GeoJSON');
 
         $result = \App\Services\MapLayerService::testConnection($url, $type);
-        $status = $result['success'] ? 200 : ($result['code'] === 'EMPTY_URL' || $result['code'] === 'INVALID_URL' ? 422 : 400);
+        $status = $result['success'] ? 200 : (in_array($result['code'], ['EMPTY_URL', 'INVALID_URL', 'BLOCKED_URL'], true) ? 422 : 400);
 
         return response()->json($result, $status);
     }

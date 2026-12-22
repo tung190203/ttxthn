@@ -281,6 +281,9 @@ paths:
     post:
       tags: [GIS & Bản đồ đa lớp]
       summary: Kiểm tra kết nối tới nguồn dữ liệu bản đồ ngoài (WMS/WFS/GeoJSON/Tile)
+      description: Chỉ tài khoản quản trị đã đăng nhập mới có quyền gọi endpoint này.
+      security:
+        - AdminSessionCookie: []
       requestBody:
         required: true
         content:
@@ -300,8 +303,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TestConnectionResponse'
+        '401':
+          description: Chưa đăng nhập tài khoản quản trị
+        '403':
+          description: Không có quyền truy cập
         '422':
-          description: URL rỗng hoặc sai định dạng
+          description: URL rỗng, sai định dạng hoặc bị chặn (IP nội bộ)
 
   /api/districts:
     get:

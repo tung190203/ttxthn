@@ -10,7 +10,8 @@ class GuestDashboardController extends Controller
     {
         $guest = auth('guest')->user();
         if (!$guest) {
-            return redirect()->route('home_page');
+            session(['guest_intended_url' => $request->fullUrl()]);
+            return redirect()->route('home_page', ['open_login' => 1]);
         }
 
         // 1. Danh sách bookmark (Dự án quan tâm & Tin tức yêu thích)
@@ -135,7 +136,8 @@ class GuestDashboardController extends Controller
     {
         $guest = auth('guest')->user();
         if (!$guest) {
-            return redirect()->route('home_page');
+            session(['guest_intended_url' => $request->fullUrl()]);
+            return redirect()->route('home_page', ['open_login' => 1]);
         }
 
         $bookmarks = $guest->interests()
@@ -200,7 +202,10 @@ class GuestDashboardController extends Controller
     public function showCompareSession($id)
     {
         $guest = auth('guest')->user();
-        if (!$guest) return redirect()->route('home_page');
+        if (!$guest) {
+            session(['guest_intended_url' => request()->fullUrl()]);
+            return redirect()->route('home_page', ['open_login' => 1]);
+        }
 
         $session = \App\Models\CompareSession::where('id', $id)->where('guest_id', $guest->id)->firstOrFail();
         

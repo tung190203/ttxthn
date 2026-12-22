@@ -592,7 +592,7 @@
                     });
                 },
                 error: function (xhr) {
-                    if (xhr.status === 422) {
+                    if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
                         let errors = xhr.responseJSON.errors;
                         if (errors.email) {
                             form.find('.error-email').text(errors.email[0]);
@@ -612,10 +612,17 @@
                                     text: emailMsg,
                                     confirmButtonText: 'Đóng'
                                 });
-                            } else if (emailMsg.includes('Chờ xác thực')) {
+                            } else if (emailMsg.includes('Chờ xác thực') || emailMsg.includes('từ chối')) {
                                 Swal.fire({
                                     icon: 'info',
-                                    title: 'Đang chờ phê duyệt',
+                                    title: 'Thông báo tài khoản',
+                                    text: emailMsg,
+                                    confirmButtonText: 'Đóng'
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Đăng nhập không thành công',
                                     text: emailMsg,
                                     confirmButtonText: 'Đóng'
                                 });
@@ -644,6 +651,23 @@
                 }
             });
         });
+
+        // Tự động mở modal đăng nhập khi truy cập trang yêu cầu đăng nhập (?open_login=1)
+        @if(!Auth::guard('guest')->check())
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('open_login') === '1') {
+                const loginModalEl = document.getElementById('md-sign-in');
+                if (loginModalEl) {
+                    const modal = bootstrap.Modal.getOrCreateInstance(loginModalEl);
+                    modal.show();
+                }
+                params.delete('open_login');
+                const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+                window.history.replaceState({}, document.title, cleanUrl);
+            }
+        })();
+        @endif
 
         // RESEND VERIFICATION EMAIL AJAX
         $(document).on('click', '.js-resend-verification', function () {

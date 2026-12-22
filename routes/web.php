@@ -23,8 +23,8 @@ Route::get('/api/layers', [MapLayerApiController::class, 'index'])->name('api_la
 Route::get('/layers', [MapLayerApiController::class, 'index']);
 Route::get('/api/layers/data/boundary', [MapLayerApiController::class, 'getBoundaryGeoJson'])->name('api_layers_data_boundary');
 Route::get('/api/layers/data/railway', [MapLayerApiController::class, 'getRailwayGeoJson'])->name('api_layers_data_railway');
-Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->name('api_layers_test_connection');
-Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
+Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access'])->name('api_layers_test_connection');
+Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access']);
 Route::get('/api/public/recent-updates', [HomeController::class, 'getRecentProjectUpdates'])->name('api_public_recent_updates_direct');
 Route::get('/api/projects/{id}/progress', [ProjectProgressController::class, 'publicShow'])->name('api_project_progress');
 Route::get('/api/docs', function () {
@@ -46,8 +46,8 @@ Route::localized(function () {
     Route::get('/layers', [MapLayerApiController::class, 'index']);
     Route::get('/api/layers/data/boundary', [MapLayerApiController::class, 'getBoundaryGeoJson']);
     Route::get('/api/layers/data/railway', [MapLayerApiController::class, 'getRailwayGeoJson']);
-    Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
-    Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection']);
+    Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access']);
+    Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access']);
     Route::group(['prefix' => 'auth'], function () {
         Route::post('/register', [AuthController::class, 'register'])->name('auth_register');
         Route::post('/login', [AuthController::class, 'login'])->name('auth_login');

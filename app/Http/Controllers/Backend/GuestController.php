@@ -195,6 +195,17 @@ class GuestController extends Controller
             $data['password'] = bcrypt($request->password);
         }
 
+        // Tài khoản được quản trị viên tạo/cập nhật ở trạng thái Hoạt động mặc định đã xác thực email
+        if (($data['status'] ?? null) === 'active') {
+            if (!$guest->email_verified_at) {
+                $data['email_verified_at'] = now();
+            }
+            $data['verification_token'] = null;
+            $data['failed_login_attempts'] = 0;
+            $data['locked_until'] = null;
+            $data['locked_reason'] = null;
+        }
+
         $guest->fill($data);
         $guest->save();
 
