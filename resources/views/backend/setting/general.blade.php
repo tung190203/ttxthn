@@ -111,6 +111,29 @@
                         <x-forms.switch name="settings[noindex]" value="{{ !empty($settings['noindex']) ? 1 : 0 }}"
                             label="Chặn index" :messages="$errors->get('noindex')" />
 
+                        <h4 class="mt-4 border-bottom pb-2">Nút công cụ trên bản đồ</h4>
+                        <x-forms.switch name="settings[map_btn_reset]"
+                            value="{{ ($settings['map_btn_reset'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút đặt lại góc nhìn" :messages="$errors->get('map_btn_reset')" />
+                        <x-forms.switch name="settings[map_btn_location]"
+                            value="{{ ($settings['map_btn_location'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút định vị vị trí hiện tại" :messages="$errors->get('map_btn_location')" />
+                        <x-forms.switch name="settings[map_btn_fullscreen]"
+                            value="{{ ($settings['map_btn_fullscreen'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút toàn màn hình" :messages="$errors->get('map_btn_fullscreen')" />
+                        <x-forms.switch name="settings[map_btn_share]"
+                            value="{{ ($settings['map_btn_share'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút chia sẻ bản đồ" :messages="$errors->get('map_btn_share')" />
+                        <x-forms.switch name="settings[map_btn_export]"
+                            value="{{ ($settings['map_btn_export'] ?? '0') == '1' ? 1 : 0 }}"
+                            label="Nút xuất dữ liệu / ảnh bản đồ" :messages="$errors->get('map_btn_export')" />
+                        <x-forms.switch name="settings[map_btn_geosearch]"
+                            value="{{ ($settings['map_btn_geosearch'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút tìm kiếm theo vùng vẽ" :messages="$errors->get('map_btn_geosearch')" />
+                        <x-forms.switch name="settings[map_btn_layers]"
+                            value="{{ ($settings['map_btn_layers'] ?? '1') == '1' ? 1 : 0 }}"
+                            label="Nút chuyển lớp bản đồ" :messages="$errors->get('map_btn_layers')" />
+
 
                         {{-- ================================================================= --}}
                         {{-- KHỐI DỮ LIỆU PHỨC TẠP (BANNERS) --}}

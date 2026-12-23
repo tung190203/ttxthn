@@ -135,6 +135,11 @@ class SettingController extends Controller
                 // Spatie sẽ tự động lưu mảng này dưới dạng JSON
                 $setting_item->setTranslations('svalue', $svalue);
 
+            } elseif (str_starts_with($skey, 'map_btn_')) {
+                // Cờ bật/tắt nút công cụ bản đồ: đồng bộ cả VI và EN
+                $flagValue = (string) ((int) $svalue);
+                $setting_item->setTranslations('svalue', ['vi' => $flagValue, 'en' => $flagValue]);
+
             } else {
                 // 3. Trường đơn ngữ (favicon, logo, address, noindex,...)
                 // Input: string, Output DB: JSON string {"vi": "giá trị", "en": "value"}

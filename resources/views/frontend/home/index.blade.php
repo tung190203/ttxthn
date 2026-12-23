@@ -456,9 +456,9 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                                     <div class="input-group-text"><i class="fal fa-lg fa-search"></i></div>
                                 </div>
                             </div>
-                            <div class="pj-search__col" style="display:flex; gap:8px; align-items:center;">
-                            <button class="pj-search__btn" id="applyBtnMini" type="button">{{ __('app.search') }}</button>
-                            <button class="pj-search__btn" id="expandFilterBtnMini" type="button" style="background:#0f172a; white-space:nowrap;" onclick="document.getElementById('searchInputMini').focus();"><i class="fas fa-sliders-h me-1"></i>{{ app()->getLocale() === 'en' ? 'Filters' : 'Bộ lọc' }}</button>
+                            <div class="pj-search__col">
+                                <button class="pj-search__btn" id="applyBtnMini"
+                                    type="button">{{ __('app.search') }}</button>
                             </div>
                         </div>
                     </div>
@@ -4189,6 +4189,17 @@ const redIcon = new L.Icon({
 });
 
 
+// Cấu hình bật/tắt nút công cụ bản đồ từ CMS (Cấu hình chung)
+const mapControlFlags = {
+    reset: {{ ($setting['map_btn_reset'] ?? '1') == '1' ? 'true' : 'false' }},
+    location: {{ ($setting['map_btn_location'] ?? '1') == '1' ? 'true' : 'false' }},
+    fullscreen: {{ ($setting['map_btn_fullscreen'] ?? '1') == '1' ? 'true' : 'false' }},
+    share: {{ ($setting['map_btn_share'] ?? '1') == '1' ? 'true' : 'false' }},
+    export: {{ ($setting['map_btn_export'] ?? '0') == '1' ? 'true' : 'false' }},
+    geosearch: {{ ($setting['map_btn_geosearch'] ?? '1') == '1' ? 'true' : 'false' }},
+    layers: {{ ($setting['map_btn_layers'] ?? '1') == '1' ? 'true' : 'false' }},
+};
+
 // Thêm nút reset bản đồ và định vị
 let isUserOutsideHanoi = false;
 
@@ -4210,38 +4221,38 @@ const exportControl = L.control({
 
 window.addEventListener('resize', () => {
     const newPosition = window.innerWidth <= 1024 ? 'topright' : 'bottomright';
-    resetControl.setPosition(newPosition);
-    if (!isUserOutsideHanoi) {
+    if (mapControlFlags.reset) resetControl.setPosition(newPosition);
+    if (mapControlFlags.location && !isUserOutsideHanoi) {
         currentLocation.setPosition(newPosition);
     }
-    shareControl.setPosition(newPosition);
-    // exportControl.setPosition(newPosition); // Ẩn nút export trên bản đồ theo yêu cầu khách
-    fullScreenControl.setPosition(newPosition);
+    if (mapControlFlags.share) shareControl.setPosition(newPosition);
+    if (mapControlFlags.export) exportControl.setPosition(newPosition);
+    if (mapControlFlags.fullscreen) fullScreenControl.setPosition(newPosition);
 
     resetControl.remove();
     shareControl.remove();
-    // exportControl.remove();
+    exportControl.remove();
     currentLocation.remove();
     fullScreenControl.remove();
 
     if (newPosition === 'topright') {
         // Muốn C -> B -> A trên mobile (hiển thị dưới cùng lên)
-        fullScreenControl.addTo(map);
-        if (!isUserOutsideHanoi) {
+        if (mapControlFlags.fullscreen) fullScreenControl.addTo(map);
+        if (mapControlFlags.location && !isUserOutsideHanoi) {
             currentLocation.addTo(map);
         }
-        // exportControl.addTo(map);
-        shareControl.addTo(map);
-        resetControl.addTo(map);
+        if (mapControlFlags.export) exportControl.addTo(map);
+        if (mapControlFlags.share) shareControl.addTo(map);
+        if (mapControlFlags.reset) resetControl.addTo(map);
     } else {
         // Muốn A -> B -> C trên web
-        resetControl.addTo(map);
-        shareControl.addTo(map);
-        // exportControl.addTo(map);
-        if (!isUserOutsideHanoi) {
+        if (mapControlFlags.reset) resetControl.addTo(map);
+        if (mapControlFlags.share) shareControl.addTo(map);
+        if (mapControlFlags.export) exportControl.addTo(map);
+        if (mapControlFlags.location && !isUserOutsideHanoi) {
             currentLocation.addTo(map);
         }
-        fullScreenControl.addTo(map);
+        if (mapControlFlags.fullscreen) fullScreenControl.addTo(map);
     }
 });
 
@@ -4268,7 +4279,9 @@ resetControl.onAdd = function(map) {
     return btn;
 };
 
-resetControl.addTo(map);
+if (mapControlFlags.reset) {
+    resetControl.addTo(map);
+}
 
 // Hàm hiển thị thông báo Toast nhẹ nhàng trên bản đồ
 function showMapToast(message, type = 'info') {
@@ -4441,7 +4454,7 @@ fetchLocationByIP(function(lat, lng) {
     applyUserLocation(lat, lng, true);
 }, function() {});
 
-if (!isUserOutsideHanoi) {
+if (mapControlFlags.location && !isUserOutsideHanoi) {
     currentLocation.addTo(map);
 }
 
@@ -4510,7 +4523,9 @@ fullScreenControl.onAdd = function(map) {
     return btn;
 };
 
-fullScreenControl.addTo(map);
+if (mapControlFlags.fullscreen) {
+    fullScreenControl.addTo(map);
+}
 
 shareControl.onAdd = function(map) {
     const btn = L.DomUtil.create('button', 'leaflet-bar leaflet-control leaflet-control-custom');
@@ -4547,7 +4562,9 @@ shareControl.onAdd = function(map) {
     return btn;
 };
 
-shareControl.addTo(map);
+if (mapControlFlags.share) {
+    shareControl.addTo(map);
+}
 
 // MODULE G-05: NÚT XUẤT DỮ LIỆU KHÔNG GIAN BẢN ĐỒ
 exportControl.onAdd = function(map) {
@@ -4585,8 +4602,10 @@ exportControl.onAdd = function(map) {
     return btn;
 };
 
-// Hiển thị nút xuất dữ liệu không gian trên bản đồ (GeoJSON / KML / CSV)
-exportControl.addTo(map);
+// Hiển thị nút xuất dữ liệu không gian trên bản đồ (cấu hình bật/tắt trong CMS)
+if (mapControlFlags.export) {
+    exportControl.addTo(map);
+}
 
 // MODULE A4: GEO SEARCH (VẼ VÙNG ĐA GIÁC / CHỮ NHẬT / TÌM THEO BÁN KÍNH)
 window.activeGeoSearch = null;
@@ -4647,7 +4666,9 @@ window.activeGeoSearch = null;
         L.DomEvent.on(btn, 'click', toggleGeoPanel);
         return btn;
     };
-    geoSearchControl.addTo(map);
+    if (mapControlFlags.geosearch) {
+        geoSearchControl.addTo(map);
+    }
 
     geoPanel = document.createElement('div');
     geoPanel.id = 'geoSearchPanel';
@@ -4919,6 +4940,9 @@ if (!window._patchedLeafletLayers) {
 
 // Khởi tạo bình thường (không dùng collapsed: false để tránh phá DOM Leaflet)
 layerControl = L.control.layers(baseLayers, overlayLayers).addTo(map);
+if (!mapControlFlags.layers && layerControl.getContainer()) {
+    layerControl.getContainer().style.display = 'none';
+}
 syncLayerControlCheckboxes();
 
 // Reset trạng thái flag an toàn
@@ -5599,7 +5623,7 @@ async function exportMapSnapshot(format) {
                 img.crossOrigin = 'anonymous';
                 img.onload = () => res(img);
                 img.onerror = rej;
-                img.src = '/images/logo.png';
+                img.src = @json(\App\Models\Setting::getSettingByKey('logo') ?: asset('images/logo_sce.png'));
             });
             const lh = 46;
             const lw = (logoImg.width / logoImg.height) * lh;
