@@ -26,6 +26,58 @@ if (!function_exists('formatCriteriaDetail')) {
         return nl2br($text);
     }
 }
+
+if (!function_exists('formatLegalStatusSummary')) {
+    function formatLegalStatusSummary($project) {
+        $isEn = app()->getLocale() === 'en';
+        $descs = [];
+        $rawDesc = $project->legal_description;
+
+        if (is_array($rawDesc)) {
+            $descs = $rawDesc;
+        } elseif (is_string($rawDesc) && trim($rawDesc) !== '') {
+            $trimmed = trim($rawDesc);
+            if (str_starts_with($trimmed, '[')) {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded)) {
+                    $descs = $decoded;
+                }
+            } else {
+                $descs = [$trimmed];
+            }
+        }
+
+        $descs = array_values(array_filter(array_map(function ($item) {
+            return trim(strip_tags((string) $item));
+        }, $descs)));
+
+        $files = array_values(array_filter(array_map('trim', explode(';', (string) ($project->legal_file ?? '')))));
+        $docCount = max(count($descs), count($files));
+
+        if (count($descs) > 0) {
+            $first = \Illuminate\Support\Str::limit($descs[0], 120);
+            if ($docCount > 1) {
+                $more = $docCount - 1;
+                $suffix = $isEn ? " (+{$more} legal docs)" : " (+{$more} văn bản pháp lý)";
+                return $first . $suffix;
+            }
+            return $first;
+        }
+
+        if (count($files) > 0) {
+            return $isEn
+                ? count($files) . ' legal document(s) available'
+                : 'Đã có ' . count($files) . ' văn bản pháp lý';
+        }
+
+        $shortDesc = trim(strip_tags((string) ($project->legal_short_desc ?? '')));
+        if ($shortDesc !== '' && !preg_match('/^(dưới đây là|sau đây là|below are|here are)/iu', $shortDesc)) {
+            return \Illuminate\Support\Str::limit($shortDesc, 120);
+        }
+
+        return __('app.updating');
+    }
+}
 @endphp
 
 @section('content')
@@ -90,7 +142,7 @@ if (!function_exists('formatCriteriaDetail')) {
                                 <i class="fal fa-file-contract me-2"></i>3. {{ __('app.criteria_3') }}
                             <button class="btn btn-sm text-muted float-end" title="Ẩn tiêu chí này" onclick="hideCriteria(this)"><i class="fal fa-eye-slash"></i></button></td>
                             @foreach($projects as $p)
-                            <td class="p-3 cursor-pointer" onclick="showCriteriaDetail('{{ __('app.criteria_3') }}', '{{ rawurlencode($p->name) }}', '{{ rawurlencode(formatCriteriaDetail($p->legal_description)) }}', '{{ $p->legal_file ? $p->legal_file : '' }}', '{{ $p->legal_access_levels ? $p->legal_access_levels : '' }}')">{{ $p->legal_short_desc ?: __('app.updating') }} <i class="fal fa-info-circle text-muted ms-1"></i></td>
+                            <td class="p-3 cursor-pointer" onclick="showCriteriaDetail('{{ __('app.criteria_3') }}', '{{ rawurlencode($p->name) }}', '{{ rawurlencode(formatCriteriaDetail($p->legal_description)) }}', '{{ $p->legal_file ? $p->legal_file : '' }}', '{{ $p->legal_access_levels ? $p->legal_access_levels : '' }}')">{{ formatLegalStatusSummary($p) }} <i class="fal fa-info-circle text-muted ms-1"></i></td>
                             @endforeach
                         </tr>
 

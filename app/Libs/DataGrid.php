@@ -239,9 +239,21 @@ class DataGrid
             $route = data_get($delete, 'route', '');
             $link = route($route, $value->id);
             $itemName = e((string) ($value->name ?? $value->title ?? ('#' . $value->id)));
-            $html .= "<a class='btn btn-danger btn-sm js-datagrid-delete' href=\"$link\" data-delete-name=\"{$itemName}\" title='Xóa'>
+            $routeObj = \Illuminate\Support\Facades\Route::getRoutes()->getByName($route);
+            $routeMethods = $routeObj ? $routeObj->methods() : ['GET'];
+            $method = data_get($delete, 'method');
+            if (!$method) {
+                if (in_array('DELETE', $routeMethods, true)) {
+                    $method = 'DELETE';
+                } elseif (in_array('POST', $routeMethods, true)) {
+                    $method = 'POST';
+                } else {
+                    $method = 'GET';
+                }
+            }
+            $html .= "<button type='button' class='btn btn-danger btn-sm js-datagrid-delete' data-delete-url=\"{$link}\" data-delete-method=\"{$method}\" data-delete-name=\"{$itemName}\" title='Xóa'>
                 <i class='fas fa-trash'></i>
-            </a>";
+            </button>";
         }
 
 

@@ -40,21 +40,17 @@ class DashboardController extends Controller
         // they can see the same reporting screen without receiving permissions
         // for any content or system-management module.
         if ($user->isSuperAdmin() || $user->hasPermission('dashboard')) {
-            $quantityProjects = Project::whereNull('parent_id')
-                ->where('is_draft', false)
-                ->where('status', 'approved')
-                ->where(function ($q) {
-                    $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
-                })
-                ->count() ?? 0;
+            $quantityProjects = Project::publicVisible()->count() ?? 0;
             $quantityUser = Guest::count() ?? 0;
             $quantityPost = Post::count() ?? 0;
             $quantityInvestmentGuide = InvestmentGuide::count() ?? 0;
 
-            // Project completion stats
-            $totalInvestment = Project::sum('price') ?? 0;
+            // Project completion stats (cùng bộ lọc dự án công khai với tổng số dự án)
+            $totalInvestment = Project::publicVisible()->sum('price') ?? 0;
             
-            $allProjects = Project::select('id', 'name', 'lat', 'lng', 'link_vrtour', 'vrtour_code', 'legal_file', 'legal_description', 'is_invest')->get();
+            $allProjects = Project::publicVisible()
+                ->select('id', 'name', 'lat', 'lng', 'link_vrtour', 'vrtour_code', 'legal_file', 'legal_description', 'is_invest')
+                ->get();
 
             $has_general_info_count = 0;
             $has_general_info = collect();

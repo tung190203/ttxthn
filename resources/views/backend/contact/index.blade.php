@@ -197,12 +197,14 @@
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     @can('contact/delete')
-                                        <a href="{{ route('backend_contact_delete', $contact->id) }}"
-                                            class="btn btn-danger btn-xs ml-1"
-                                            onclick="return confirm('Bạn có chắc muốn xóa liên hệ này?')"
+                                        <button type="button"
+                                            class="btn btn-danger btn-xs ml-1 js-datagrid-delete"
+                                            data-delete-url="{{ route('backend_contact_delete', $contact->id) }}"
+                                            data-delete-method="GET"
+                                            data-delete-name="liên hệ của {{ $contact->name }}"
                                             title="Xóa">
                                             <i class="fas fa-trash"></i>
-                                        </a>
+                                        </button>
                                     @endcan
                                 </td>
                             </tr>

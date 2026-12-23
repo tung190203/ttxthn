@@ -100,6 +100,92 @@
 
     <script src="{{ asset('backend_assets/js/app.js') }}"></script>
 
+    {{-- Modal xác nhận xóa dùng chung cho toàn CMS --}}
+    <div class="modal fade" id="globalDeleteConfirmModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title font-weight-bold">
+                        <i class="fas fa-exclamation-triangle mr-1"></i> Xác nhận xóa
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Bạn có chắc chắn muốn xóa: <strong id="globalDeleteNameText" class="text-danger"></strong>?
+                    </p>
+                    <p class="small text-muted mb-0">
+                        Thao tác này không thể hoàn tác. Vui lòng kiểm tra kỹ trước khi xác nhận.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Hủy</button>
+                    <button type="button" id="globalConfirmDeleteBtn" class="btn btn-danger btn-sm font-weight-bold">
+                        <i class="fas fa-trash mr-1"></i> Xác nhận xóa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var pendingConfirmCallback = null;
+
+            window.cmsConfirmDelete = function (itemName, onConfirm) {
+                pendingConfirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+                $('#globalDeleteNameText').text(itemName || 'mục này');
+                $('#globalDeleteConfirmModal').modal('show');
+            };
+
+            $(document).on('click', '.js-datagrid-delete', function (e) {
+                e.preventDefault();
+                var url = $(this).data('delete-url') || $(this).attr('href');
+                var method = ($(this).data('delete-method') || 'GET').toUpperCase();
+                var name = $(this).data('delete-name') || 'mục này';
+                if (!url) return;
+
+                window.cmsConfirmDelete(name, function () {
+                    if (method === 'GET') {
+                        window.location.href = url;
+                        return;
+                    }
+
+                    var form = $('<form>', {
+                        method: 'POST',
+                        action: url,
+                        style: 'display:none;'
+                    });
+                    form.append($('<input>', {
+                        type: 'hidden',
+                        name: '_token',
+                        value: '{{ csrf_token() }}'
+                    }));
+                    if (method !== 'POST') {
+                        form.append($('<input>', {
+                            type: 'hidden',
+                            name: '_method',
+                            value: method
+                        }));
+                    }
+                    $('body').append(form);
+                    form.submit();
+                });
+            });
+
+            $(document).on('click', '#globalConfirmDeleteBtn', function () {
+                var cb = pendingConfirmCallback;
+                pendingConfirmCallback = null;
+                $('#globalDeleteConfirmModal').modal('hide');
+                if (typeof cb === 'function') {
+                    cb();
+                }
+            });
+        })();
+    </script>
+
     <x-forms.notification success="{{ session('success') }}" error="{{ session('error') }}" warning="{{ session('warning') }}"/>
 
     @yield('script')

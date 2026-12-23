@@ -1380,7 +1380,6 @@
             @if($effectiveVrtourLink)
             <div class="mt-4 d-flex justify-content-center align-items-center flex-wrap gap-3" style="pointer-events: auto; position: relative; z-index: 20;">
                 <a href="{{ $effectiveVrtourLink }}" class="btn btn-warning text-white custom-btn-vrtour"
-                    style="position: static; left: auto; transform: none; display: inline-flex; align-items: center;"
                     target="_blank" rel="noopener noreferrer">
                     {{ __('app.view_vr_tour') }}
                 </a>

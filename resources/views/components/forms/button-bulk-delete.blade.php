@@ -26,11 +26,8 @@
                     return;
                 }
 
-                if (!confirm('Bạn có chắc chắn muốn xóa các bản ghi đã chọn?')) {
-                    return;
-                }
-
-                fetch(url, {
+                const runBulkDelete = function() {
+                    fetch(url, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -55,6 +52,13 @@
                     .catch(error => {
                         console.error('Fetch error:', error);
                     });
+                };
+
+                if (typeof window.cmsConfirmDelete === 'function') {
+                    window.cmsConfirmDelete(`${ids.length} bản ghi đã chọn`, runBulkDelete);
+                } else if (confirm('Bạn có chắc chắn muốn xóa các bản ghi đã chọn?')) {
+                    runBulkDelete();
+                }
             });
         });
     });

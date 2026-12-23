@@ -64,7 +64,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                             $statTitle = $item['title'][$locale] ?? ($item['title']['vi'] ?? '');
                             $statContent = $item['content'][$locale] ?? ($item['content']['vi'] ?? '');
                             $lowerContent = mb_strtolower($statContent);
-                            if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'total project'))) {
+                            if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'dự án thu hút đầu tư') || str_contains($lowerContent, 'total project') || str_contains($lowerContent, 'investment attraction project'))) {
                                 $statTitle = (string) $liveProjectCount;
                             }
                             if ((str_contains($lowerContent, 'vốn') || str_contains($lowerContent, 'capital')) && !str_contains($statTitle, 'VNĐ') && !str_contains($statTitle, 'VND') && !str_contains($statTitle, 'USD') && !str_contains(mb_strtolower($statTitle), 'tỷ')) {
@@ -120,7 +120,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                                 $statTitle = $item['title'][$locale] ?? ($item['title']['vi'] ?? '');
                                 $statContent = $item['content'][$locale] ?? ($item['content']['vi'] ?? '');
                                 $lowerContent = mb_strtolower($statContent);
-                                if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'total project'))) {
+                                if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'dự án thu hút đầu tư') || str_contains($lowerContent, 'total project') || str_contains($lowerContent, 'investment attraction project'))) {
                                     $statTitle = (string) $liveProjectCount;
                                 }
                                 if ((str_contains($lowerContent, 'vốn') || str_contains($lowerContent, 'capital')) && !str_contains($statTitle, 'VNĐ') && !str_contains($statTitle, 'VND') && !str_contains($statTitle, 'USD') && !str_contains(mb_strtolower($statTitle), 'tỷ')) {
@@ -3274,7 +3274,7 @@ function openRailwayFallbackPopup(railwayName, latlng) {
         .setContent(`
                     <div class="info-box" style="max-width:250px;">
                         <strong>${typeof getRailwayDisplayName === 'function' ? getRailwayDisplayName(railwayName) : railwayName}</strong><br>
-                        Chưa tìm thấy dự án tương ứng trong dữ liệu đang hiển thị.
+                        ${isEnLocale ? 'No matching project found in the current data.' : 'Chưa tìm thấy dự án tương ứng trong dữ liệu đang hiển thị.'}
                     </div>
                 `)
         .openOn(map);
@@ -3420,17 +3420,23 @@ function updateRailwayStyles() {
 }
 
 // ── RAILWAY LEGEND ────────────────────────────────────────────────
+const isEnLocale = @json(app()->getLocale() === 'en');
 const plannedLineSuffix = " {{ __('app.planned_line') }}";
 
 function getRailwayDisplayName(name) {
-    const match = name.match(/số (\d+)/i);
-    if (match) {
-        const num = parseInt(match[1], 10);
-        if (num >= 6) {
-            return name + plannedLineSuffix;
+    let display = String(name || '');
+    const lineMatch = display.match(/(?:ĐSĐT\s*số|Tuyến(?:\s*số)?)\s*(\d+[A-Z]?)/i);
+    if (isEnLocale && lineMatch) {
+        display = 'Metro Line ' + lineMatch[1].toUpperCase();
+    }
+    const numMatch = display.match(/(\d+)/);
+    if (numMatch) {
+        const num = parseInt(numMatch[1], 10);
+        if (num >= 6 && !display.includes(plannedLineSuffix.trim())) {
+            return display + plannedLineSuffix;
         }
     }
-    return name;
+    return display;
 }
 
 function buildRailwayLegend() {
@@ -5765,12 +5771,23 @@ function loadDynamicMapLayers() {
                     const isBoundary = normName.includes('ranh giới') || url.includes('/api/layers/data/boundary');
                     const isRailway = normName.includes('đường sắt') || url.includes('/api/layers/data/railway');
 
+                    let displayName = item.name;
+                    if (isEnLocale) {
+                        if (isRailway) {
+                            displayName = 'Urban Railway Map';
+                        } else if (isBoundary) {
+                            displayName = 'Hanoi Administrative Boundaries';
+                        } else if (normName.includes('địa hình vệ tinh osm')) {
+                            displayName = 'OSM Satellite Topographic Map (WMS)';
+                        }
+                    }
+
                     let targetLayer = null;
 
                     if (isBoundary) {
                         targetLayer = boundaryOverlayGroup;
                         window.isBoundaryLayerActive = true;
-                        window.boundaryLayerName = item.name;
+                        window.boundaryLayerName = displayName;
 
                         // Mặc định bật nếu chưa có lưu session hoặc không phải link chia sẻ
                         const _hasUrlLayers = (new URLSearchParams(window.location.search)).has('layers');
@@ -5780,7 +5797,7 @@ function loadDynamicMapLayers() {
                     } else if (isRailway) {
                         targetLayer = railwayOverlayGroup;
                         window.isRailwayLayerActive = true;
-                        window.railwayLayerName = item.name;
+                        window.railwayLayerName = displayName;
                     } else {
                         targetLayer = L.layerGroup();
                         targetLayer._layerConfig = item;
@@ -5788,8 +5805,8 @@ function loadDynamicMapLayers() {
                     }
 
                     // Thêm vào layer control theo đúng thứ tự của CMS
-                    layerControl.addOverlay(targetLayer, item.name);
-                    window.dynamicMapOverlays.push({ layer: targetLayer, name: item.name });
+                    layerControl.addOverlay(targetLayer, displayName);
+                    window.dynamicMapOverlays.push({ layer: targetLayer, name: displayName });
                 });
 
                 // Nếu layer Ranh giới bị Ẩn (is_active=false), gỡ khỏi map

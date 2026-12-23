@@ -358,17 +358,23 @@ App.ajax = function (url, data, callback, method, options) {
             if (!data.ids.length) {
                 return;
             }
-            if (confirm('Bạn có chắc chắn muốn xóa bản ghi này không?')) {
-                ducnhCMS.ajax(this.url, {ids: data.ids}, function (ajaxData) {
+            var self = this;
+            var doRemove = function () {
+                ducnhCMS.ajax(self.url, {ids: data.ids}, function (ajaxData) {
                     if (ajaxData.code == 200) {
                         for (var i = 0; i < data.rows.length; i++) {
-                            // alert(data.rows[i]);
                             data.rows[i].hide().remove();
                         }
 
-                        this.$counter.text(0);
+                        self.$counter.text(0);
                     }
-                }.bind(this));
+                });
+            };
+
+            if (typeof window.cmsConfirmDelete === 'function') {
+                window.cmsConfirmDelete(data.ids.length + ' bản ghi đã chọn', doRemove);
+            } else if (confirm('Bạn có chắc chắn muốn xóa bản ghi này không?')) {
+                doRemove();
             }
         }
     };

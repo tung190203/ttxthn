@@ -420,40 +420,46 @@
 
 <!-- MODAL XÁC NHẬN XÓA (CẢNH BÁO THAM CHIẾU DỰ ÁN 2 LẦN) -->
 <div class="modal fade" id="deleteConfirmModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content shadow-sm">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title font-weight-bold">
-                    <i class="fas fa-exclamation-triangle mr-1"></i> Xác nhận xóa Layer
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 10px; overflow: hidden;">
+            <div class="modal-header bg-danger text-white py-3">
+                <h5 class="modal-title font-weight-bold" style="font-size: 16px;">
+                    <i class="fas fa-exclamation-triangle mr-2"></i>Xác nhận xóa lớp bản đồ
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close" style="opacity: 0.9;">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body">
-                <div id="projectReferenceAlert" class="alert alert-warning d-none">
-                    <i class="fas fa-radiation-alt fa-lg text-danger mr-2"></i>
-                    <strong class="text-danger">CẢNH BÁO:</strong>
-                    <p class="mb-0 mt-1" id="projectReferenceText">
-                        Layer này đang được <strong><span id="refProjectCount">0</span></strong> dự án sử dụng. Xóa sẽ làm mất hiển thị của các dự án đó. Bạn có chắc chắn?
-                    </p>
-                </div>
-
-                <p id="deleteMessageNormal" class="mb-0">
-                    Bạn có chắc chắn muốn xóa layer <strong id="deleteLayerName"></strong>?
+            <div class="modal-body p-4">
+                <p id="deleteMessageNormal" class="mb-3" style="font-size: 14.5px; color: #1e293b;">
+                    Bạn có chắc chắn muốn xóa lớp bản đồ <strong id="deleteLayerName" class="text-danger"></strong>?
                 </p>
 
-                <div id="doubleConfirmWrapper" class="custom-control custom-checkbox mt-3 p-2 bg-light border border-warning rounded d-none">
-                    <input type="checkbox" class="custom-control-input" id="doubleConfirmCheckbox">
-                    <label class="custom-control-label text-danger font-weight-bold" for="doubleConfirmCheckbox" style="font-size: 13px; cursor: pointer;">
-                        Tôi hiểu rõ và xác nhận xóa layer này cùng với liên kết của các dự án!
+                <div id="projectReferenceAlert" class="d-none mb-3" style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 12px 14px; color: #78350f;">
+                    <div class="d-flex align-items-start">
+                        <i class="fas fa-exclamation-circle text-warning mr-2 mt-1" style="font-size: 16px; flex-shrink: 0;"></i>
+                        <div style="font-size: 13.5px; line-height: 1.5;">
+                            <strong style="color: #b45309;">Cảnh báo ảnh hưởng dữ liệu</strong>
+                            <p class="mb-0 mt-1" id="projectReferenceText">
+                                Lớp bản đồ này đang được <strong><span id="refProjectCount">0</span></strong> dự án sử dụng. Xóa sẽ làm mất hiển thị của các dự án liên quan.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="doubleConfirmWrapper" class="d-none" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px;">
+                    <label class="d-flex align-items-start mb-0" for="doubleConfirmCheckbox" style="cursor: pointer; gap: 10px;">
+                        <input type="checkbox" id="doubleConfirmCheckbox" style="margin-top: 3px; width: 16px; height: 16px; accent-color: #dc3545; flex-shrink: 0; cursor: pointer;">
+                        <span class="text-danger font-weight-bold" style="font-size: 13px; line-height: 1.45;">
+                            Tôi hiểu rõ và xác nhận xóa lớp bản đồ này cùng các liên kết dự án.
+                        </span>
                     </label>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Hủy bỏ</button>
-                <button type="button" class="btn btn-danger btn-sm font-weight-bold" id="btnConfirmDelete">
-                    <i class="fas fa-trash mr-1"></i> Xóa
+            <div class="modal-footer bg-light py-2 px-4">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-dismiss="modal">Hủy bỏ</button>
+                <button type="button" class="btn btn-danger btn-sm font-weight-bold px-3" id="btnConfirmDelete">
+                    <i class="fas fa-trash mr-1"></i> Xác nhận xóa
                 </button>
             </div>
         </div>

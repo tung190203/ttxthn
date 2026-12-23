@@ -254,9 +254,9 @@
 }
 
 .custom-btn-vrtour {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   padding: 16px 32px;
   font-size: 1.25rem;
   font-weight: bold;
@@ -270,7 +270,7 @@
 }
 .custom-btn-vrtour:hover {
   background-color: #e67e22;
-  transform: translateX(-50%) scale(1.05);
+  transform: scale(1.05);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 @media (max-width: 768px) {

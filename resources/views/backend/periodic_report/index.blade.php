@@ -213,10 +213,14 @@
                                                     @csrf
                                                     <button type="submit" class="btn btn-outline-warning btn-xs">{{ $sc->is_active ? 'Tạm dừng' : 'Bật lại' }}</button>
                                                 </form>
-                                                <form method="POST" action="{{ route('backend_periodic_reports_schedule_delete', $sc->id) }}" class="d-inline" onsubmit="return confirm('Xóa lịch này?');">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="btn btn-outline-danger btn-xs"><i class="fas fa-trash"></i></button>
-                                                </form>
+                                                <button type="button"
+                                                    class="btn btn-outline-danger btn-xs js-datagrid-delete"
+                                                    data-delete-url="{{ route('backend_periodic_reports_schedule_delete', $sc->id) }}"
+                                                    data-delete-method="DELETE"
+                                                    data-delete-name="lịch báo cáo này"
+                                                    title="Xóa lịch">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
                                             </td>
                                         </tr>
                                     @empty
@@ -300,10 +304,14 @@
                                                 <i class="fas fa-signature"></i> Ký duyệt
                                             </button>
                                         @endif
-                                        <form method="POST" action="{{ route('backend_periodic_reports_delete', $rp->id) }}" class="d-inline" onsubmit="return confirm('Xóa báo cáo {{ $rp->report_code }}?');">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-secondary btn-xs"><i class="fas fa-trash"></i></button>
-                                        </form>
+                                        <button type="button"
+                                            class="btn btn-outline-secondary btn-xs js-datagrid-delete"
+                                            data-delete-url="{{ route('backend_periodic_reports_delete', $rp->id) }}"
+                                            data-delete-method="DELETE"
+                                            data-delete-name="báo cáo {{ $rp->report_code }}"
+                                            title="Xóa báo cáo">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
                                     </td>
                                 </tr>
                             @empty

@@ -274,7 +274,7 @@ return [
     'investment' => 'Investment',
     'hanoi' => 'Hanoi',
     'skip_video' => 'Skip Video',
-    'rainway_line_annotation' => 'Rainway line annotation',
+    'rainway_line_annotation' => 'Urban Railway Legend',
     'open_annotation' => 'Open annotation',
     'planned_line' => '(planned)',
     'document_type' => 'Document Type',

@@ -32,9 +32,11 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-    Header always set Access-Control-Allow-Origin "*"
-    Header always set Access-Control-Allow-Methods "GET, OPTIONS"
-    Header always set Access-Control-Allow-Headers "*"
+    SetEnvIf Origin "^https?://(dautuhanoi\.hanoi\.gov\.vn|www\.dautuhanoi\.hanoi\.gov\.vn|test\.hanoiinvestment\.com|localhost(:[0-9]+)?|127\.0\.0\.1(:[0-9]+)?)$" CORS_ALLOW_ORIGIN=$0
+    Header always set Access-Control-Allow-Origin "%{CORS_ALLOW_ORIGIN}e" env=CORS_ALLOW_ORIGIN
+    Header always merge Vary "Origin"
+    Header always set Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" env=CORS_ALLOW_ORIGIN
+    Header always set Access-Control-Allow-Headers "Content-Type, X-Requested-With, Authorization, X-CSRF-TOKEN, Accept" env=CORS_ALLOW_ORIGIN
 </IfModule>
 
 # BEGIN cPanel-generated php ini directives, do not edit

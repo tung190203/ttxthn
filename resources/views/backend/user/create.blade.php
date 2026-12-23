@@ -31,13 +31,13 @@
                                                     url="{{ route('backend_user_create') }}"/>
                             @endcan
                             @can('user/delete')
-                                <form action="{{ route('backend_user_delete', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản này?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-danger">
-                                        <i class="fa fa-trash"></i> Xóa
-                                    </button>
-                                </form>
+                                <button type="button"
+                                    class="btn btn-sm btn-danger js-datagrid-delete"
+                                    data-delete-url="{{ route('backend_user_delete', $user->id) }}"
+                                    data-delete-method="DELETE"
+                                    data-delete-name="{{ $user->name }}">
+                                    <i class="fa fa-trash"></i> Xóa
+                                </button>
                             @endcan
                             @if(
                                 (auth('web')->user()->is_super_admin || auth('web')->user()->is_approve) &&

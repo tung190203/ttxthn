@@ -101,7 +101,8 @@ class SystemHealthController extends Controller
         $slaReport = $this->buildMonthlySlaSummary($slaMonth, $thresholds['sla_target_percent']);
 
         if ($hasTables) {
-            if (SystemHealthCheck::count() === 0) {
+            $latestCheckAt = SystemHealthCheck::max('checked_at');
+            if (!$latestCheckAt || \Carbon\Carbon::parse($latestCheckAt)->lt(now()->subMinutes(5))) {
                 $this->performHealthCheck(false);
             }
 
@@ -383,18 +384,28 @@ class SystemHealthController extends Controller
         if (Schema::hasTable('visit_logs')) {
             try {
                 $cnt5m = DB::table('visit_logs')->where('created_at', '>=', now()->subMinutes(5))->count();
-                $requestsPerMin = (int) round($cnt5m / 5);
+                if ($cnt5m > 0) {
+                    $requestsPerMin = max(1, (int) round($cnt5m / 5));
+                }
             } catch (\Throwable $e) {
                 $requestsPerMin = 0;
             }
         }
         try {
             $rollingCount = 0;
+            $currentMinCount = 0;
             for ($m = 0; $m < 5; $m++) {
                 $bucket = 'portal_rpm_' . now()->subMinutes($m)->format('YmdHi');
-                $rollingCount += (int) Cache::store('file')->get($bucket, 0);
+                $val = (int) Cache::store('file')->get($bucket, 0);
+                if ($m === 0) {
+                    $currentMinCount = $val;
+                }
+                $rollingCount += $val;
             }
-            $requestsPerMin = max($requestsPerMin, (int) round($rollingCount / 5));
+            if ($rollingCount > 0) {
+                $avgPerMin = max(1, (int) round($rollingCount / 5));
+                $requestsPerMin = max($requestsPerMin, $avgPerMin, $currentMinCount);
+            }
         } catch (\Throwable $e) {
             // ignore
         }
@@ -469,12 +480,21 @@ class SystemHealthController extends Controller
             $this->recordServiceLog($serverName, 'web', 'error', $msg);
         }
 
-        $aiApiUrl = trim((string) (config('services.ai_chat.api_url') ?: config('services.ai_chat.base_url') ?: ''));
+        $aiApiUrl = trim((string) (config('services.ai_chat.api_url') ?: config('services.ai_chat.base_url') ?: env('AI_CHAT_API_URL', '')));
+        $aiApiKey = trim((string) (config('services.ai_chat.api_key') ?: env('AI_CHAT_API_KEY', '')));
         $aiServiceState = ['status' => 'info', 'detail' => 'Chưa cấu hình URL'];
         if ($aiApiUrl !== '') {
             $tAi = microtime(true);
             try {
-                $aiRes = \Illuminate\Support\Facades\Http::timeout(3)->get(rtrim($aiApiUrl, '/') . '/health');
+                $http = \Illuminate\Support\Facades\Http::timeout(4);
+                if ($aiApiKey !== '') {
+                    $http = $http->withHeaders(['X-API-Key' => $aiApiKey]);
+                }
+                $base = rtrim($aiApiUrl, '/');
+                $aiRes = $http->get($base . '/api/v1/health');
+                if ($aiRes->status() === 404) {
+                    $aiRes = $http->get($base . '/health');
+                }
                 $aiMs = (int) round((microtime(true) - $tAi) * 1000);
                 $aiServiceState = $aiRes->successful()
                     ? ['status' => 'up', 'detail' => "Hoạt động ({$aiMs} ms)"]

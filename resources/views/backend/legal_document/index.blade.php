@@ -233,14 +233,14 @@
                                             </button>
                                         </form>
                                     @endif
-                                    <form method="POST" action="{{ route('backend_legal_document_delete', $doc->id) }}" class="d-inline"
-                                          onsubmit="return confirm('Xóa vĩnh viễn văn bản {{ addslashes($doc->doc_number) }}?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-outline-danger btn-xs" title="Xóa">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
+                                    <button type="button"
+                                        class="btn btn-outline-danger btn-xs js-datagrid-delete"
+                                        data-delete-url="{{ route('backend_legal_document_delete', $doc->id) }}"
+                                        data-delete-method="DELETE"
+                                        data-delete-name="văn bản {{ $doc->doc_number }}"
+                                        title="Xóa">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
                                 </td>
                             </tr>
                         @empty

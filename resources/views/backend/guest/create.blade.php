@@ -5,8 +5,8 @@
 @endsection
 
 @section('breadcrumb')
-<li class="breadcrumb-item"><a href="{{ route('backend_guest') }}">Investor Accounts</a></li>
-<li class="breadcrumb-item active">{{ $guest->exists ? 'Edit' : 'Add New' }}</li>
+<li class="breadcrumb-item"><a href="{{ route('backend_guest') }}">Tài khoản nhà đầu tư</a></li>
+<li class="breadcrumb-item active">{{ $guest->exists ? 'Chỉnh sửa' : 'Thêm mới' }}</li>
 @endsection
 
 @section('content')
@@ -28,7 +28,7 @@
                     <div class="card-header">
                         <h3 class="card-title">
                             <i class="fas fa-user-edit mr-1"></i>
-                            {{ $guest->exists ? 'Investor: ' . $guest->name : 'New Investor Account' }}
+                            {{ $guest->exists ? 'Nhà đầu tư: ' . $guest->name : 'Tạo tài khoản nhà đầu tư mới' }}
                         </h3>
                         <div class="card-tools">
                             @can('guest')
@@ -37,22 +37,22 @@
                                 @if($guest->status === 'pending' && in_array($guest->investor_type, ['organization', 'fdi']))
                                 <button type="button" class="btn btn-success btn-sm mr-1 js-approve-btn"
                                     data-id="{{ $guest->id }}" data-name="{{ $guest->name }}">
-                                    <i class="fa fa-check mr-1"></i> Approve
+                                    <i class="fa fa-check mr-1"></i> Duyệt
                                 </button>
                                 <button type="button" class="btn btn-warning btn-sm mr-1 js-reject-btn"
                                     data-id="{{ $guest->id }}" data-name="{{ $guest->name }}">
-                                    <i class="fa fa-times mr-1"></i> Reject
+                                    <i class="fa fa-times mr-1"></i> Từ chối
                                 </button>
                                 @endif
                                 @if($guest->status === 'locked')
                                 <button type="button" class="btn btn-info btn-sm mr-1 js-unlock-btn"
                                     data-id="{{ $guest->id }}" data-name="{{ $guest->name }}">
-                                    <i class="fa fa-unlock mr-1"></i> Unlock
+                                    <i class="fa fa-unlock mr-1"></i> Mở khóa
                                 </button>
                                 @elseif($guest->status === 'active')
                                 <button type="button" class="btn btn-danger btn-sm mr-1 js-lock-btn"
                                     data-id="{{ $guest->id }}" data-name="{{ $guest->name }}">
-                                    <i class="fa fa-lock mr-1"></i> Lock
+                                    <i class="fa fa-lock mr-1"></i> Khóa
                                 </button>
                                 @endif
                             @endif
@@ -64,13 +64,13 @@
                                 url="{{ route('backend_guest_create') }}" />
                             @endcan
                             @can('guest/delete')
-                            <form action="{{ route('backend_guest_delete', $guest->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản nhà đầu tư này?');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">
-                                    <i class="fa fa-trash"></i> Xóa
-                                </button>
-                            </form>
+                            <button type="button"
+                                class="btn btn-sm btn-danger js-datagrid-delete"
+                                data-delete-url="{{ route('backend_guest_delete', $guest->id) }}"
+                                data-delete-method="DELETE"
+                                data-delete-name="{{ $guest->name }}">
+                                <i class="fa fa-trash"></i> Xóa
+                            </button>
                             @endcan
                             @endif
                         </div>
@@ -164,7 +164,7 @@
                                     <div class="row">
                                         <div class="col-12 mb-3">
                                             <h5 class="text-primary border-bottom pb-2">
-                                                <i class="fas fa-image mr-1"></i> Avatar & Address
+                                                <i class="fas fa-image mr-1"></i> Ảnh đại diện & Địa chỉ
                                             </h5>
                                         </div>
                                     </div>
@@ -190,13 +190,13 @@
                                     @if($guest->exists)
                                     <div class="card bg-light shadow-sm border-0 mt-3">
                                         <div class="card-body p-3">
-                                            <h6 class="font-weight-bold mb-2"><i class="fa fa-info-circle mr-1"></i> Account Info</h6>
+                                            <h6 class="font-weight-bold mb-2"><i class="fa fa-info-circle mr-1"></i> Thông tin tài khoản</h6>
                                             <small class="text-muted">
-                                                <strong>Email verified:</strong>
-                                                {{ $guest->email_verified_at ? $guest->email_verified_at->format('d/m/Y H:i') : 'Not verified' }}<br>
-                                                <strong>Last login IP:</strong> {{ $guest->last_login_ip ?? 'N/A' }}<br>
-                                                <strong>Failed attempts:</strong> {{ $guest->failed_login_attempts ?? 0 }}<br>
-                                                <strong>Registered:</strong> {{ $guest->created_at?->format('d/m/Y H:i') }}
+                                                <strong>Xác thực email:</strong>
+                                                {{ $guest->email_verified_at ? $guest->email_verified_at->format('d/m/Y H:i') : 'Chưa xác thực' }}<br>
+                                                <strong>IP đăng nhập gần nhất:</strong> {{ $guest->last_login_ip ?? 'Chưa có' }}<br>
+                                                <strong>Số lần đăng nhập sai:</strong> {{ $guest->failed_login_attempts ?? 0 }}<br>
+                                                <strong>Ngày đăng ký:</strong> {{ $guest->created_at?->format('d/m/Y H:i') }}
                                             </small>
                                         </div>
                                     </div>
@@ -205,7 +205,7 @@
                             </div>
                         </div>
                         <div class="card-footer text-right bg-white p-3">
-                            <x-forms.button-save title="Save" />
+                            <x-forms.button-save title="Lưu" />
                             <a href="{{ route('backend_guest') }}" class="btn btn-default btn-sm ml-2">Hủy</a>
                         </div>
                     </form>
@@ -220,21 +220,21 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-warning">
-                <h5 class="modal-title"><i class="fa fa-times-circle mr-2"></i>Reject Account</h5>
+                <h5 class="modal-title"><i class="fa fa-times-circle mr-2"></i>Từ chối tài khoản</h5>
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
             </div>
             <form id="rejectForm" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <p>Reject account: <strong id="rejectName"></strong>?</p>
+                    <p>Từ chối tài khoản: <strong id="rejectName"></strong>?</p>
                     <div class="form-group">
-                        <label>Reason (optional, sent to investor)</label>
-                        <textarea name="reason" class="form-control" rows="3" placeholder="Enter rejection reason..."></textarea>
+                        <label>Lý do (tùy chọn, sẽ gửi email tới nhà đầu tư)</label>
+                        <textarea name="reason" class="form-control" rows="3" placeholder="Nhập lý do từ chối..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Hủy</button>
-                    <button type="submit" class="btn btn-warning">Confirm Reject</button>
+                    <button type="submit" class="btn btn-warning">Xác nhận từ chối</button>
                 </div>
             </form>
         </div>
@@ -302,7 +302,7 @@ $(document).ready(function () {
                             setTimeout(() => location.reload(), 1200);
                         }
                     },
-                    error: function () { toastr.error('Error. Please try again.'); }
+                    error: function () { toastr.error('Có lỗi xảy ra. Vui lòng thử lại.'); }
                 });
             }
         });
@@ -345,7 +345,7 @@ $(document).ready(function () {
                             setTimeout(() => location.reload(), 1200);
                         }
                     },
-                    error: function () { toastr.error('Error. Please try again.'); }
+                    error: function () { toastr.error('Có lỗi xảy ra. Vui lòng thử lại.'); }
                 });
             }
         });
@@ -378,7 +378,7 @@ $(document).ready(function () {
                             setTimeout(() => location.reload(), 1200);
                         }
                     },
-                    error: function () { toastr.error('Error. Please try again.'); }
+                    error: function () { toastr.error('Có lỗi xảy ra. Vui lòng thử lại.'); }
                 });
             }
         });

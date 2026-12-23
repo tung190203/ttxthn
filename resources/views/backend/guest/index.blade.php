@@ -108,13 +108,13 @@ Quản lý Tài khoản Nhà đầu tư
                     <i class="fa fa-clock"></i> Chờ duyệt <span class="badge badge-light">{{ $report['pending'] ?? 0 }}</span>
                 </a>
                 <a href="{{ route('backend_guest', ['status' => 'active']) }}" class="btn btn-sm btn-success mr-1">
-                    <i class="fa fa-check-circle"></i> Active <span class="badge badge-light">{{ $report['active'] ?? 0 }}</span>
+                    <i class="fa fa-check-circle"></i> Hoạt động <span class="badge badge-light">{{ $report['active'] ?? 0 }}</span>
                 </a>
                 <a href="{{ route('backend_guest', ['status' => 'locked']) }}" class="btn btn-sm btn-danger mr-1">
-                    <i class="fa fa-lock"></i> Locked <span class="badge badge-light">{{ $report['locked'] ?? 0 }}</span>
+                    <i class="fa fa-lock"></i> Đã khóa <span class="badge badge-light">{{ $report['locked'] ?? 0 }}</span>
                 </a>
                 <a href="{{ route('backend_guest', ['status' => 'rejected']) }}" class="btn btn-sm btn-secondary mr-1">
-                    <i class="fa fa-times-circle"></i> Rejected <span class="badge badge-light">{{ $report['rejected'] ?? 0 }}</span>
+                    <i class="fa fa-times-circle"></i> Đã từ chối <span class="badge badge-light">{{ $report['rejected'] ?? 0 }}</span>
                 </a>
             </div>
         </div>
@@ -187,7 +187,7 @@ Quản lý Tài khoản Nhà đầu tư
                                             </a>
                                             
                                             {{-- Edit --}}
-                                            <a href="{{ route('backend_guest_edit', $g->id) }}" class="btn btn-xs btn-primary" title="Edit">
+                                            <a href="{{ route('backend_guest_edit', $g->id) }}" class="btn btn-xs btn-primary" title="Chỉnh sửa">
                                                 <i class="fa fa-edit"></i>
                                             </a>
 
@@ -209,7 +209,7 @@ Quản lý Tài khoản Nhà đầu tư
                                             @if($g->status === 'locked')
                                             <button type="button" class="btn btn-xs btn-info js-unlock-btn"
                                                 data-id="{{ $g->id }}" data-name="{{ $g->name }}"
-                                                title="Unlock">
+                                                title="Mở khóa tài khoản">
                                                 <i class="fa fa-unlock"></i>
                                             </button>
                                             @elseif($g->status === 'active')
@@ -222,13 +222,14 @@ Quản lý Tài khoản Nhà đầu tư
 
                                             {{-- Delete --}}
                                             @can('guest/delete')
-                                            <form action="{{ route('backend_guest_delete', $g->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản này?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-xs btn-danger" title="Xóa">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            </form>
+                                            <button type="button"
+                                                class="btn btn-xs btn-danger js-datagrid-delete"
+                                                data-delete-url="{{ route('backend_guest_delete', $g->id) }}"
+                                                data-delete-method="DELETE"
+                                                data-delete-name="{{ $g->name }}"
+                                                title="Xóa">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
                                             @endcan
                                         </td>
                                     </tr>
@@ -261,7 +262,7 @@ Quản lý Tài khoản Nhà đầu tư
             <form id="rejectForm" method="POST">
                 @csrf
                 <div class="modal-body">
-                    <p>Reject account: <strong id="rejectName"></strong>?</p>
+                    <p>Từ chối tài khoản: <strong id="rejectName"></strong>?</p>
                     <div class="form-group">
                         <label>Lý do (tuỳ chọn, sẽ được gửi cho nhà đầu tư)</label>
                         <textarea name="reason" class="form-control" rows="3" placeholder="Nhập lý do từ chối..."></textarea>

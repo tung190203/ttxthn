@@ -211,7 +211,7 @@ class MapLayerMonitoringService
             } else {
                 $success = MapSourceMonitor::where('map_layer_id', $layer->id)
                     ->whereBetween('checked_at', [$startOfDay, $endOfDay])
-                    ->whereIn('status', [MapSourceMonitor::STATUS_HEALTHY, MapSourceMonitor::STATUS_WARNING])
+                    ->where('status', MapSourceMonitor::STATUS_HEALTHY)
                     ->count();
 
                 $rate = round(($success / $total) * 100, 1);
@@ -241,12 +241,12 @@ class MapLayerMonitoringService
         $warningCount = MapLayer::where('is_active', true)->where('last_status', MapSourceMonitor::STATUS_WARNING)->count();
         $errorCount = MapLayer::where('is_active', true)->where('last_status', MapSourceMonitor::STATUS_ERROR)->count();
 
-        // Tỷ lệ uptime trung bình 30 ngày qua trên toàn bộ hệ thống
+        // Tỷ lệ uptime trung bình 30 ngày qua trên toàn bộ hệ thống (chỉ tính bản ghi đạt chuẩn healthy, đồng nhất với từng layer)
         $since30d = Carbon::now()->subDays(30);
         $totalChecks = MapSourceMonitor::where('checked_at', '>=', $since30d)->count();
         if ($totalChecks > 0) {
             $successfulChecks = MapSourceMonitor::where('checked_at', '>=', $since30d)
-                ->whereIn('status', [MapSourceMonitor::STATUS_HEALTHY, MapSourceMonitor::STATUS_WARNING])
+                ->where('status', MapSourceMonitor::STATUS_HEALTHY)
                 ->count();
             $systemUptime = round(($successfulChecks / $totalChecks) * 100, 2);
         } else {

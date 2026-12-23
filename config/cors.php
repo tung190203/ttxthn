@@ -1,12 +1,13 @@
 <?php
 
 return [
-    'paths' => ['api/*', 'map/*', 'layers', 'sanctum/csrf-cookie'],
+    'paths' => ['api/*', '*/api/*', 'map/*', 'layers', 'layers/*', '*/layers/*', 'sanctum/csrf-cookie'],
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
     'allowed_origins' => array_values(array_filter(array_unique([
         'https://dautuhanoi.hanoi.gov.vn',
+        'https://www.dautuhanoi.hanoi.gov.vn',
         'https://test.hanoiinvestment.com',
         env('APP_URL'),
     ]))),

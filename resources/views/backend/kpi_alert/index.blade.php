@@ -190,14 +190,14 @@
                                                     onclick='openKpiModal(@json($item))'>
                                                 <i class="fas fa-edit"></i>
                                             </button>
-                                            <form method="POST" action="{{ route('backend_kpi_alerts_delete', $item->id) }}"
-                                                  class="d-inline" onsubmit="return confirm('Xóa cấu hình KPI này và toàn bộ lịch sử vi phạm liên quan?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-xs btn-danger" title="Xóa KPI">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
+                                            <button type="button"
+                                                class="btn btn-xs btn-danger js-datagrid-delete"
+                                                data-delete-url="{{ route('backend_kpi_alerts_delete', $item->id) }}"
+                                                data-delete-method="DELETE"
+                                                data-delete-name="cấu hình KPI {{ $item->name ?? ('#' . $item->id) }} và lịch sử vi phạm liên quan"
+                                                title="Xóa KPI">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
                                         </td>
                                     </tr>
                                 @empty

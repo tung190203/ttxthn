@@ -35,7 +35,7 @@ class HomeController extends Controller
         $setting = Setting::getAllSetting();
         $setting['meta_title'] = app()->getLocale() === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
         $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve','approved')->get();
-        $rawProjects = Project::withRelations()->whereNull('parent_id')->where('status','approved')->get();
+        $rawProjects = Project::withRelations()->publicVisible()->get();
         $projects = $rawProjects->map([ProjectTransformer::class, 'transform']);
         $types = ProjectType::all()->map(function ($type) {
             return [
@@ -240,7 +240,7 @@ class HomeController extends Controller
             ];
         })
         ->toArray();
-        $projects = Project::withRelations()->whereNull('parent_id')->where('status','approved')
+        $projects = Project::withRelations()->publicVisible()
             ->when($request->keyword, function ($query) use ($request) {
                 return $query->searchByName($request->keyword);
             })            
@@ -606,9 +606,14 @@ class HomeController extends Controller
         $activeHotspot = $this->resolveVrtourHotspot($project, $hotspot);
         $hasDeepLink = $activeHotspot !== null || $request->filled('hotspot') || $request->filled('scene');
 
-        // Nếu không có deep-link hotspot/scene và là link VR Tour ngoài, giữ nguyên luồng redirect cũ
-        if (!$hasDeepLink && (str_starts_with($project->link_vrtour, 'http://') || str_starts_with($project->link_vrtour, 'https://'))) {
-            return redirect()->away($project->link_vrtour);
+        // Nếu không có deep-link hotspot/scene, redirect thẳng sang link VR Tour (hỗ trợ cả relative path /vrtour360/... và link ngoài)
+        if (!$hasDeepLink) {
+            if (str_starts_with($project->link_vrtour, '/')) {
+                return redirect()->to($project->link_vrtour);
+            }
+            if (str_starts_with($project->link_vrtour, 'http://') || str_starts_with($project->link_vrtour, 'https://')) {
+                return redirect()->away($project->link_vrtour);
+            }
         }
 
         $embedOptions = [

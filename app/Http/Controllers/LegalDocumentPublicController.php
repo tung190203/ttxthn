@@ -13,6 +13,8 @@ class LegalDocumentPublicController extends Controller
 {
     public function index(Request $request)
     {
+        // Tạm ẩn Thư viện văn bản pháp lý trên giao diện công khai theo yêu cầu TTXT (CMS /backend/legal-documents vẫn hoạt động bình thường)
+        abort(404);
         $setting = Setting::getAllSetting();
         $setting['meta_title'] = 'Thư viện văn bản pháp lý';
 
@@ -69,6 +71,8 @@ class LegalDocumentPublicController extends Controller
 
     public function show(string $slug)
     {
+        abort(404);
+
         $setting = Setting::getAllSetting();
         $document = LegalDocument::with(['replacedBy:id,doc_number,title,slug', 'replaces:id,doc_number,title,slug', 'versions.creator:id,name'])
             ->where('slug', $slug)
@@ -92,6 +96,8 @@ class LegalDocumentPublicController extends Controller
 
     public function download(string $slug)
     {
+        abort(404);
+
         $document = LegalDocument::where('slug', $slug)->firstOrFail();
 
         if ($document->download_permission === 'internal' && !Auth::guard('web')->check()) {

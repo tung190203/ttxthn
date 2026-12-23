@@ -23,6 +23,9 @@ class SecurityHeaders
             // ignore
         }
 
+        $nonce = base64_encode(random_bytes(16));
+        $request->attributes->set('csp_nonce', $nonce);
+
         $response = $next($request);
 
         if ($request->isSecure() || app()->environment('production')) {
@@ -42,20 +45,29 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+        $contentType = (string) $response->headers->get('Content-Type', '');
+        if (str_contains(strtolower($contentType), 'text/html') && method_exists($response, 'getContent')) {
+            $html = $response->getContent();
+            if (is_string($html) && $html !== '') {
+                $response->setContent($this->injectCspNonceAndStyles($html, $nonce));
+            }
+        }
+
         $isSecure = $request->isSecure() || app()->environment('production');
-        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($isVrtourEmbed, $isSecure));
+        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($nonce, $isVrtourEmbed, $isSecure));
 
         return $response;
     }
 
-    private function contentSecurityPolicy(bool $allowExternalFrame = false, bool $upgradeInsecure = false): string
+    private function contentSecurityPolicy(string $nonce, bool $allowExternalFrame = false, bool $upgradeInsecure = false): string
     {
         $directives = [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            "script-src 'self' 'unsafe-inline' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
-            "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+            "script-src 'self' 'nonce-{$nonce}' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
+            "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "connect-src 'self' https:",
@@ -76,5 +88,81 @@ class SecurityHeaders
         }
 
         return implode('; ', $directives);
+    }
+
+    /**
+     * Inject per-request CSP nonce into <script>/<style> tags and hoist static inline style attributes
+     * into a nonce-authorized stylesheet so 'unsafe-inline' is not needed in CSP.
+     */
+    private function injectCspNonceAndStyles(string $html, string $nonce): string
+    {
+        $styleMap = [];
+        $nextId = 1;
+        $escapedNonce = htmlspecialchars($nonce, ENT_QUOTES, 'UTF-8');
+
+        $pattern = '/(<script\b[^>]*>)(.*?)(<\/script>)|(<style\b[^>]*>)(.*?)(<\/style>)|(<textarea\b[^>]*>.*?<\/textarea>)|(<!--.*?-->)|(<[a-zA-Z][a-zA-Z0-9:-]*(?:\s+(?:[^>"\']|"[^"]*"|\'[^\']*\')*)?\s*\/?>)/is';
+
+        $transformed = preg_replace_callback($pattern, function (array $m) use ($escapedNonce, &$styleMap, &$nextId) {
+            // 1. <script>...</script>
+            if (!empty($m[1])) {
+                $open = $m[1];
+                if (!preg_match('/\bnonce\s*=/i', $open)) {
+                    $open = preg_replace('/^<script\b/i', '<script nonce="' . $escapedNonce . '"', $open, 1);
+                }
+                return $open . $m[2] . $m[3];
+            }
+
+            // 2. <style>...</style>
+            if (!empty($m[4])) {
+                $open = $m[4];
+                if (!preg_match('/\bnonce\s*=/i', $open)) {
+                    $open = preg_replace('/^<style\b/i', '<style nonce="' . $escapedNonce . '"', $open, 1);
+                }
+                return $open . $m[5] . $m[6];
+            }
+
+            // 3. <textarea>...</textarea> or HTML comments: leave untouched
+            if (!empty($m[7]) || !empty($m[8])) {
+                return $m[0];
+            }
+
+            // 4. Normal HTML opening tag: hoist static style="..." into [data-csp-s="N"]
+            $tag = $m[9] ?? $m[0];
+            if (!preg_match('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
+                return $tag;
+            }
+
+            return preg_replace_callback('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $sm) use (&$styleMap, &$nextId) {
+                $rawCss = html_entity_decode($sm[1] !== '' ? $sm[1] : ($sm[2] ?? ''), ENT_QUOTES, 'UTF-8');
+                $css = trim($rawCss);
+                if ($css === '') {
+                    return '';
+                }
+                if (!isset($styleMap[$css])) {
+                    $styleMap[$css] = $nextId++;
+                }
+                return ' data-csp-s="' . $styleMap[$css] . '"';
+            }, $tag, 1);
+        }, $html);
+
+        if ($transformed === null) {
+            return $html;
+        }
+
+        if (!empty($styleMap)) {
+            $rules = [];
+            foreach ($styleMap as $css => $id) {
+                $rules[] = 'html [data-csp-s="' . $id . '"][data-csp-s="' . $id . '"]{' . $css . '}';
+            }
+            $styleBlock = '<style nonce="' . $escapedNonce . '">' . implode('', $rules) . '</style>';
+
+            if (stripos($transformed, '</head>') !== false) {
+                $transformed = preg_replace('/<\/head>/i', $styleBlock . "\n</head>", $transformed, 1) ?? ($transformed . $styleBlock);
+            } else {
+                $transformed = $styleBlock . $transformed;
+            }
+        }
+
+        return $transformed;
     }
 }

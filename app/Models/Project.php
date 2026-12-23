@@ -119,6 +119,21 @@ class Project extends Model
         'legal_description',
     ];
 
+    public function getLinkSandTableAttribute($value)
+    {
+        return localize_portal_url($value);
+    }
+
+    public function scopePublicVisible($query)
+    {
+        return $query->whereNull('parent_id')
+            ->where('is_draft', false)
+            ->where('status', 'approved')
+            ->where(function ($q) {
+                $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
+            });
+    }
+
     const LAYOUTS = [
         1 => 'Layout 1',
         2 => 'Layout 2',
@@ -778,13 +793,15 @@ class Project extends Model
     }
 
     /**
-     * Đảm bảo mọi đường dẫn VR Tour luôn sử dụng giao thức HTTPS (trừ localhost).
+     * Đảm bảo mọi đường dẫn VR Tour luôn trỏ đúng domain môi trường hiện tại và dùng HTTPS (trừ localhost).
      */
     public function getLinkVrtourAttribute($value)
     {
         if (!is_string($value) || $value === '') {
             return $value;
         }
+
+        $value = localize_portal_url($value) ?? $value;
 
         if (str_starts_with($value, 'http://') && !str_contains($value, 'http://localhost') && !str_contains($value, 'http://127.0.0.1')) {
             return 'https://' . substr($value, 7);

@@ -4,6 +4,9 @@ use App\Models\Project;
 
 function getDataVrtour($_url)
 {
+    if (is_string($_url) && str_starts_with($_url, '/')) {
+        $_url = url($_url);
+    }
     $ch             = curl_init();
     curl_setopt($ch, CURLOPT_URL, $_url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -50,7 +53,9 @@ function formatDecimalByLocale($value, ?string $locale = null, int $fractionDigi
 if (!function_exists('primary_url')) {
     function primary_url(string $path = ''): string
     {
-        $base = rtrim((string) config('app.primary_url', 'https://dautuhanoi.hanoi.gov.vn'), '/');
+        $base = (!app()->runningInConsole() && request())
+            ? rtrim((string) request()->getSchemeAndHttpHost(), '/')
+            : rtrim((string) (config('app.url') ?: config('app.primary_url', 'https://dautuhanoi.hanoi.gov.vn')), '/');
         if ($path === '' || $path === '/') {
             return $base;
         }
@@ -64,6 +69,44 @@ if (!function_exists('primary_url')) {
         }
 
         return $base . '/' . ltrim($path, '/');
+    }
+}
+
+if (!function_exists('localize_portal_url')) {
+    /**
+     * Convert internal portal URLs (e.g. https://dautuhanoi.hanoi.gov.vn/vrtour360/...)
+     * to a domain-independent relative path (/vrtour360/...) so links always follow
+     * the current environment's domain automatically. External URLs are kept intact.
+     */
+    function localize_portal_url(?string $url): ?string
+    {
+        if ($url === null || trim($url) === '') {
+            return $url;
+        }
+
+        $trimmed = trim($url);
+        if (!preg_match('#^https?://#i', $trimmed)) {
+            return $trimmed;
+        }
+
+        $parsed = parse_url($trimmed);
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        $portalHosts = [
+            'dautuhanoi.hanoi.gov.vn',
+            'www.dautuhanoi.hanoi.gov.vn',
+            'test.hanoiinvestment.com',
+            'www.test.hanoiinvestment.com',
+        ];
+
+        if (!in_array($host, $portalHosts, true)) {
+            return $trimmed;
+        }
+
+        $path = '/' . ltrim((string) ($parsed['path'] ?? ''), '/');
+        $query = isset($parsed['query']) ? '?' . $parsed['query'] : '';
+        $fragment = isset($parsed['fragment']) ? '#' . $parsed['fragment'] : '';
+
+        return $path . $query . $fragment;
     }
 }
 
