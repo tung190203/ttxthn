@@ -63,11 +63,9 @@
                     Thông tin cá nhân
                 </a>
                 <div class="dropdown-divider"></div>
-                <a href="{{ route('logout') }}" class="dropdown-item dropdown-footer" onclick="event.preventDefault();
-                                       document.getElementById('logout-form').submit();">Đăng xuất</a>
-                <form id="logout-form" action="{{ route('logout') }}" method="POST"
-                    style="display: none;">
+                <form id="logout-form" action="{{ route('logout') }}" method="POST" class="m-0">
                     @csrf
+                    <button type="submit" class="dropdown-item dropdown-footer border-0 bg-transparent w-100" style="cursor: pointer;">Đăng xuất</button>
                 </form>
             </div>
         </li>

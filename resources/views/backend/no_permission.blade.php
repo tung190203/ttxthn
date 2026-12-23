@@ -11,9 +11,12 @@
                     <i class="fas fa-lock fa-5x text-warning mb-4"></i>
                     <h3 class="mb-3">{{ $message }}</h3>
                     <p class="text-muted">Vui lòng liên hệ quản trị viên để được cấp quyền truy cập.</p>
-                    <a href="{{ route('logout') }}" class="btn btn-primary mt-3">
-                        <i class="fas fa-sign-out-alt"></i> Đăng xuất
-                    </a>
+                    <form action="{{ route('logout') }}" method="POST" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-primary mt-3">
+                            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>

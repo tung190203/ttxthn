@@ -91,18 +91,22 @@ class SecurityHeaders
     }
 
     /**
-     * Inject per-request CSP nonce into <script>/<style> tags and hoist static inline style attributes
-     * into a nonce-authorized stylesheet so 'unsafe-inline' is not needed in CSP.
+     * Inject per-request CSP nonce into <script>/<style> tags, hoist static inline style attributes
+     * into a nonce-authorized stylesheet, and hoist inline on* event attributes into a nonce-authorized
+     * script so neither 'unsafe-inline' nor 'unsafe-eval' is needed in CSP.
      */
     private function injectCspNonceAndStyles(string $html, string $nonce): string
     {
         $styleMap = [];
-        $nextId = 1;
+        $nextStyleId = 1;
+        $handlerMap = [];
+        $nextHandlerId = 1;
+        $usedEvents = [];
         $escapedNonce = htmlspecialchars($nonce, ENT_QUOTES, 'UTF-8');
 
         $pattern = '/(<script\b[^>]*>)(.*?)(<\/script>)|(<style\b[^>]*>)(.*?)(<\/style>)|(<textarea\b[^>]*>.*?<\/textarea>)|(<!--.*?-->)|(<[a-zA-Z][a-zA-Z0-9:-]*(?:\s+(?:[^>"\']|"[^"]*"|\'[^\']*\')*)?\s*\/?>)/is';
 
-        $transformed = preg_replace_callback($pattern, function (array $m) use ($escapedNonce, &$styleMap, &$nextId) {
+        $transformed = preg_replace_callback($pattern, function (array $m) use ($escapedNonce, &$styleMap, &$nextStyleId, &$handlerMap, &$nextHandlerId, &$usedEvents) {
             // 1. <script>...</script>
             if (!empty($m[1])) {
                 $open = $m[1];
@@ -126,23 +130,41 @@ class SecurityHeaders
                 return $m[0];
             }
 
-            // 4. Normal HTML opening tag: hoist static style="..." into [data-csp-s="N"]
+            // 4. Normal HTML opening tag: hoist static style="..." and inline on*="..."
             $tag = $m[9] ?? $m[0];
-            if (!preg_match('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
-                return $tag;
+
+            if (preg_match('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
+                $tag = preg_replace_callback('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $sm) use (&$styleMap, &$nextStyleId) {
+                    $rawCss = html_entity_decode($sm[1] !== '' ? $sm[1] : ($sm[2] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $css = trim($rawCss);
+                    if ($css === '') {
+                        return '';
+                    }
+                    if (!isset($styleMap[$css])) {
+                        $styleMap[$css] = $nextStyleId++;
+                    }
+                    return ' data-csp-s="' . $styleMap[$css] . '"';
+                }, $tag, 1) ?? $tag;
             }
 
-            return preg_replace_callback('/\sstyle\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $sm) use (&$styleMap, &$nextId) {
-                $rawCss = html_entity_decode($sm[1] !== '' ? $sm[1] : ($sm[2] ?? ''), ENT_QUOTES, 'UTF-8');
-                $css = trim($rawCss);
-                if ($css === '') {
-                    return '';
-                }
-                if (!isset($styleMap[$css])) {
-                    $styleMap[$css] = $nextId++;
-                }
-                return ' data-csp-s="' . $styleMap[$css] . '"';
-            }, $tag, 1);
+            if (preg_match('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
+                $tag = preg_replace_callback('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $em) use (&$handlerMap, &$nextHandlerId, &$usedEvents) {
+                    $ev = strtolower($em[1]);
+                    $rawJs = html_entity_decode($em[2] !== '' ? $em[2] : ($em[3] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $js = trim($rawJs);
+                    if ($js === '') {
+                        return '';
+                    }
+                    $key = $ev . '::' . $js;
+                    if (!isset($handlerMap[$key])) {
+                        $handlerMap[$key] = ['id' => $nextHandlerId++, 'js' => $js];
+                    }
+                    $usedEvents[$ev] = true;
+                    return ' data-csp-on-' . $ev . '="' . $handlerMap[$key]['id'] . '"';
+                }, $tag) ?? $tag;
+            }
+
+            return $tag;
         }, $html);
 
         if ($transformed === null) {
@@ -160,6 +182,26 @@ class SecurityHeaders
                 $transformed = preg_replace('/<\/head>/i', $styleBlock . "\n</head>", $transformed, 1) ?? ($transformed . $styleBlock);
             } else {
                 $transformed = $styleBlock . $transformed;
+            }
+        }
+
+        if (!empty($handlerMap)) {
+            $entries = [];
+            foreach ($handlerMap as $info) {
+                $safeJs = preg_replace('/<\/script/i', '<\/script', $info['js']);
+                $entries[] = $info['id'] . ':function(event){' . $safeJs . '}';
+            }
+            $eventsJson = json_encode(array_keys($usedEvents));
+            $scriptBlock = '<script nonce="' . $escapedNonce . '">(function(){var H={' . implode(',', $entries) . '};'
+                . $eventsJson . '.forEach(function(ev){var cap=(ev==="ended"||ev==="focus"||ev==="blur");'
+                . 'document.addEventListener(ev,function(e){var t=e.target;var el=cap?t:(t&&t.closest?t.closest("[data-csp-on-"+ev+"]"):null);'
+                . 'if(!el||!el.getAttribute)return;var id=el.getAttribute("data-csp-on-"+ev);'
+                . 'if(id&&H[id]){var r=H[id].call(el,e);if(r===false)e.preventDefault();}},cap);});})();</script>';
+
+            if (stripos($transformed, '</body>') !== false) {
+                $transformed = preg_replace('/<\/body>/i', $scriptBlock . "\n</body>", $transformed, 1) ?? ($transformed . $scriptBlock);
+            } else {
+                $transformed .= $scriptBlock;
             }
         }
 
