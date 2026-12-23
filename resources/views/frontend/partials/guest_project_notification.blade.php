@@ -32,8 +32,8 @@
     /* ===== 2. POPUP TOAST NOTIFICATION ===== */
     .portal-toast {
         position: fixed !important;
-        top: 96px !important;
-        bottom: auto !important;
+        top: auto !important;
+        bottom: 24px !important;
         left: 24px !important;
         z-index: 99999 !important;
         max-width: 360px;
@@ -171,6 +171,7 @@
 
     @media (max-width: 767.98px) {
         .portal-toast {
+            top: auto !important;
             left: 12px !important;
             bottom: 12px !important;
             max-width: calc(100% - 24px);
