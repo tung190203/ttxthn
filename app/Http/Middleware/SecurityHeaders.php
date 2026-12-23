@@ -67,7 +67,7 @@ class SecurityHeaders
             "base-uri 'self'",
             "form-action 'self'",
             "script-src 'self' 'nonce-{$nonce}' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
-            "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+            "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "connect-src 'self' https:",
@@ -147,8 +147,12 @@ class SecurityHeaders
                 }, $tag, 1) ?? $tag;
             }
 
-            if (preg_match('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
-                $tag = preg_replace_callback('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $em) use (&$handlerMap, &$nextHandlerId, &$usedEvents) {
+            if (preg_match('/\shref\s*=\s*(?:"javascript:\s*(?:void\(0\)|;?)\s*"|\'javascript:\s*(?:void\(0\)|;?)\s*\')/i', $tag)) {
+                $tag = preg_replace('/\shref\s*=\s*(?:"javascript:\s*(?:void\(0\)|;?)\s*"|\'javascript:\s*(?:void\(0\)|;?)\s*\')/i', ' href="#!"', $tag) ?? $tag;
+            }
+
+            if (preg_match('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup|mouseover|mouseout|error)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag)) {
+                $tag = preg_replace_callback('/\son(click|change|submit|input|ended|focus|blur|keydown|keyup|mouseover|mouseout|error)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', function (array $em) use (&$handlerMap, &$nextHandlerId, &$usedEvents) {
                     $ev = strtolower($em[1]);
                     $rawJs = html_entity_decode($em[2] !== '' ? $em[2] : ($em[3] ?? ''), ENT_QUOTES, 'UTF-8');
                     $js = trim($rawJs);
@@ -193,7 +197,7 @@ class SecurityHeaders
             }
             $eventsJson = json_encode(array_keys($usedEvents));
             $scriptBlock = '<script nonce="' . $escapedNonce . '">(function(){var H={' . implode(',', $entries) . '};'
-                . $eventsJson . '.forEach(function(ev){var cap=(ev==="ended"||ev==="focus"||ev==="blur");'
+                . $eventsJson . '.forEach(function(ev){var cap=(ev==="ended"||ev==="focus"||ev==="blur"||ev==="error");'
                 . 'document.addEventListener(ev,function(e){var t=e.target;var el=cap?t:(t&&t.closest?t.closest("[data-csp-on-"+ev+"]"):null);'
                 . 'if(!el||!el.getAttribute)return;var id=el.getAttribute("data-csp-on-"+ev);'
                 . 'if(id&&H[id]){var r=H[id].call(el,e);if(r===false)e.preventDefault();}},cap);});})();</script>';
