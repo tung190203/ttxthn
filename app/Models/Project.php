@@ -776,4 +776,20 @@ class Project extends Model
             'reason' => $isLoggedIn ? 'role' : 'login',
         ];
     }
+
+    /**
+     * Đảm bảo mọi đường dẫn VR Tour luôn sử dụng giao thức HTTPS (trừ localhost).
+     */
+    public function getLinkVrtourAttribute($value)
+    {
+        if (!is_string($value) || $value === '') {
+            return $value;
+        }
+
+        if (str_starts_with($value, 'http://') && !str_contains($value, 'http://localhost') && !str_contains($value, 'http://127.0.0.1')) {
+            return 'https://' . substr($value, 7);
+        }
+
+        return $value;
+    }
 }

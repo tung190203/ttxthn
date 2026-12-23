@@ -88,7 +88,7 @@ Route::localized(function () {
             Route::get('/show/{guest}', [GuestController::class, 'show'])->name('backend_guest_show');
             Route::get('/edit/{guest}', [GuestController::class, 'edit'])->name('backend_guest_edit');
             Route::post('/save/{guest?}', [GuestController::class, 'save'])->name('backend_guest_save');
-            Route::get('/delete/{id}', [GuestController::class, 'delete'])->name('backend_guest_delete');
+            Route::delete('/delete/{id}', [GuestController::class, 'delete'])->name('backend_guest_delete');
             Route::post('/bulk_delete', [GuestController::class, 'bulkDelete'])->name('backend_guest_bulk_delete');
             Route::post('/approve/{guest}', [GuestController::class, 'approve'])->name('backend_guest_approve');
             Route::post('/reject/{guest}', [GuestController::class, 'reject'])->name('backend_guest_reject');
@@ -262,7 +262,7 @@ Route::localized(function () {
             Route::post('save/{user?}', [UserController::class, 'save'])->name('backend_user_save');
             Route::get('create', [UserController::class, 'edit'])->name('backend_user_create');
             Route::get('edit/{user}', [UserController::class, 'edit'])->name('backend_user_edit');
-            Route::get('delete/{user}', [UserController::class, 'delete'])->name('backend_user_delete');
+            Route::delete('delete/{user}', [UserController::class, 'delete'])->name('backend_user_delete');
             Route::post('approve/{user}', [UserController::class, 'approve'])->name('backend_user_approve');
             Route::post('/reject/{user}', [UserController::class, 'reject'])->name('backend_user_reject');
         });

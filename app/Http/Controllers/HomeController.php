@@ -486,6 +486,14 @@ class HomeController extends Controller
         }
 
         $setting['meta_title'] = $project->name;
+        $plainProjectDesc = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($project->description ?? ''))));
+        $setting['meta_description'] = $plainProjectDesc !== ''
+            ? Str::limit($plainProjectDesc, 160)
+            : ($project->name . ' — Cổng thông tin xúc tiến đầu tư TP. Hà Nội');
+        $setting['meta_keywords'] = $setting['meta_keywords'] ?: ($project->name . ', đầu tư Hà Nội, dự án thu hút đầu tư');
+        if (!empty($project->detail_image)) {
+            $setting['og_image'] = $project->detail_image;
+        }
 
         $isBookmarked = false;
         if (auth('guest')->check()) {
@@ -820,6 +828,10 @@ class HomeController extends Controller
         $setting = Setting::getAllSetting();
         $setting['menu_active'] = __('app.investment_guide_link');
         $setting['meta_title'] = __('app.investment_guide');
+        $setting['meta_description'] = app()->getLocale() === 'en'
+            ? 'Hanoi Investment Guide: investment potentials, policies, incentives, and investment procedures.'
+            : 'Cẩm nang đầu tư TP. Hà Nội: giới thiệu tiềm năng, chính sách ưu đãi và quy trình thủ tục đầu tư.';
+        $setting['meta_keywords'] = $setting['meta_keywords'] ?: (app()->getLocale() === 'en' ? 'Hanoi investment guide, policies, incentives' : 'cẩm nang đầu tư Hà Nội, chính sách ưu đãi đầu tư');
         $locale = app()->getLocale();
         $availableLocales = config('app.available_locales', ['vi', 'en']);
 

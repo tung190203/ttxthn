@@ -6,7 +6,7 @@
             </a>
         </li>
         <li class="nav-item d-none d-sm-inline-block">
-            <a href="{{ route('backend_dashboard') }}" class="nav-link d-flex align-items-center">Home</a>
+            <a href="{{ route('backend_dashboard') }}" class="nav-link d-flex align-items-center">Trang chủ</a>
         </li>
     </ul>
     <ul class="navbar-nav ml-auto align-items-center">

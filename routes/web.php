@@ -49,8 +49,8 @@ Route::localized(function () {
     Route::post('/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access']);
     Route::post('/api/layers/test-connection', [MapLayerApiController::class, 'testConnection'])->middleware(['auth', 'can:backend_access']);
     Route::group(['prefix' => 'auth'], function () {
-        Route::post('/register', [AuthController::class, 'register'])->name('auth_register');
-        Route::post('/login', [AuthController::class, 'login'])->name('auth_login');
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('auth_register');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('auth_login');
         Route::post('/verify-email', [AuthController::class, 'verifyEmailApi'])->name('auth_verify_email_api');
         Route::get('/verify-email/{id}/{token}', [AuthController::class, 'verifyEmail'])->name('auth_verify_email');
         Route::post('/resend-verification', [AuthController::class, 'resendVerificationEmail'])->name('auth_resend_verification');
@@ -63,8 +63,8 @@ Route::localized(function () {
     });
 
     Route::group(['prefix' => 'guest'], function () {
-        Route::post('/register', [AuthController::class, 'register'])->name('guest_register');
-        Route::post('/login', [AuthController::class, 'login'])->name('guest_login');
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('guest_register');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('guest_login');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->name('guest_password_email');
         Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('guest_password_reset');
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('guest_password_update');
@@ -140,8 +140,15 @@ Route::localized(function () {
         $path = public_path("vrtour/{$code}/image/{$lot}/{$file}");
         abort_unless(is_file($path), 404);
 
+        $allowedOrigins = ['https://dautuhanoi.hanoi.gov.vn', 'https://test.hanoiinvestment.com', rtrim((string) config('app.url'), '/')];
+        $origin = (string) request()->headers->get('Origin', '');
+        $corsOrigin = in_array($origin, $allowedOrigins, true) ? $origin : 'https://dautuhanoi.hanoi.gov.vn';
+
         return response()->file($path, [
-            'Content-Type' => 'image/png','Access-Control-Allow-Origin' => '*','Cache-Control' => 'public, max-age=31536000, immutable',
+            'Content-Type' => 'image/png',
+            'Access-Control-Allow-Origin' => $corsOrigin,
+            'Vary' => 'Origin',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
         ]);
     })->where(['code' => '[A-Za-z0-9._-]+','lot'  => '[A-Za-z0-9._-]+','file' => '(current|pending|original|[0-9a-f]{6})\.png',])->name('hotspot_image');
 });
