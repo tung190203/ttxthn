@@ -55,11 +55,25 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                         </div>
                     </div>
                     <div class="home-map-intro__stats">
-                        @php $locale = app()->getLocale(); @endphp
+                        @php
+                            $locale = app()->getLocale();
+                            $liveProjectCount = isset($projects) ? count($projects) : 0;
+                        @endphp
                         @foreach ($setting['features'] as $item)
+                        @php
+                            $statTitle = $item['title'][$locale] ?? ($item['title']['vi'] ?? '');
+                            $statContent = $item['content'][$locale] ?? ($item['content']['vi'] ?? '');
+                            $lowerContent = mb_strtolower($statContent);
+                            if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'total project'))) {
+                                $statTitle = (string) $liveProjectCount;
+                            }
+                            if ((str_contains($lowerContent, 'vốn') || str_contains($lowerContent, 'capital')) && !str_contains($statTitle, 'VNĐ') && !str_contains($statTitle, 'VND') && !str_contains($statTitle, 'USD') && !str_contains(mb_strtolower($statTitle), 'tỷ')) {
+                                $statTitle = trim($statTitle) . ($locale === 'en' ? ' B VND' : ' tỷ VNĐ');
+                            }
+                        @endphp
                         <div class="home-map-intro__stat">
-                            <strong class="stat-number-animate" style="opacity: 0;">{{ $item['title'][$locale] ?? ($item['title']['vi'] ?? '') }}</strong>
-                            <span>{{ $item['content'][$locale] ?? ($item['content']['vi'] ?? '') }}</span>
+                            <strong class="stat-number-animate" style="opacity: 0;">{{ $statTitle }}</strong>
+                            <span>{{ $statContent }}</span>
                         </div>
                         @endforeach
                     </div>
@@ -75,7 +89,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 <video id="loader-video" muted playsinline preload="auto" onended="window.unlockMap && window.unlockMap()">
                     <source src="{{ asset('videos/intro.mp4') }}" type="video/mp4">
                     <source src="{{ asset('videos/intro.mov') }}" type="video/quicktime">
-                    Trình duyệt của bạn không hỗ trợ video.
+                    {{ app()->getLocale() === 'en' ? 'Your browser does not support video playback.' : 'Trình duyệt của bạn không hỗ trợ video.' }}
                 </video>
                 <div class="home-video-intro__overlay">
                     <div class="container home-video-intro__inner">
@@ -97,11 +111,25 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                             </button>
                         </div>
                         <div class="home-map-intro__stats">
-                            @php $locale = app()->getLocale(); @endphp
+                            @php
+                                $locale = app()->getLocale();
+                                $liveProjectCount = isset($projects) ? count($projects) : 0;
+                            @endphp
                             @foreach ($setting['features'] as $item)
+                            @php
+                                $statTitle = $item['title'][$locale] ?? ($item['title']['vi'] ?? '');
+                                $statContent = $item['content'][$locale] ?? ($item['content']['vi'] ?? '');
+                                $lowerContent = mb_strtolower($statContent);
+                                if ($liveProjectCount > 0 && (str_contains($lowerContent, 'tổng số dự án') || str_contains($lowerContent, 'total project'))) {
+                                    $statTitle = (string) $liveProjectCount;
+                                }
+                                if ((str_contains($lowerContent, 'vốn') || str_contains($lowerContent, 'capital')) && !str_contains($statTitle, 'VNĐ') && !str_contains($statTitle, 'VND') && !str_contains($statTitle, 'USD') && !str_contains(mb_strtolower($statTitle), 'tỷ')) {
+                                    $statTitle = trim($statTitle) . ($locale === 'en' ? ' B VND' : ' tỷ VNĐ');
+                                }
+                            @endphp
                             <div class="home-map-intro__stat">
-                                <strong class="stat-number-animate" style="opacity: 0;">{{ $item['title'][$locale] ?? ($item['title']['vi'] ?? '') }}</strong>
-                                <span>{{ $item['content'][$locale] ?? ($item['content']['vi'] ?? '') }}</span>
+                                <strong class="stat-number-animate" style="opacity: 0;">{{ $statTitle }}</strong>
+                                <span>{{ $statContent }}</span>
                             </div>
                             @endforeach
                         </div>
@@ -428,8 +456,9 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                                     <div class="input-group-text"><i class="fal fa-lg fa-search"></i></div>
                                 </div>
                             </div>
-                            <div class="pj-search__col">
+                            <div class="pj-search__col" style="display:flex; gap:8px; align-items:center;">
                             <button class="pj-search__btn" id="applyBtnMini" type="button">{{ __('app.search') }}</button>
+                            <button class="pj-search__btn" id="expandFilterBtnMini" type="button" style="background:#0f172a; white-space:nowrap;" onclick="document.getElementById('searchInputMini').focus();"><i class="fas fa-sliders-h me-1"></i>{{ app()->getLocale() === 'en' ? 'Filters' : 'Bộ lọc' }}</button>
                             </div>
                         </div>
                     </div>
@@ -4556,8 +4585,8 @@ exportControl.onAdd = function(map) {
     return btn;
 };
 
-// Ẩn nút xuất dữ liệu trên bản đồ theo yêu cầu khách
-// exportControl.addTo(map);
+// Hiển thị nút xuất dữ liệu không gian trên bản đồ (GeoJSON / KML / CSV)
+exportControl.addTo(map);
 
 // MODULE A4: GEO SEARCH (VẼ VÙNG ĐA GIÁC / CHỮ NHẬT / TÌM THEO BÁN KÍNH)
 window.activeGeoSearch = null;

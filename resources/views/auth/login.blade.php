@@ -269,11 +269,12 @@
     <div class="hmg-login-wrap">
         <main class="hmg-login">
             <div class="hmg-login__brand">
-                <img src="{{ asset('backend_assets/images/hmglogo.png') }}" alt="{{ config('cms.name') }}">
+                <img src="{{ \App\Models\Setting::getSettingByKey('logo') ?: asset('backend_assets/images/hmglogo.png') }}" alt="Bản đồ đầu tư Hà Nội" style="max-height: 70px; width: auto;">
             </div>
 
             <div class="hmg-login__body">
-                <h1 class="hmg-login__title">Sign in to your workspace</h1>
+                <h1 class="hmg-login__title">Đăng nhập quản trị hệ thống</h1>
+                <p style="text-align:center;color:#64748b;font-size:13px;margin:-10px 0 18px;">Cổng thông tin xúc tiến đầu tư TP. Hà Nội</p>
 
                 @if (session('error'))
                     <div class="alert alert-danger hmg-login__alert">
@@ -288,7 +289,7 @@
                         <label class="sr-only" for="email">Email</label>
                         <div class="hmg-login__input-group">
                             <input id="email" type="text" name="email" value="{{ old('email') }}"
-                                class="hmg-login__input" placeholder="Email" autocomplete="email" autofocus>
+                                class="hmg-login__input" placeholder="Email đăng nhập" autocomplete="email" autofocus>
                             <span class="fas fa-envelope hmg-login__icon"></span>
                         </div>
                         @if($errors->has('email'))
@@ -297,10 +298,10 @@
                     </div>
 
                     <div class="hmg-login__field">
-                        <label class="sr-only" for="password">Password</label>
+                        <label class="sr-only" for="password">Mật khẩu</label>
                         <div class="hmg-login__input-group">
                             <input id="password" type="password" name="password" class="hmg-login__input"
-                                placeholder="Password" autocomplete="current-password">
+                                placeholder="Mật khẩu" autocomplete="current-password">
                             <span class="fas fa-lock hmg-login__icon"></span>
                         </div>
                         @if($errors->has('password'))
@@ -308,13 +309,8 @@
                         @endif
                     </div>
 
-                    <div class="hmg-login__actions">
-                        <label class="hmg-login__remember" for="remember">
-                            <input type="checkbox" id="remember" name="remember">
-                            <span>Remember Me</span>
-                        </label>
-
-                        <button type="submit" class="hmg-login__submit">Sign In</button>
+                    <div class="hmg-login__actions" style="justify-content:flex-end;">
+                        <button type="submit" class="hmg-login__submit" style="width:100%;">Đăng nhập</button>
                     </div>
                 </form>
             </div>
@@ -323,9 +319,7 @@
     </div>
 
     <div class="hmg-login-platform">
-        <i class="fas fa-layer-group"></i>
-        Sản phẩm xây dựng trên nền tảng
-        <a href="https://hm360.vn/" target="_blank" rel="noopener noreferrer">HM360</a>
+        Sở Tài chính TP. Hà Nội — Cổng thông tin xúc tiến đầu tư
     </div>
 
     <script src="{{ asset('backend_assets/js/jquery.min.js') }}"></script>

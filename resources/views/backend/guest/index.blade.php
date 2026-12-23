@@ -215,19 +215,20 @@ Quản lý Tài khoản Nhà đầu tư
                                             @elseif($g->status === 'active')
                                             <button type="button" class="btn btn-xs btn-danger js-lock-btn"
                                                 data-id="{{ $g->id }}" data-name="{{ $g->name }}"
-                                                title="Lock">
+                                                title="Khóa tài khoản">
                                                 <i class="fa fa-lock"></i>
                                             </button>
                                             @endif
 
                                             {{-- Delete --}}
                                             @can('guest/delete')
-                                            <a href="{{ route('backend_guest_delete', $g->id) }}"
-                                                class="btn btn-xs btn-danger"
-                                                onclick="return confirm('Delete this account?')"
-                                                title="Delete">
-                                                <i class="fa fa-trash"></i>
-                                            </a>
+                                            <form action="{{ route('backend_guest_delete', $g->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản này?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-xs btn-danger" title="Xóa">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            </form>
                                             @endcan
                                         </td>
                                     </tr>

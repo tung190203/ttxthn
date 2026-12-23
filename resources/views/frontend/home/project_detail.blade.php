@@ -1241,13 +1241,27 @@
                                     $lineLeft  = ($prevSt === 'done' && $st === 'done') ? '#16A34A' : '#CBD5E1';
                                     $lineRight = ($st === 'done' && $nextSt === 'done') ? '#16A34A' : '#CBD5E1';
                                 @endphp
+                                @php
+                                    $stLabel = match($st) {
+                                        'done' => __('app.progress_status_done'),
+                                        'doing' => __('app.progress_status_doing'),
+                                        default => (app()->getLocale() === 'en' ? 'Not started' : 'Chưa triển khai'),
+                                    };
+                                    $stColor = match($st) {
+                                        'done' => '#15803d',
+                                        'doing' => '#1d4ed8',
+                                        default => '#64748b',
+                                    };
+                                    $msTime = $ms['time'] ?? $ms['date'] ?? $ms['completed_at'] ?? null;
+                                @endphp
                                 <button type="button"
                                     class="pj-milestone-col {{ $idx === $defaultMilestoneIdx ? 'is-selected' : '' }}"
                                     data-milestone-index="{{ $idx }}"
-                                    title="{{ $ms['name'] }}"
+                                    title="{{ $ms['name'] }} ({{ $stLabel }})"
                                     style="--line-left: {{ $lineLeft }}; --line-right: {{ $lineRight }};">
                                     <span class="pj-milestone-circle pj-milestone-circle--{{ $st }}">{{ $idx + 1 }}</span>
                                     <span class="pj-milestone-name">{{ $ms['name'] }}</span>
+                                    <span style="display:block;font-size:11px;font-weight:600;margin-top:4px;color:{{ $stColor }};">{{ $stLabel }}@if($msTime) · {{ $msTime }}@endif</span>
                                 </button>
                             @endforeach
                         </div>

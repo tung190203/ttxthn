@@ -32,10 +32,11 @@
     /* ===== 2. POPUP TOAST NOTIFICATION ===== */
     .portal-toast {
         position: fixed !important;
-        bottom: 24px !important;
+        top: 96px !important;
+        bottom: auto !important;
         left: 24px !important;
-        z-index: 99999999 !important;
-        max-width: 390px;
+        z-index: 99999 !important;
+        max-width: 360px;
         width: calc(100% - 48px);
         background: #ffffff !important;
         border-radius: 14px;

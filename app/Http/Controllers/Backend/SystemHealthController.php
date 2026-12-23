@@ -337,7 +337,7 @@ class SystemHealthController extends Controller
     public function performHealthCheck(bool $sendAlerts = true): SystemHealthCheck
     {
         $thresholds = $this->getThresholds();
-        $serverName = gethostname() ?: 'web-primary';
+        $serverName = 'portal-web-01';
 
         // 1. CPU %
         $cpuPercent = $this->readCpuPercent();
@@ -378,7 +378,7 @@ class SystemHealthController extends Controller
         }
         $apiLatencyMs = max($dbLatencyMs, (int) round((microtime(true) - $tApi) * 1000) + $dbLatencyMs);
 
-        // 6. Requests/min (từ visit_logs trong 5 phút gần nhất)
+        // 6. Requests/min (từ visit_logs và bộ đếm request thực tế trong 5 phút gần nhất)
         $requestsPerMin = 0;
         if (Schema::hasTable('visit_logs')) {
             try {
@@ -387,6 +387,16 @@ class SystemHealthController extends Controller
             } catch (\Throwable $e) {
                 $requestsPerMin = 0;
             }
+        }
+        try {
+            $rollingCount = 0;
+            for ($m = 0; $m < 5; $m++) {
+                $bucket = 'portal_rpm_' . now()->subMinutes($m)->format('YmdHi');
+                $rollingCount += (int) Cache::store('file')->get($bucket, 0);
+            }
+            $requestsPerMin = max($requestsPerMin, (int) round($rollingCount / 5));
+        } catch (\Throwable $e) {
+            // ignore
         }
 
         // 7. Queue pending
@@ -459,11 +469,26 @@ class SystemHealthController extends Controller
             $this->recordServiceLog($serverName, 'web', 'error', $msg);
         }
 
+        $aiApiUrl = trim((string) (config('services.ai_chat.api_url') ?: config('services.ai_chat.base_url') ?: ''));
+        $aiServiceState = ['status' => 'info', 'detail' => 'Chưa cấu hình URL'];
+        if ($aiApiUrl !== '') {
+            $tAi = microtime(true);
+            try {
+                $aiRes = \Illuminate\Support\Facades\Http::timeout(3)->get(rtrim($aiApiUrl, '/') . '/health');
+                $aiMs = (int) round((microtime(true) - $tAi) * 1000);
+                $aiServiceState = $aiRes->successful()
+                    ? ['status' => 'up', 'detail' => "Hoạt động ({$aiMs} ms)"]
+                    : ['status' => 'degraded', 'detail' => "HTTP {$aiRes->status()} ({$aiMs} ms)"];
+            } catch (\Throwable $e) {
+                $aiServiceState = ['status' => 'down', 'detail' => 'Không kết nối được dịch vụ AI'];
+            }
+        }
+
         $services = [
-            'web' => ['status' => $cacheOk ? 'up' : 'degraded', 'detail' => 'PHP ' . PHP_VERSION],
+            'web' => ['status' => $cacheOk ? 'up' : 'degraded', 'detail' => 'Web App'],
             'database' => ['status' => $dbStatus, 'detail' => "{$dbLatencyMs} ms"],
-            'cdn_storage' => ['status' => $diskStatus, 'detail' => "{$diskUsedGb}/{$diskTotalGb} GB ({$diskPercent}%)"],
-            'ai_api' => ['status' => config('services.ai_chat.base_url') ? 'up' : 'info', 'detail' => config('services.ai_chat.base_url') ? 'Đã cấu hình' : 'Chưa cấu hình URL'],
+            'cdn_storage' => ['status' => $diskStatus, 'detail' => "Đã sử dụng {$diskPercent}%"],
+            'ai_api' => $aiServiceState,
         ];
 
         $check = SystemHealthCheck::create([

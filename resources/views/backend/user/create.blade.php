@@ -31,8 +31,13 @@
                                                     url="{{ route('backend_user_create') }}"/>
                             @endcan
                             @can('user/delete')
-                                <x-forms.button-url title="Xóa" class="btn-danger" icon="fa fa-trash"
-                                                    url="{{ route('backend_user_delete', $user->id) }}"/>
+                                <form action="{{ route('backend_user_delete', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản này?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-danger">
+                                        <i class="fa fa-trash"></i> Xóa
+                                    </button>
+                                </form>
                             @endcan
                             @if(
                                 (auth('web')->user()->is_super_admin || auth('web')->user()->is_approve) &&
@@ -98,7 +103,7 @@
                         <x-forms.input name="phone" value="{{ old('phone') ?: $user->phone }}" label="Số điện thoại"
                                        :messages="$errors->get('phone')"/>
 
-                        <x-forms.select name="group_id" label="Group Admin" :options="new HtmlString($option_groups)"
+                        <x-forms.select name="group_id" label="Nhóm quyền" :options="new HtmlString($option_groups)"
                                         :messages="$errors->get('group_id')"
                                         help="Select group admin to assign permission to this account"/>
 
@@ -107,9 +112,9 @@
 
                         <x-forms.switch name="status" value="{{ $user->status ?? 1 }}" label="Trạng thái"
                                         :messages="$errors->get('status')"/>
-                        <x-forms.switch name="is_super_admin" value="{{ $user->is_super_admin ?? 0 }}" label="Is Super Admin"
+                        <x-forms.switch name="is_super_admin" value="{{ $user->is_super_admin ?? 0 }}" label="Quản trị tối cao (Super Admin)"
                                         :messages="$errors->get('is_super_admin')"/>
-                        <x-forms.switch name="is_approve" value="{{ $user->is_approve ?? 0 }}" label="Is Approve"
+                        <x-forms.switch name="is_approve" value="{{ $user->is_approve ?? 0 }}" label="Quyền phê duyệt"
                                         :messages="$errors->get('is_approve')"/>
 
                         <x-forms.input name="password" value="" label="Password"

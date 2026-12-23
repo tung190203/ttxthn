@@ -1,7 +1,7 @@
 @extends('backend.index')
 
 @section('title')
-{{ $guest->exists ? 'Edit Investor Account' : 'Add Investor Account' }}
+{{ $guest->exists ? 'Chỉnh sửa tài khoản nhà đầu tư' : 'Thêm mới tài khoản nhà đầu tư' }}
 @endsection
 
 @section('breadcrumb')
@@ -60,12 +60,17 @@
                             @endcan
                             @if($guest->exists)
                             @can('guest')
-                            <x-forms.button-url title="Add New" class="btn-info" icon="fa fa-plus"
+                            <x-forms.button-url title="Thêm mới" class="btn-info" icon="fa fa-plus"
                                 url="{{ route('backend_guest_create') }}" />
                             @endcan
                             @can('guest/delete')
-                            <x-forms.button-url title="Delete" class="btn-danger" icon="fa fa-trash"
-                                url="{{ route('backend_guest_delete', $guest->id) }}" />
+                            <form action="{{ route('backend_guest_delete', $guest->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa tài khoản nhà đầu tư này?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    <i class="fa fa-trash"></i> Xóa
+                                </button>
+                            </form>
                             @endcan
                             @endif
                         </div>
@@ -81,7 +86,7 @@
                                     <div class="row">
                                         <div class="col-12 mb-3">
                                             <h5 class="text-primary border-bottom pb-2">
-                                                <i class="fas fa-id-card mr-1"></i> Basic Information
+                                                <i class="fas fa-id-card mr-1"></i> Thông tin cơ bản
                                             </h5>
                                         </div>
                                     </div>
@@ -201,7 +206,7 @@
                         </div>
                         <div class="card-footer text-right bg-white p-3">
                             <x-forms.button-save title="Save" />
-                            <a href="{{ route('backend_guest') }}" class="btn btn-default btn-sm ml-2">Cancel</a>
+                            <a href="{{ route('backend_guest') }}" class="btn btn-default btn-sm ml-2">Hủy</a>
                         </div>
                     </form>
                 </div>
@@ -228,7 +233,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Hủy</button>
                     <button type="submit" class="btn btn-warning">Confirm Reject</button>
                 </div>
             </form>

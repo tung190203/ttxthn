@@ -72,7 +72,7 @@
                         </div>
                         <div class="col-sm-6">
                             <ol class="breadcrumb float-sm-right">
-                                <li class="breadcrumb-item"><a href="{{ route('backend_dashboard') }}">Home</a></li>
+                                <li class="breadcrumb-item"><a href="{{ route('backend_dashboard') }}">Trang chủ</a></li>
                                 @yield('breadcrumb')
                             </ol>
                         </div>

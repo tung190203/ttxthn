@@ -90,7 +90,11 @@ class AppServiceProvider extends ServiceProvider
 
         // View Composers to prevent memory exhaustion by loading models only when needed
         View::composer(['frontend.index', 'backend.guest.create'], function ($view) {
-            $view->with('nations', Nation::all());
+            $nations = Nation::query()
+                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%việt nam%' OR LOWER(name) LIKE '%vietnam%' THEN 0 ELSE 1 END")
+                ->orderBy('name', 'asc')
+                ->get();
+            $view->with('nations', $nations);
             $view->with('project_industries', ProjectIndustries::orderBy('id', 'asc')->get());
         });
 

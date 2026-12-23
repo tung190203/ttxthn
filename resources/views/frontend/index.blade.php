@@ -166,7 +166,7 @@
                             class="far fa-lg fa-times"></i></button>
                     <div class="md-form__banner"><img src="{{ asset('/images/banner-login.jpg') }}" alt="" /></div>
                     <div class="md-form__content">
-                        <a class="md-form__logo" href="#!"><img src="{{ asset('/images/logo_sce.png') }}" alt="" /></a>
+                        <a class="md-form__logo" href="#!"><img src="{{ \App\Models\Setting::getSettingByKey('logo') ?: asset('/images/logo_sce.png') }}" alt="Logo" style="max-height: 54px; width: auto;" /></a>
                         <div class="md-form__title">{{ __('app.login') }}</div>
 
                         <div class="md-form__group">
@@ -227,7 +227,7 @@
                             class="far fa-lg fa-times"></i></button>
                     <div class="md-form__banner"><img src="{{ asset('/images/banner-login.jpg') }}" alt="" /></div>
                     <div class="md-form__content">
-                        <a class="md-form__logo" href="#!"><img src="{{ asset('/images/logo_sce.png') }}" alt="" /></a>
+                        <a class="md-form__logo" href="#!"><img src="{{ \App\Models\Setting::getSettingByKey('logo') ?: asset('/images/logo_sce.png') }}" alt="Logo" style="max-height: 54px; width: auto;" /></a>
                         <div class="md-form__title">{{ __('app.forgot_password') }}</div>
                         <div class="md-form__desc">{{ __('app.forgot_password_desc') }} (Liên kết có hiệu lực trong 24 giờ)</div>
 
@@ -264,21 +264,23 @@
                             class="far fa-lg fa-times"></i></button>
                     <div class="md-form__banner"><img src="{{ asset('/images/banner-login.jpg') }}" alt="" /></div>
                     <div class="md-form__content" style="max-height: 85vh; overflow-y: auto; padding-right: 15px;">
-                        <a class="md-form__logo" href="#!"><img src="{{ asset('/images/logo_sce.png') }}" alt="" /></a>
+                        <a class="md-form__logo" href="#!"><img src="{{ \App\Models\Setting::getSettingByKey('logo') ?: asset('/images/logo_sce.png') }}" alt="Logo" style="max-height: 54px; width: auto;" /></a>
+                        @php $isEn = app()->getLocale() === 'en'; @endphp
                         <div class="md-form__title">{{ __('app.sign_up') }}</div>
-                        <div class="md-form__desc">Đăng ký tài khoản nhà đầu tư trên hệ thống</div>
+                        <div class="md-form__desc">{{ $isEn ? 'Register an investor account on the portal' : 'Đăng ký tài khoản nhà đầu tư trên hệ thống' }}</div>
+                        <input type="text" name="website_url" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" aria-hidden="true" />
 
                         <!-- Loại nhà đầu tư -->
                         <div class="md-form__group mt-3">
-                            <label class="form-label mb-1 fw-bold text-dark">Loại nhà đầu tư <span class="text-danger">*</span></label>
+                            <label class="form-label mb-1 fw-bold text-dark">{{ $isEn ? 'Investor Type' : 'Loại nhà đầu tư' }} <span class="text-danger">*</span></label>
                             <div class="d-flex flex-wrap gap-4 mt-1">
                                 <label class="d-inline-flex align-items-center gap-2 cursor-pointer">
                                     <input type="radio" name="investor_type" value="individual" checked class="js-investor-type" />
-                                    <span>Cá nhân</span>
+                                    <span>{{ $isEn ? 'Individual' : 'Cá nhân' }}</span>
                                 </label>
                                 <label class="d-inline-flex align-items-center gap-2 cursor-pointer">
                                     <input type="radio" name="investor_type" value="organization" class="js-investor-type" />
-                                    <span>Tổ chức</span>
+                                    <span>{{ $isEn ? 'Organization' : 'Tổ chức' }}</span>
                                 </label>
                                 <label class="d-inline-flex align-items-center gap-2 cursor-pointer">
                                     <input type="radio" name="investor_type" value="fdi" class="js-investor-type" />
@@ -291,20 +293,20 @@
                         <!-- Trường bổ sung cho Tổ chức & FDI -->
                         <div id="org-extra-fields" style="display: none; background: #f8f9fa; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin: 12px 0;">
                             <div class="md-form__group mb-2">
-                                <label class="form-label mb-0 fw-bold">Tên tổ chức / Doanh nghiệp <span class="text-danger">*</span></label>
-                                <input class="form-control" name="organization_name" type="text" placeholder="Nhập tên tổ chức / doanh nghiệp" />
+                                <label class="form-label mb-0 fw-bold">{{ $isEn ? 'Organization / Company Name' : 'Tên tổ chức / Doanh nghiệp' }} <span class="text-danger">*</span></label>
+                                <input class="form-control" name="organization_name" type="text" placeholder="{{ $isEn ? 'Enter organization / company name' : 'Nhập tên tổ chức / doanh nghiệp' }}" />
                                 <div class="text-danger mt-1 error-organization_name"></div>
                             </div>
                             <div class="md-form__group mb-0">
-                                <label class="form-label mb-0 fw-bold">Mã số thuế <span class="text-danger">*</span></label>
-                                <input class="form-control" name="tax_code" type="text" placeholder="Nhập mã số thuế doanh nghiệp" />
+                                <label class="form-label mb-0 fw-bold">{{ $isEn ? 'Tax Code' : 'Mã số thuế' }} <span class="text-danger">*</span></label>
+                                <input class="form-control" name="tax_code" type="text" placeholder="{{ $isEn ? 'Enter business tax code' : 'Nhập mã số thuế doanh nghiệp' }}" />
                                 <div class="text-danger mt-1 error-tax_code"></div>
                             </div>
                         </div>
 
                         <div class="md-form__group">
                             <label class="form-label mb-0">{{ __('app.full_name') }} <span class="text-danger">*</span></label>
-                            <input class="form-control" name="name" type="text" id="fullNameInput" placeholder="Nhập họ và tên" required />
+                            <input class="form-control" name="name" type="text" id="fullNameInput" placeholder="{{ __('app.input_full_name') }}" required />
                             <div class="text-danger mt-1 error-name"></div>
                         </div>
 
@@ -315,32 +317,32 @@
                         </div>
 
                         <div class="md-form__group">
-                            <label class="form-label mb-0">Số điện thoại <span class="text-danger">*</span></label>
-                            <input class="form-control" name="phone" type="text" placeholder="Nhập số điện thoại liên hệ" required />
+                            <label class="form-label mb-0">{{ $isEn ? 'Phone number (optional)' : 'Số điện thoại (tùy chọn)' }}</label>
+                            <input class="form-control" name="phone" type="text" placeholder="{{ __('app.input_phone_number') }}" />
                             <div class="text-danger mt-1 error-phone"></div>
                         </div>
 
                         <div class="md-form__group">
                             <label class="form-label mb-0">{{ __('app.password') }} <span class="text-danger">*</span></label>
-                            <input class="form-control" name="password" type="password" placeholder="Tối thiểu 6 ký tự" required />
+                            <input class="form-control" name="password" type="password" minlength="8" placeholder="{{ $isEn ? 'Min 8 chars: uppercase, lowercase, number & symbol' : 'Tối thiểu 8 ký tự (chữ hoa, thường, số, ký tự đặc biệt)' }}" required />
                             <div class="text-danger mt-1 error-password"></div>
                         </div>
 
                         <!-- Lĩnh vực quan tâm (chọn nhiều & có tìm kiếm) -->
                         <div class="md-form__group" style="position: relative;">
-                            <label class="form-label mb-1 fw-bold text-dark">Lĩnh vực quan tâm (chọn nhiều)</label>
+                            <label class="form-label mb-1 fw-bold text-dark">{{ $isEn ? 'Fields of interest (multi-select)' : 'Lĩnh vực quan tâm (chọn nhiều)' }}</label>
                             
                             <div class="position-relative">
                                 <div id="selected-tags-interested_sectors"
                                     class="form-control d-flex flex-wrap align-items-center px-2 py-2 mb-1"
                                     onclick="toggleDropdown_interested_sectors()"
                                     style="min-height: fit-content; cursor: pointer; gap: 5px">
-                                    <span class="text-muted small">Tìm kiếm và chọn lĩnh vực quan tâm...</span>
+                                    <span class="text-muted small">{{ $isEn ? 'Search and select fields of interest...' : 'Tìm kiếm và chọn lĩnh vực quan tâm...' }}</span>
                                 </div>
                                 <div id="dropdown_interested_sectors" class="border rounded shadow bg-white position-absolute w-100"
                                     style="z-index: 9999; display: none; max-height: 220px; overflow-y: auto;">
                                     <div class="mb-2 px-2 pt-2">
-                                        <input type="text" class="form-control form-control-sm" placeholder="Tìm kiếm..."
+                                        <input type="text" class="form-control form-control-sm" placeholder="{{ __('app.search') }}..."
                                             oninput="filterOptions_interested_sectors(this.value)">
                                     </div>
                                     <div id="dropdown-options-interested_sectors" class="px-2 pb-2 text-start">
@@ -378,11 +380,26 @@
                             </div>
                             <div class="col-sm-6">
                                 <div class="md-form__group">
-                                    <label class="form-label mb-0">{{ __('app.vneid_or_passport') }}</label>
+                                    <label class="form-label mb-0">{{ __('app.vneid_or_passport') }} {{ $isEn ? '(optional)' : '(tùy chọn)' }}</label>
                                     <input class="form-control" name="identification_number" id="identification_number" type="text" />
                                     <div class="text-danger mt-1 error-identification_number"></div>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="md-form__group mt-3 p-2 rounded" style="background:#f8fafc; border:1px solid #e2e8f0; font-size:12.5px;">
+                            <div class="text-muted mb-2">
+                                @if($isEn)
+                                    <strong>Personal Data Protection Notice:</strong> Information you provide is used solely for account verification, investment project consultation, and portal notifications in accordance with personal data protection regulations.
+                                @else
+                                    <strong>Thông báo bảo vệ dữ liệu cá nhân:</strong> Thông tin bạn cung cấp chỉ được sử dụng để xác thực tài khoản, hỗ trợ tư vấn dự án đầu tư và gửi thông báo từ Cổng thông tin xúc tiến đầu tư TP. Hà Nội theo quy định về bảo vệ dữ liệu cá nhân.
+                                @endif
+                            </div>
+                            <label class="d-flex align-items-start gap-2 mb-0 cursor-pointer">
+                                <input type="checkbox" name="privacy_consent" value="1" required style="margin-top:3px;" />
+                                <span>{{ $isEn ? 'I have read and agree to the processing of my personal data for the purposes stated above.' : 'Tôi đã đọc và đồng ý cho hệ thống xử lý dữ liệu cá nhân phục vụ các mục đích nêu trên.' }} <span class="text-danger">*</span></span>
+                            </label>
+                            <div class="text-danger mt-1 error-privacy_consent"></div>
                         </div>
 
                         <div class="md-form__btns mt-3">

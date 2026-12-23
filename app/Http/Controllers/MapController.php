@@ -466,7 +466,7 @@ class MapController extends Controller
             'Tên dự án',
             'Vĩ độ (Latitude)',
             'Kinh độ (Longitude)',
-            'Quận / Huyện',
+            'Phường / Xã',
             'Lĩnh vực / Ngành',
             'Hình thức đầu tư',
             'Quy mô vốn (tỷ VNĐ)',

@@ -119,7 +119,7 @@
             <form action="{{ route('contact') }}" method="GET" class="newsletter-form" style="display: flex; max-width: 500px; width: 100%;">
                 <input type="email" name="email" placeholder="{{ __('app.your_email_address') }}" class="form-control" style="border-radius: 4px 0 0 4px; border: none; padding: 14px 20px; box-shadow: none; font-size: 15px;">
                 <button type="submit" class="btn fw-bold" style="background-color: #ffc107; color: #000; border-radius: 0 4px 4px 0; font-weight: 700; white-space: nowrap; padding: 0 24px; border: none; font-size: 15px;">
-                    {{ __('app.contact') }} <i class="fas fa-arrow-right ms-2"></i>
+                    {{ app()->getLocale() === 'en' ? 'Subscribe' : 'Đăng ký' }} <i class="fas fa-arrow-right ms-2"></i>
                 </button>
             </form>
         </div>
@@ -183,11 +183,21 @@
                     <li class="mb-1"><strong>{{__('app.website')}}:</strong> <a href="{{$setting['website'] ?? '#'}}" style="color: #333; text-decoration: none; word-break: break-all;">{{$setting['website'] ?? 'https://hotrodoanhnghiep.hanoi.gov.vn'}}</a></li>
                     <li class="mb-3"><strong>{{__('app.phone')}}:</strong> {{ $setting['phone'] ?? '0343.653.999' }}</li>
                 </ul>
+                @php
+                    $socialLinks = [
+                        ['url' => trim((string) ($setting['facebook'] ?? '')), 'icon' => 'fab fa-facebook-f', 'color' => '#0866FF', 'label' => 'Facebook'],
+                        ['url' => trim((string) ($setting['youtube'] ?? '')), 'icon' => 'fab fa-youtube', 'color' => '#FF0000', 'label' => 'YouTube'],
+                        ['url' => trim((string) ($setting['tiktok'] ?? '')), 'icon' => 'fab fa-tiktok', 'color' => '#000000', 'label' => 'TikTok'],
+                    ];
+                    $activeSocials = array_filter($socialLinks, fn($s) => $s['url'] !== '' && $s['url'] !== '#' && $s['url'] !== '#!');
+                @endphp
+                @if(!empty($activeSocials))
                 <div class="d-flex gap-3 mt-3">
-                    <a href="{{ $setting['facebook'] ?? '#' }}" style="color: #0866FF; font-size: 18px;"><i class="fab fa-facebook-f"></i></a>
-                    <a href="{{ $setting['youtube'] ?? '#' }}" style="color: #FF0000; font-size: 18px;"><i class="fab fa-youtube"></i></a>
-                    <a href="{{ $setting['tiktok'] ?? '#' }}" style="color: #000000; font-size: 18px;"><i class="fab fa-tiktok"></i></a>
+                    @foreach($activeSocials as $soc)
+                        <a href="{{ $soc['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $soc['label'] }}" style="color: {{ $soc['color'] }}; font-size: 18px;"><i class="{{ $soc['icon'] }}"></i></a>
+                    @endforeach
                 </div>
+                @endif
             </div>
         </div>
         

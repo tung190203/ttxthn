@@ -54,7 +54,7 @@ class MapSourceMonitor extends Model
 
         $successful = self::where('map_layer_id', $layerId)
             ->where('checked_at', '>=', $since)
-            ->whereIn('status', [self::STATUS_HEALTHY, self::STATUS_WARNING])
+            ->where('status', self::STATUS_HEALTHY)
             ->count();
 
         return round(($successful / $total) * 100, 2);

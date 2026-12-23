@@ -255,7 +255,7 @@ paths:
     get:
       tags: [GIS & Bản đồ đa lớp]
       summary: Dữ liệu GeoJSON ranh giới hành chính TP. Hà Nội
-      description: Trả về FeatureCollection chuẩn GeoJSON (Polygon, tọa độ `[lng, lat]`) của các quận/huyện/thị xã thuộc Hà Nội.
+      description: Trả về FeatureCollection chuẩn GeoJSON (Polygon, tọa độ `[lng, lat]`) của các phường/xã thuộc Hà Nội.
       responses:
         '200':
           description: GeoJSON FeatureCollection
@@ -313,10 +313,10 @@ paths:
   /api/districts:
     get:
       tags: [GIS & Bản đồ đa lớp]
-      summary: Danh sách địa bàn quận/huyện/thị xã kèm ranh giới
+      summary: Danh sách địa bàn phường/xã kèm ranh giới
       responses:
         '200':
-          description: Danh sách quận/huyện
+          description: Danh sách phường/xã
           content:
             application/json:
               schema:

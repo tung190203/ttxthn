@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Guest;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
@@ -24,34 +25,38 @@ class RegisterRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:guests,email',
-            'phone' => 'required|string|max:20',
-            'password' => 'required|string|min:6',
+            'phone' => 'nullable|string|max:20',
+            'password' => ['required', 'string', Password::min(8)->mixedCase()->numbers()->symbols()],
             'investor_type' => 'required|in:individual,organization,fdi',
             'interested_sectors' => 'nullable|array',
             'organization_name' => 'required_if:investor_type,organization,fdi|nullable|string|max:255',
             'tax_code' => 'required_if:investor_type,organization,fdi|nullable|string|max:50',
-            'identification_number' => 'nullable|max:20|min:6',
+            'identification_number' => 'nullable|string|max:20|min:6',
             'nation_id' => 'nullable|exists:nations,id',
+            'privacy_consent' => 'accepted',
+            'website_url' => 'nullable|max:0',
         ];
     }
 
     public function messages()
     {
+        $isEn = app()->getLocale() === 'en';
         return [
-            'name.required' => __('validation.fields.name.required') ?: 'Vui lòng nhập họ tên.',
+            'name.required' => $isEn ? 'Please enter your full name.' : 'Vui lòng nhập họ tên.',
             'name.string' => __('validation.fields.name.string'),
             'name.max' => __('validation.fields.name.max'),
-            'email.required' => __('validation.fields.email.required') ?: 'Vui lòng nhập địa chỉ email.',
-            'email.email' => __('validation.fields.email.email') ?: 'Địa chỉ email không đúng định dạng.',
-            'email.unique' => 'Địa chỉ thư điện tử này đã được đăng ký.',
-            'phone.required' => 'Vui lòng nhập số điện thoại.',
-            'password.required' => __('validation.fields.password.required') ?: 'Vui lòng nhập mật khẩu.',
+            'email.required' => $isEn ? 'Please enter your email address.' : 'Vui lòng nhập địa chỉ email.',
+            'email.email' => $isEn ? 'Invalid email format.' : 'Địa chỉ email không đúng định dạng.',
+            'email.unique' => $isEn ? 'This email address is already registered.' : 'Địa chỉ thư điện tử này đã được đăng ký.',
+            'password.required' => $isEn ? 'Please enter a password.' : 'Vui lòng nhập mật khẩu.',
             'password.string' => __('validation.fields.password.string'),
-            'password.min' => __('validation.fields.password.min', ['min' => 6]) ?: 'Mật khẩu phải có ít nhất 6 ký tự.',
-            'investor_type.required' => 'Vui lòng chọn loại nhà đầu tư.',
-            'investor_type.in' => 'Loại nhà đầu tư không hợp lệ.',
-            'organization_name.required_if' => 'Vui lòng nhập tên tổ chức/doanh nghiệp.',
-            'tax_code.required_if' => 'Vui lòng nhập mã số thuế.',
+            'password.min' => $isEn ? 'Password must be at least 8 characters and include uppercase, lowercase, number and special character.' : 'Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.',
+            'investor_type.required' => $isEn ? 'Please select an investor type.' : 'Vui lòng chọn loại nhà đầu tư.',
+            'investor_type.in' => $isEn ? 'Invalid investor type.' : 'Loại nhà đầu tư không hợp lệ.',
+            'organization_name.required_if' => $isEn ? 'Please enter organization / company name.' : 'Vui lòng nhập tên tổ chức/doanh nghiệp.',
+            'tax_code.required_if' => $isEn ? 'Please enter business tax code.' : 'Vui lòng nhập mã số thuế.',
+            'privacy_consent.accepted' => $isEn ? 'You must agree to the personal data processing notice.' : 'Vui lòng đồng ý với thông báo xử lý dữ liệu cá nhân trước khi đăng ký.',
+            'website_url.max' => $isEn ? 'Invalid automated submission detected.' : 'Phát hiện gửi biểu mẫu tự động không hợp lệ.',
         ];
     }
 }

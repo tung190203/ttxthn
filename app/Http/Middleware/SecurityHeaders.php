@@ -15,6 +15,14 @@ class SecurityHeaders
     {
         header_remove('X-Powered-By');
 
+        try {
+            $bucket = 'portal_rpm_' . now()->format('YmdHi');
+            $store = \Illuminate\Support\Facades\Cache::store('file');
+            $store->put($bucket, ((int) $store->get($bucket, 0)) + 1, 600);
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
         $response = $next($request);
 
         if ($request->isSecure() || app()->environment('production')) {
@@ -46,7 +54,7 @@ class SecurityHeaders
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
+            "script-src 'self' 'unsafe-inline' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
@@ -54,7 +62,7 @@ class SecurityHeaders
             "worker-src 'self' blob:",
             "child-src 'self' blob:",
             $allowExternalFrame
-                ? "frame-src 'self' https: http:"
+                ? "frame-src 'self' https:"
                 : "frame-src 'self' https://www.facebook.com https://web.facebook.com https://momento360.com https://www.momento360.com",
             "object-src 'none'",
         ];

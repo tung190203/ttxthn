@@ -21,8 +21,8 @@
 ### 2. Bản đồ số đa lớp (Multi-layer GIS)
 - **Đường dẫn:** `/` (Trang chủ)
 - **Thao tác chính:**
-  1. **Bật/tắt lớp bản đồ đa lớp:** Mở bảng quản lý lớp (Layer Control) trên bản đồ để bật/tắt các lớp GIS (Ranh giới hành chính quận/huyện/thị xã, Tuyến đường sắt đô thị, các lớp quy hoạch/hạ tầng WMS/WFS/GeoJSON/Tile được cấu hình từ quản trị).
-  2. **Tìm kiếm & lọc dự án:** Chuyển đổi giữa tab **Dự án đầu tư** và **Sản phẩm đầu tư (KCN/CCN)**; lọc theo từ khóa, địa bàn, lĩnh vực, hình thức đầu tư, quy mô vốn, trạng thái thu hút đầu tư.
+  1. **Bật/tắt lớp bản đồ đa lớp:** Mở bảng quản lý lớp (Layer Control) trên bản đồ để bật/tắt các lớp GIS (Ranh giới hành chính phường/xã, Tuyến đường sắt đô thị, các lớp quy hoạch/hạ tầng WMS/WFS/GeoJSON/Tile được cấu hình từ quản trị).
+  2. **Tìm kiếm & lọc dự án:** Nhấn vào thanh tìm kiếm hoặc nút **Bộ lọc** để mở rộng bộ lọc đa điều kiện và chuyển đổi giữa tab **Tìm kiếm dự án** và **Sản phẩm khu công nghiệp**; lọc theo từ khóa, địa bàn (phường/xã), lĩnh vực, hình thức đầu tư, quy mô vốn/giá thuê.
   3. **Tìm kiếm không gian:** Chọn công cụ khoanh vùng theo **Bán kính (Radius)** hoặc **Đa giác (Polygon)** để liệt kê nhanh các dự án nằm trong khu vực quan tâm.
   4. **Xuất dữ liệu bản đồ:** Nhấn nút **Xuất dữ liệu** trên thanh công cụ bản đồ để tải danh sách dự án theo bộ lọc hiện tại dưới định dạng **GeoJSON**, **KML** (mở trực tiếp trên Google Earth / QGIS) hoặc **CSV**.
 
@@ -32,7 +32,7 @@
 - **Trải nghiệm VRTour 360°:** Nhấn **Tham quan 360°** để mở không gian thực tế ảo (`/vrtour/{slug}`), tương tác trực tiếp các điểm **Hotspot** lô đất/khu chức năng, xem thông số từng lô, quét mã **QR** hoặc lấy mã nhúng **iframe** (`/embed/vrtour/{slug}`).
 
 ### 4. Đăng ký, Đăng nhập & Bảo mật tài khoản Nhà đầu tư
-- **Đăng ký tài khoản:** Nhấn biểu tượng tài khoản trên header → chọn **Đăng ký** (hỗ trợ tài khoản Cá nhân hoặc Tổ chức, điền VNeID/Hộ chiếu, quốc tịch, lĩnh vực quan tâm) hoặc **Đăng nhập bằng Google**.
+- **Đăng ký tài khoản:** Nhấn biểu tượng tài khoản trên header → chọn **Đăng ký** (hỗ trợ tài khoản Cá nhân, Tổ chức, FDI; mật khẩu tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt; tích đồng ý thông báo bảo vệ dữ liệu cá nhân) hoặc **Đăng nhập bằng Google**.
 - **Xác thực email:** Sau khi đăng ký, hệ thống gửi email kích hoạt. Tài khoản Tổ chức có thể được QTHT phê duyệt xác thực nâng cao.
 - **Cơ chế bảo vệ đăng nhập:** Hệ thống tự động khóa tạm tài khoản khi đăng nhập sai từ **5 lần** trở lên hoặc phát hiện bất thường. Liên hệ đầu mối QTHT để mở khóa.
 
@@ -45,7 +45,7 @@
 
 ### 6. So sánh dự án (tối đa 04 dự án) & Xuất PDF
 - **Bước 1:** Truy cập `/guest/dashboard` → tích chọn từ **2 đến tối đa 04 dự án** trong danh sách quan tâm → nhấn **So sánh dự án**.
-- **Bước 2:** Hệ thống tạo phiên so sánh tại `/guest/compare/{id}`, hiển thị bảng đối chiếu song song theo các tiêu chí (địa bàn, lĩnh vực, diện tích, quy mô vốn, hình thức đầu tư, tiến độ, tài liệu đính kèm...).
+- **Bước 2:** Hệ thống tạo phiên so sánh tại `/guest/compare/{id}`, hiển thị bảng đối chiếu song song theo **12 tiêu chí**: (1) Địa bàn (Phường/Xã), (2) Lĩnh vực / Ngành nghề, (3) Hình thức đầu tư, (4) Trạng thái thu hút đầu tư, (5) Quy mô diện tích, (6) Tổng vốn đầu tư / Đơn giá, (7) Tỷ lệ lấp đầy, (8) Vị trí & Tọa độ bản đồ, (9) Tiến độ thực hiện, (10) Hạ tầng & Ưu thế kết nối, (11) Văn bản pháp lý & Hồ sơ đính kèm, (12) Trải nghiệm VRTour 360°.
 - **Bước 3:** Nhập **tên phiên so sánh** và **ghi chú đánh giá** theo từng tiêu chí cho từng dự án → nhấn **Lưu ghi chú**.
 - **Bước 4:** Nhấn **Xuất PDF** (`/guest/compare/{id}/export-pdf`) để tải báo cáo so sánh đầy đủ (`SoSanhDuAn_YYYYMMDDHHmm.pdf`).
 
