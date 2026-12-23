@@ -129,7 +129,7 @@
             align-items: center;
             display: grid;
             gap: 16px;
-            grid-template-columns: minmax(0, 1fr) 116px;
+            grid-template-columns: 1fr;
             margin-top: 4px;
         }
 
@@ -269,7 +269,7 @@
     <div class="hmg-login-wrap">
         <main class="hmg-login">
             <div class="hmg-login__brand">
-                <img src="{{ \App\Models\Setting::getSettingByKey('logo') ?: asset('backend_assets/images/hmglogo.png') }}" alt="Bản đồ đầu tư Hà Nội" style="max-height: 70px; width: auto;">
+                <img src="{{ asset('backend_assets/images/hmglogo.png') }}" alt="{{ config('cms.name') }}">
             </div>
 
             <div class="hmg-login__body">
@@ -309,8 +309,8 @@
                         @endif
                     </div>
 
-                    <div class="hmg-login__actions" style="justify-content:flex-end;">
-                        <button type="submit" class="hmg-login__submit" style="width:100%;">Đăng nhập</button>
+                    <div class="hmg-login__actions">
+                        <button type="submit" class="hmg-login__submit">Đăng nhập</button>
                     </div>
                 </form>
             </div>
