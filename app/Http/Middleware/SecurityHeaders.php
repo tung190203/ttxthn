@@ -54,19 +54,21 @@ class SecurityHeaders
             }
         }
 
+        $isCmsOrCkfinder = $request->is('ckfinder/*', 'backend', 'backend/*', '*/backend', '*/backend/*');
         $isSecure = $request->isSecure() || app()->environment('production');
-        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($nonce, $isVrtourEmbed, $isSecure));
+        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($nonce, $isVrtourEmbed, $isSecure, $isCmsOrCkfinder));
 
         return $response;
     }
 
-    private function contentSecurityPolicy(string $nonce, bool $allowExternalFrame = false, bool $upgradeInsecure = false): string
+    private function contentSecurityPolicy(string $nonce, bool $allowExternalFrame = false, bool $upgradeInsecure = false, bool $allowCmsEval = false): string
     {
+        $scriptEval = $allowCmsEval ? " 'unsafe-eval'" : '';
         $directives = [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            "script-src 'self' 'nonce-{$nonce}' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
+            "script-src 'self' 'nonce-{$nonce}'{$scriptEval} https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
             "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
@@ -74,8 +76,8 @@ class SecurityHeaders
             "worker-src 'self' blob:",
             "child-src 'self' blob:",
             $allowExternalFrame
-                ? "frame-src 'self' https:"
-                : "frame-src 'self' https://www.facebook.com https://web.facebook.com https://momento360.com https://www.momento360.com",
+                ? "frame-src 'self' blob: https:"
+                : "frame-src 'self' blob: https://www.facebook.com https://web.facebook.com https://momento360.com https://www.momento360.com",
             "object-src 'none'",
         ];
 
