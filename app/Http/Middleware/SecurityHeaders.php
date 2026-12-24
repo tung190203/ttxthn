@@ -46,15 +46,16 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        $isCmsOrCkfinder = $request->is('ckfinder/*', 'backend', 'backend/*', '*/backend', '*/backend/*');
+
         $contentType = (string) $response->headers->get('Content-Type', '');
-        if (str_contains(strtolower($contentType), 'text/html') && method_exists($response, 'getContent')) {
+        if (!$isCmsOrCkfinder && str_contains(strtolower($contentType), 'text/html') && method_exists($response, 'getContent')) {
             $html = $response->getContent();
             if (is_string($html) && $html !== '') {
                 $response->setContent($this->injectCspNonceAndStyles($html, $nonce));
             }
         }
 
-        $isCmsOrCkfinder = $request->is('ckfinder/*', 'backend', 'backend/*', '*/backend', '*/backend/*');
         $isSecure = $request->isSecure() || app()->environment('production');
         $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($nonce, $isVrtourEmbed, $isSecure, $isCmsOrCkfinder));
 
@@ -63,13 +64,20 @@ class SecurityHeaders
 
     private function contentSecurityPolicy(string $nonce, bool $allowExternalFrame = false, bool $upgradeInsecure = false, bool $allowCmsEval = false): string
     {
-        $scriptEval = $allowCmsEval ? " 'unsafe-eval'" : '';
+        $scriptSrc = $allowCmsEval
+            ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com"
+            : "script-src 'self' 'nonce-{$nonce}' https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com";
+
+        $styleSrc = $allowCmsEval
+            ? "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com"
+            : "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com";
+
         $directives = [
             "default-src 'self'",
             "base-uri 'self'",
             "form-action 'self'",
-            "script-src 'self' 'nonce-{$nonce}'{$scriptEval} https://unpkg.com https://code.jquery.com https://cdn.jsdelivr.net https://connect.facebook.net https://cdnjs.cloudflare.com",
-            "style-src 'self' 'nonce-{$nonce}' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+            $scriptSrc,
+            $styleSrc,
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "connect-src 'self' https:",
