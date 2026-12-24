@@ -158,7 +158,7 @@ class User extends Authenticatable
         $scopeData = $this->getScopeData();
 
         if (!array_key_exists($module, $scopeData)) {
-            return false;
+            return true;
         }
 
         $scope = $scopeData[$module];
