@@ -76,8 +76,22 @@ class Setting extends Model
 
     public static function getSettingByKey($key, $default = '')
     {
-        // Hàm này sẽ tự động trả về giá trị đã dịch bởi Spatie
+        $locale = App::getLocale();
+        $cacheKey = 'key_' . $locale . '_' . $key;
+        if (array_key_exists($cacheKey, self::$cached)) {
+            return self::$cached[$cacheKey];
+        }
+
+        // Nếu all_setting đã được nạp trong request hiện tại thì dùng luôn, tránh query lặp
+        if (isset(self::$cached['all_setting']) && array_key_exists($key, self::$cached['all_setting'])) {
+            $val = self::$cached['all_setting'][$key];
+            if (is_array($val)) {
+                $val = $val[$locale] ?? ($val['vi'] ?? $default);
+            }
+            return self::$cached[$cacheKey] = ($val !== null && $val !== '' ? $val : $default);
+        }
+
         $setting = Setting::where('skey', $key)->first();
-        return data_get($setting, 'svalue', $default);
+        return self::$cached[$cacheKey] = data_get($setting, 'svalue', $default);
     }
 }

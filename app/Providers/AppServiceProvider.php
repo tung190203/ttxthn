@@ -90,12 +90,17 @@ class AppServiceProvider extends ServiceProvider
 
         // View Composers to prevent memory exhaustion by loading models only when needed
         View::composer(['frontend.index', 'backend.guest.create'], function ($view) {
-            $nations = Nation::query()
-                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%việt nam%' OR LOWER(name) LIKE '%vietnam%' THEN 0 ELSE 1 END")
-                ->orderBy('name', 'asc')
-                ->get();
+            $nations = \Illuminate\Support\Facades\Cache::remember('composer_nations_list', 600, function () {
+                return Nation::query()
+                    ->orderByRaw("CASE WHEN LOWER(name) LIKE '%việt nam%' OR LOWER(name) LIKE '%vietnam%' THEN 0 ELSE 1 END")
+                    ->orderBy('name', 'asc')
+                    ->get();
+            });
+            $projectIndustries = \Illuminate\Support\Facades\Cache::remember('composer_project_industries_' . app()->getLocale(), 600, function () {
+                return ProjectIndustries::orderBy('id', 'asc')->get();
+            });
             $view->with('nations', $nations);
-            $view->with('project_industries', ProjectIndustries::orderBy('id', 'asc')->get());
+            $view->with('project_industries', $projectIndustries);
         });
 
         View::composer(['frontend.home.contact'], function ($view) {
@@ -117,39 +122,40 @@ class AppServiceProvider extends ServiceProvider
                 })->get());
         });
 
-        // Sidebar View Composer
+        // Sidebar View Composer (cache ngắn 30s/user để tránh chạy 10+ query nặng mỗi lần chuyển trang CMS)
         View::composer('backend.blocks.sidebar', function ($view) {
             $user = auth('web')->user();
             if (!$user) return;
-            $approvalCount = Project::whereHas('panoramas', function ($q) {
-                $q->where('status', 'pending');
-            })->orWhereHas('hotspots', function ($q) {
-                $q->where('status', 'pending');
-            })->orWhereHas('skinApprovals', function ($q) {
-                $q->where('status', 'pending');
-            })->count();
 
-            $contactPendingCount = 0;
-            try {
-                if (\Illuminate\Support\Facades\Schema::hasColumn('contacts', 'is_processed')) {
-                    $contactPendingCount = \App\Models\Contact::where('is_processed', false)->count();
-                }
-            } catch (\Throwable $e) {
+            $pendingCounts = \Illuminate\Support\Facades\Cache::remember('cms_sidebar_pending_' . $user->id, 30, function () use ($user) {
+                $approvalCount = Project::whereHas('panoramas', function ($q) {
+                    $q->where('status', 'pending');
+                })->orWhereHas('hotspots', function ($q) {
+                    $q->where('status', 'pending');
+                })->orWhereHas('skinApprovals', function ($q) {
+                    $q->where('status', 'pending');
+                })->count();
+
                 $contactPendingCount = 0;
-            }
+                try {
+                    $contactPendingCount = \App\Models\Contact::where('is_processed', false)->count();
+                } catch (\Throwable $e) {
+                    $contactPendingCount = 0;
+                }
 
-            $pendingCounts = [
-                'approval' => $approvalCount,
-                'vr_tour' => $approvalCount,
-                'project' => Project::visibleFor($user)->whereIn('status', ['pending', 'pending_delete'])->count(),
-                'post' => Post::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'category' => Category::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'user' => User::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'popup' => Popup::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'menu' => Menu::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'investment_guide' => InvestmentGuide::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
-                'contact' => $contactPendingCount,
-            ];
+                return [
+                    'approval' => $approvalCount,
+                    'vr_tour' => $approvalCount,
+                    'project' => Project::visibleFor($user)->whereIn('status', ['pending', 'pending_delete'])->count(),
+                    'post' => Post::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'category' => Category::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'user' => User::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'popup' => Popup::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'menu' => Menu::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'investment_guide' => InvestmentGuide::visibleFor($user)->whereIn('status_approve', ['pending', 'pending_delete'])->count(),
+                    'contact' => $contactPendingCount,
+                ];
+            });
 
             $view->with('pendingCounts', $pendingCounts);
         });
