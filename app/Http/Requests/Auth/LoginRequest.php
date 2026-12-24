@@ -63,6 +63,11 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
+        $whitelistIps = array_filter(array_map('trim', explode(',', (string) env('SECURITY_WHITELIST_IPS', '113.190.231.213'))));
+        if (in_array((string) $this->ip(), $whitelistIps, true)) {
+            return;
+        }
+
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
             return;
         }

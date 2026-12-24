@@ -5,7 +5,8 @@
 
     RewriteEngine On
 
-    # 1. Chặn bot rác
+    # 1. Chặn bot rác (ngoại trừ IP whitelist kiểm thử bảo mật)
+    RewriteCond %{REMOTE_ADDR} !^113\.190\.231\.213$
     RewriteCond %{HTTP_USER_AGENT} (Sogou|PetalBot|Baiduspider|DotBot|crusader-worker|AhrefsBot|Claude-SearchBot|bingbot) [NC]
     RewriteRule .* - [F,L]
 

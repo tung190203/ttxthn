@@ -449,16 +449,39 @@ class DashboardController extends Controller
                 'hideBreadcrumb' => true
             ]);
         }
-        $firstPermission = $permissions[0];
-        $routeName = 'backend_' . str_replace('/', '_', $firstPermission);
-        if ($routeName == "backend_vr_tour") {
-            if ($user->is_approve) {
-                return redirect()->route('backend_vrtour_approval_index');
+
+        $moduleRouteMap = [
+            'project' => 'backend_project',
+            'post' => 'backend_post',
+            'category' => 'backend_category',
+            'investment_guide' => 'backend_investment_guide',
+            'legal_document' => 'backend_legal_document_index',
+            'guest' => 'backend_guest',
+            'contact' => 'backend_contact',
+            'menu' => 'backend_menu',
+            'popup' => 'backend_popup',
+            'user' => 'backend_user',
+            'group' => 'backend_group',
+            'map' => 'backend_map_layer',
+            'bi_analytics' => 'backend_bi_dashboard',
+            'reports' => 'backend_periodic_reports',
+            'setting' => 'backend_setting_general',
+            'chatbot_management' => 'backend_chatbot_overview',
+            'file_manager' => 'backend_file_manager',
+        ];
+
+        foreach ($permissions as $perm) {
+            $routeName = 'backend_' . str_replace('/', '_', $perm);
+            if ($routeName === 'backend_vr_tour' || str_starts_with($perm, 'vr_tour')) {
+                return redirect()->route($user->is_approve ? 'backend_vrtour_approval_index' : 'backend_vrtour_skin_index');
             }
-            return redirect()->route('backend_vrtour_skin_index');
-        }
-        if (app('router')->has($routeName)) {
-            return redirect()->route($routeName);
+            if (app('router')->has($routeName)) {
+                return redirect()->route($routeName);
+            }
+            $baseModule = explode('/', $perm)[0];
+            if (isset($moduleRouteMap[$baseModule]) && app('router')->has($moduleRouteMap[$baseModule])) {
+                return redirect()->route($moduleRouteMap[$baseModule]);
+            }
         }
 
         return view('backend.no_permission', [
