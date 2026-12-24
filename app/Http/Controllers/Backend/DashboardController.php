@@ -15,6 +15,7 @@ use App\Models\SiteVisitor;
 use Spatie\Activitylog\Models\Activity;
 use App\Services\LogExportService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
 {
@@ -495,14 +496,19 @@ class DashboardController extends Controller
 
     public function exportLogs(Request $request)
     {
-        $months = $request->get('months', 3);
-        $format = $request->get('format', 'csv'); // Default to csv
-        $result = $this->logExportService->exportToZip($months, false, null, $format); // false = recent logs
+        try {
+            $months = max(1, min(24, (int) $request->get('months', 3)));
+            $format = in_array($request->get('format', 'csv'), ['csv', 'excel'], true) ? $request->get('format', 'csv') : 'csv';
+            $result = $this->logExportService->exportToZip($months, false, null, $format);
 
-        if (!$result) {
-            return back()->with('error', 'Không có dữ liệu để xuất.');
+            if (!$result || empty($result['path']) || !is_file($result['path'])) {
+                return back()->with('error', 'Không có dữ liệu nhật ký để xuất trong khoảng thời gian đã chọn.');
+            }
+
+            return response()->download($result['path'], $result['name'])->deleteFileAfterSend(true);
+        } catch (\Throwable $e) {
+            Log::error('Dashboard exportLogs failed: ' . $e->getMessage());
+            return back()->with('error', 'Không thể xuất nhật ký lúc này. Vui lòng thử lại sau.');
         }
-
-        return response()->download($result['path'], $result['name'])->deleteFileAfterSend(true);
     }
 }

@@ -96,21 +96,35 @@ class LogExportService
             // Optional: check if count is actually 0. For now just continue.
         }
 
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
-            $zip->addFile($dataPath, $dataFileName);
-            if (method_exists($zip, 'setEncryptionName')) {
-                $zip->setEncryptionName($dataFileName, ZipArchive::EM_AES_256, $password);
+        if (class_exists(ZipArchive::class)) {
+            try {
+                $zip = new ZipArchive();
+                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+                    $zip->addFile($dataPath, $dataFileName);
+                    if (method_exists($zip, 'setEncryptionName')) {
+                        $zip->setEncryptionName($dataFileName, ZipArchive::EM_AES_256, $password);
+                    }
+                    $zip->close();
+                }
+            } catch (\Throwable $e) {
+                Log::warning('ZipArchive failed during log export, falling back to raw file: ' . $e->getMessage());
             }
-            $zip->close();
         }
 
-        File::delete($dataPath);
+        if (File::exists($zipPath) && File::size($zipPath) > 0) {
+            File::delete($dataPath);
+
+            return [
+                'path' => $zipPath,
+                'name' => $zipFileName,
+                'count' => 'N/A',
+            ];
+        }
 
         return [
-            'path' => $zipPath,
-            'name' => $zipFileName,
-            'count' => 'N/A' // Count is harder to get now, but let's keep it simple
+            'path' => $dataPath,
+            'name' => $dataFileName,
+            'count' => 'N/A',
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Models\AiEvent;
 use App\Services\AiChatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -22,6 +23,9 @@ class AIChatMonitorController extends Controller
 
     public function overview()
     {
+        if (!Gate::allows('chatbot_management/overview')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
         $this->data['selectedMainMenu'] = 'chatbot_management';
         $this->data['selectedSubMenu'] = 'overview';
         return view('backend.ai-monitor.overview', $this->data);
@@ -29,6 +33,9 @@ class AIChatMonitorController extends Controller
 
     public function webhookHistory(Request $request)
     {
+        if (!Gate::allows('chatbot_management/webhooks')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
         $this->data['selectedMainMenu'] = 'chatbot_management';
         $this->data['selectedSubMenu'] = 'webhooks';
 
@@ -95,6 +102,9 @@ class AIChatMonitorController extends Controller
      */
     public function getApiStatus(): JsonResponse
     {
+        if (!Gate::allows('chatbot_management/overview') && !Gate::allows('dashboard')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
         try {
             $health = $this->aiChatService->getHealthStatus();
             $status = $this->aiChatService->getStatus();
@@ -130,6 +140,9 @@ class AIChatMonitorController extends Controller
      */
     public function getAdvancedStats(Request $request): JsonResponse
     {
+        if (!Gate::allows('chatbot_management/overview') && !Gate::allows('dashboard')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
         try {
             $startDate = $request->get('start_date', now()->subDays(6)->format('Y-m-d')); // Reduced to 7 days for better performance on development
             $endDate = $request->get('end_date', now()->format('Y-m-d'));
@@ -207,6 +220,9 @@ class AIChatMonitorController extends Controller
      */
     public function getExtraStats(Request $request): JsonResponse
     {
+        if (!Gate::allows('chatbot_management/overview') && !Gate::allows('dashboard')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
         try {
             $startDate = $request->get('start_date', now()->subDays(6)->format('Y-m-d'));
             $endDate = $request->get('end_date', now()->format('Y-m-d'));

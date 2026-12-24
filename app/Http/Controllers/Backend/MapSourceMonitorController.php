@@ -22,7 +22,7 @@ class MapSourceMonitorController extends Controller
         $this->selectedSubMenu('map_monitor');
 
         // Phân quyền cho Quản trị hệ thống (QTHT)
-        if (!Gate::allows('map') && !Gate::allows('map/map_monitor')) {
+        if (!Gate::allows('map/map_monitor')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
     }

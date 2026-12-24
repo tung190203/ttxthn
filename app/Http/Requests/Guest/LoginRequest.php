@@ -53,6 +53,8 @@ class LoginRequest extends FormRequest
      */
     public function authenticate(): void
     {
+        $this->ensureIsNotRateLimited();
+
         $guest = \App\Models\Guest::where('email', $this->email)->first();
 
         if ($guest) {
@@ -65,6 +67,8 @@ class LoginRequest extends FormRequest
         }
 
         if (! Auth::guard('guest')->validate($this->only('email', 'password'))) {
+            RateLimiter::hit($this->throttleKey());
+
             if ($guest) {
                 $guest->increment('failed_login_attempts');
                 if ($guest->failed_login_attempts >= 5) {
@@ -88,21 +92,18 @@ class LoginRequest extends FormRequest
                     $this->sendAlertToAdmin($guest, $lockReason);
 
                     throw ValidationException::withMessages([
-                        'email' => 'Tài khoản tạm khóa 7 ngày do nhập sai mật khẩu liên tiếp 5 lần. Vui lòng liên hệ quản trị viên.',
+                        'email' => 'Tài khoản tạm khóa do phát hiện đăng nhập bất thường. Liên hệ quản trị viên.',
                     ]);
                 }
             }
 
-            $remaining = $guest ? max(0, 5 - $guest->failed_login_attempts) : 0;
-            $msg = 'Thông tin đăng nhập không chính xác.';
-            if ($guest && $remaining > 0) {
-                $msg .= " Còn {$remaining} lần thử trước khi tài khoản bị khóa.";
-            }
-
+            // Trả thông báo chung chung để không lộ email có tồn tại hay không (chống enumeration)
             throw ValidationException::withMessages([
-                'password' => $msg,
+                'email' => 'Email hoặc mật khẩu không đúng.',
             ]);
         }
+
+        RateLimiter::clear($this->throttleKey());
 
         // Password matched! Check email verification
         if (! $guest->email_verified_at) {

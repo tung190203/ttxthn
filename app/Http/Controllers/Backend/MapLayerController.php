@@ -24,7 +24,7 @@ class MapLayerController extends Controller
         $this->selectedSubMenu('map_layer');
 
         // Check permission
-        if (!Gate::allows('map') && !Gate::allows('map/map_layer')) {
+        if (!Gate::allows('map/map_layer')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
     }

@@ -139,7 +139,12 @@ class AIChatController extends Controller
             return $this->aiUnexpectedErrorResponse($e, '/chat/health');
         }
 
-        return response()->json($response->json());
+        $data = $response->json() ?? [];
+        // F-08: Không tiết lộ environment/version công khai
+        return response()->json([
+            'status' => $data['status'] ?? ($response->successful() ? 'healthy' : 'unhealthy'),
+            'timestamp' => $data['timestamp'] ?? now()->toIso8601String(),
+        ], $response->successful() ? 200 : 503);
     }
 
     private function aiConnectionErrorResponse(ConnectionException $e, string $endpoint, array $context = [])

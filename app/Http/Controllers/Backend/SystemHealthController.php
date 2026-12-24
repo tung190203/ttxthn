@@ -30,12 +30,7 @@ class SystemHealthController extends Controller
         parent::__construct();
 
         $user = auth('web')->user();
-        if (
-            $user && !$user->isSuperAdmin()
-            && !Gate::allows('bi_analytics/system_health')
-            && !Gate::allows('dashboard')
-            && !Gate::allows('reports')
-        ) {
+        if ($user && !$user->isSuperAdmin() && !Gate::allows('bi_analytics/system_health')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
     }

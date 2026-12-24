@@ -23,12 +23,7 @@ class BiDashboardController extends Controller
         parent::__construct();
 
         $user = auth('web')->user();
-        if (
-            $user && !$user->isSuperAdmin()
-            && !Gate::allows('bi_analytics/bi_dashboard')
-            && !Gate::allows('dashboard')
-            && !Gate::allows('reports')
-        ) {
+        if ($user && !$user->isSuperAdmin() && !Gate::allows('bi_analytics/bi_dashboard')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
     }

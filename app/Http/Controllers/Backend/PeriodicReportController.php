@@ -29,12 +29,7 @@ class PeriodicReportController extends Controller
         parent::__construct();
 
         $user = auth('web')->user();
-        if (
-            $user && !$user->isSuperAdmin()
-            && !Gate::allows('bi_analytics/periodic_reports')
-            && !Gate::allows('dashboard')
-            && !Gate::allows('reports')
-        ) {
+        if ($user && !$user->isSuperAdmin() && !Gate::allows('bi_analytics/periodic_reports')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
     }

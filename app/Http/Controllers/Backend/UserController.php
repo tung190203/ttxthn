@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Libs\DataGrid;
+use App\Models\AuditLog;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -104,11 +107,20 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        $currentUser = auth('web')->user();
         if($user->exists && !Gate::allows('user/edit', $user)) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
         if(!$user->exists && !Gate::allows('user/add')) {
             abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
+        if ($user->exists) {
+            if ((int) $user->id === User::ROOT_ADMIN_ID && (int) $currentUser->id !== User::ROOT_ADMIN_ID) {
+                abort(403, 'Không được phép chỉnh sửa tài khoản Root Admin.');
+            }
+            if ($user->is_super_admin && !$currentUser->isSuperAdmin()) {
+                abort(403, 'Chỉ Quản trị tối cao mới được chỉnh sửa tài khoản Super Admin.');
+            }
         }
 
         $option_groups = Group::makeListGroup($user->group_id);
@@ -153,147 +165,136 @@ class UserController extends Controller
             abort(403, self::MESSAGE_UNAUTHORIZED);
         }
 
+        // F-01: Chặn leo thang đặc quyền & bảo vệ Root Admin / Super Admin
+        if ($user->exists) {
+            if ((int) $user->id === User::ROOT_ADMIN_ID && (int) $checkUser->id !== User::ROOT_ADMIN_ID) {
+                abort(403, 'Không được phép chỉnh sửa tài khoản Root Admin.');
+            }
+            if ($user->is_super_admin && !$checkUser->isSuperAdmin()) {
+                abort(403, 'Chỉ Quản trị tối cao mới được chỉnh sửa tài khoản Super Admin.');
+            }
+        }
+
+        $requestedSuperAdmin = intval($request->get('is_super_admin')) === 1;
+        $requestedGroupId = intval($request->get('group_id'));
+        if (!$checkUser->isSuperAdmin() && ($requestedSuperAdmin || $requestedGroupId === 1)) {
+            abort(403, 'Bạn không có quyền cấp quyền Super Admin hoặc nhóm Root Admin.');
+        }
+
+        $email = trim(strip_tags((string) $request->get('email')));
+        $request->merge(['email' => $email]);
+
         $rules = [
-            'name' => 'required|string',
-            'email' => 'required|unique:users,email,' . $user->id,
+            'name' => 'required|string|max:255',
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user->exists ? $user->id : null),
+            ],
         ];
 
         if (!$user->exists) {
             $rules['password'] = 'required|string|min:8';
-            $rules['email'] = 'required|email|unique:users,email,' . $user->id;
+        } else {
+            $rules['password'] = 'nullable|string|min:8';
         }
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, [
+            'email.unique' => 'Email đã tồn tại trong hệ thống.',
+        ]);
+
+        $password = trim((string) $request->get('password', ''));
+        if ($password !== '' && !preg_match('/^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>]).+$/', $password)) {
+            return back()->withInput()->withErrors([
+                'password' => 'Mật khẩu phải lớn hơn 8 ký tự và chứa ít nhất 1 chữ viết hoa, 1 ký tự đặc biệt',
+            ]);
+        }
+
+        $wasSuperAdmin = $user->exists ? (bool) $user->is_super_admin : false;
+
         try {
-            // 🟩 Tạo mới (bản chính)
-            if (!$user->exists) {
-                $user->fill($validated);
-                $user->approval_level = $checkUser->is_super_admin ? 2 : ($checkUser->is_approve ? 1 : 0);
-                $user->max_approval = 2;
-                $user->is_draft = false;
-                $user->status_approve = $checkUser->is_super_admin ? 'approved' : ($checkUser->is_approve ? 'pending' : 'pending');
-                $user->status = $checkUser->is_super_admin ? User::STATUS_ACTIVE : User::STATUS_INACTIVE;
+            // F-05: Luôn UPDATE trực tiếp bản ghi hiện có khi $user->exists (không replicate/insert bản ghost .draft_<ts>)
+            $targetUser = ($user->exists && $user->main_id) ? (User::find($user->main_id) ?? $user) : $user;
+            $isNew = !$targetUser->exists;
 
-                $user->name = trim(strip_tags($request->get('name')));
-                $user->email = trim(strip_tags($request->get('email')));
-                $user->phone = trim(strip_tags($request->get('phone')));
-                $user->avatar = trim(strip_tags($request->get('avatar')));
-                $password = trim(strip_tags($request->get('password')));
+            $targetUser->name = trim(strip_tags((string) $request->get('name')));
+            $targetUser->email = $email;
+            $targetUser->phone = trim(strip_tags((string) $request->get('phone', '')));
+            $targetUser->avatar = trim(strip_tags((string) $request->get('avatar', '')));
 
-                if ($password) {
-                    if (!preg_match('/^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>]).+$/', $password)) {
-                        return back()->withInput()->withErrors(['password' => 'Mật khẩu phải lớn hơn 8 ký tự và chứa ít nhất 1 chữ viết hoa, 1 ký tự đặc biệt']);
-                    }
-                    $user->password = Hash::make($request->get('password'));;
-                }
+            if ($password !== '') {
+                $targetUser->password = Hash::make($password);
+            }
 
-                $user->is_super_admin = intval($request->get('is_super_admin'));
-                $user->is_approve = intval($request->get('is_approve'));
-                $user->group_id = intval($request->get('group_id'));
-
-                $user->save();
-
-                if (Gate::allows('user/add')) {
-                    $this->addUserToScope($user, $user->id);
+            if ($checkUser->isSuperAdmin()) {
+                $targetUser->is_super_admin = $requestedSuperAdmin ? 1 : 0;
+                $targetUser->is_approve = intval($request->get('is_approve'));
+                $targetUser->group_id = $requestedGroupId;
+                $targetUser->approval_level = 2;
+                $targetUser->max_approval = 2;
+                $targetUser->status_approve = 'approved';
+                $targetUser->is_draft = false;
+                $targetUser->main_id = null;
+                if ($isNew) {
+                    $targetUser->status = User::STATUS_ACTIVE;
                 }
             } else {
-                // 🟦 Super admin merge
-                if ($checkUser->is_super_admin) {
-                    $mainUser = $user->main_id ? User::find($user->main_id) : $user;
+                $targetUser->is_super_admin = 0;
+                $targetUser->is_approve = intval($request->get('is_approve'));
+                $targetUser->group_id = $requestedGroupId;
+                if ($isNew) {
+                    $targetUser->approval_level = $checkUser->is_approve ? 1 : 0;
+                    $targetUser->max_approval = 2;
+                    $targetUser->is_draft = false;
+                    $targetUser->status_approve = 'pending';
+                    $targetUser->status = User::STATUS_INACTIVE;
+                }
+            }
 
-                    $mainUser->fill($validated);
-                    $mainUser->approval_level = $mainUser->max_approval;
-                    $mainUser->status_approve = 'approved';
-                    $mainUser->is_draft = false;
-                    $mainUser->main_id = null;
+            $targetUser->save();
 
-                    $mainUser->name = trim(strip_tags($request->get('name')));
-                    // $mainUser->email = trim(strip_tags($request->get('email')));
-                    $email = trim(strip_tags($request->get('email')));
-                    if (preg_match('/^(.+)\.draft_\d+$/', $email, $matches)) {
-                        $email = $matches[1]; // Lấy email gốc
-                    }
-                    $mainUser->email = $email;
-                    $mainUser->phone = trim(strip_tags($request->get('phone')));
-                    $mainUser->avatar = trim(strip_tags($request->get('avatar')));
-                    $password = trim(strip_tags($request->get('password')));
+            // Dọn các bản nháp cũ nếu có
+            if ($checkUser->isSuperAdmin() && !$isNew) {
+                $drafts = User::where('main_id', $targetUser->id)->get();
+                foreach ($drafts as $draft) {
+                    $this->removeUserFromScope($draft->id);
+                    $draft->delete();
+                }
+            }
 
-                    if ($password) {
-                        if (!preg_match('/^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>]).+$/', $password)) {
-                            return back()->withInput()->withErrors(['password' => 'Mật khẩu phải lớn hơn 8 ký tự và chứa ít nhất 1 chữ viết hoa, 1 ký tự đặc biệt']);
-                        }
-                        $mainUser->password = Hash::make($request->get('password'));;
-                    }
+            if ($isNew && Gate::allows('user/add')) {
+                $this->addUserToScope($targetUser, $targetUser->id);
+            }
 
-                    $mainUser->is_super_admin = intval($request->get('is_super_admin'));
-                    $mainUser->is_approve = intval($request->get('is_approve'));
-                    $mainUser->group_id = intval($request->get('group_id'));
-
-                    $mainUser->save();
-
-                    // Xoá nháp
-                    $drafts = User::where('main_id', $mainUser->id)->get();
-                    foreach ($drafts as $draft) {
-                        $this->removeUserFromScope($draft->id);
-                        $draft->delete();
-                    }
-
-                    $user = $mainUser;
-                } else {
-                    // 🟨 Người dùng thường
-                    if ($checkUser->status_approve === 'approved' && !$checkUser->is_draft) {
-                        // Bản chính đã duyệt → tạo bản nháp
-                        $draft = $user->replicate();
-                        $draft->fill($validated);
-                        $draft->is_draft = true;
-                        $draft->status_approve = 'pending';
-                        $draft->approval_level = $checkUser->is_approve ? 1 : 0;
-                        $draft->main_id = $user->id;
-
-                        $draft->email = $request->get('email');
-                        // Nếu email trùng và không phải bản nháp hiện tại, thêm suffix
-                        if ($draft->email === $user->email && !$draft->exists) {
-                            $draft->email = $request->get('email') . '.draft_' . time();
-                        }
-
-                        $draft->phone = trim(strip_tags($request->get('phone')));
-                        $draft->avatar = trim(strip_tags($request->get('avatar')));
-                        $password = trim(strip_tags($request->get('password')));
-
-                        if ($password) {
-                            if (!preg_match('/^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>]).+$/', $password)) {
-                                return back()->withInput()->withErrors(['password' => 'Mật khẩu phải lớn hơn 8 ký tự và chứa ít nhất 1 chữ viết hoa, 1 ký tự đặc biệt']);
-                            }
-                            $draft->password = Hash::make($password);;
-                        }
-
-                        $draft->is_super_admin = intval($request->get('is_super_admin'));
-                        $draft->is_approve = intval($request->get('is_approve'));
-                        $draft->group_id = intval($request->get('group_id'));
-                        $draft->save();
-
-                        if (Gate::allows('user/add')) {
-                            $this->addUserToScope($user, $draft->id);
-                        }
-
-                        $user = $draft;
-                    } else {
-                        $user->fill($validated);
-                        $user->status_approve = 'pending';
-                        $user->approval_level = $checkUser->is_approve ? 1 : 0;
-                        $user->save();
-
-                        if (Gate::allows('user/add')) {
-                            $this->addUserToScope($checkUser, $user->id);
-                        }
-                    }
+            // Audit log khi tạo mới hoặc cấp quyền Super Admin
+            if ((!$wasSuperAdmin && (bool) $targetUser->is_super_admin) || ($isNew && (bool) $targetUser->is_super_admin)) {
+                Log::warning('SECURITY_ALERT: Super Admin privilege granted/created', [
+                    'actor_id' => $checkUser->id,
+                    'actor_email' => $checkUser->email,
+                    'target_id' => $targetUser->id,
+                    'target_email' => $targetUser->email,
+                    'ip' => $request->ip(),
+                ]);
+                try {
+                    AuditLog::create([
+                        'user_id' => $checkUser->id,
+                        'action' => 'super_admin_privilege_change',
+                        'model_type' => User::class,
+                        'model_id' => $targetUser->id,
+                        'changes' => ['is_super_admin' => true, 'group_id' => $targetUser->group_id],
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                    ]);
+                } catch (\Throwable $e) {
+                    // ignore audit log failure
                 }
             }
 
             return redirect()
-                ->route('backend_user_edit', $user)
+                ->route('backend_user_edit', $targetUser)
                 ->with('success', 'Lưu dữ liệu thành công ' . (
-                    $checkUser->is_super_admin ? '(Đã duyệt)' : ($checkUser->is_approve ? '(Chờ duyệt cấp 2)' : '')
+                    $checkUser->isSuperAdmin() ? '(Đã duyệt)' : ($checkUser->is_approve ? '(Chờ duyệt cấp 2)' : '')
                 ));
         } catch (\Exception $ex) {
             return back()->withInput()->withErrors(['error' => $ex->getMessage()]);
