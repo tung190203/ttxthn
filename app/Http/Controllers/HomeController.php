@@ -32,6 +32,22 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
+        $guestId = Auth::guard('guest')->id();
+        $interestedProjectIds = $guestId
+            ? \App\Models\Interest::where('guest_id', $guestId)
+                ->where('interestable_type', Project::class)
+                ->pluck('interestable_id')
+                ->flip()
+                ->all()
+            : [];
+        $interestedPostIds = $guestId
+            ? \App\Models\Interest::where('guest_id', $guestId)
+                ->where('interestable_type', Post::class)
+                ->pluck('interestable_id')
+                ->flip()
+                ->all()
+            : [];
+
         $setting = Setting::getAllSetting();
         $setting['meta_title'] = app()->getLocale() === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
         $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve','approved')->get();
@@ -45,7 +61,8 @@ class HomeController extends Controller
         })->toArray();
         $activeIndustryId = $request->industry;
 
-        $industries = ProjectIndustries::all()
+        $allIndustries = ProjectIndustries::all();
+        $industries = $allIndustries
             ->sortBy(function ($industry) use ($activeIndustryId) {
                 // industry active → sort = 0 (lên đầu)
                 return $industry->id == $activeIndustryId ? 0 : 1;
@@ -59,19 +76,19 @@ class HomeController extends Controller
             })
             ->toArray();
         
-        $list_projects = Project::whereIn('industry_number', [6, 16])->whereNull('parent_id')->where('status','approved')->get()->map(function ($project) {
+        $list_projects = $rawProjects->whereIn('industry_number', [6, 16])->map(function ($project) {
             return [
                 'id' => $project->id,
                 'name' => $project->name,
             ];
-        })->toArray();
+        })->values()->toArray();
         $product_types = ProductType::all()->map(function ($productType) {
             return [
                 'id' => $productType->id,
                 'name' => $productType->name,
             ];
         })->toArray();
-        $posts = Post::with(['interests', 'category'])
+        $posts = Post::with(['category'])
             ->where('status', Post::STATUS_ACTIVE)
             ->where('published_at', '<=', Carbon::now())
             ->whereNull('parent_id')
@@ -79,7 +96,7 @@ class HomeController extends Controller
             ->orderBy('published_at', 'desc')
             ->take(10)
             ->get()
-            ->map(function ($post) {
+            ->map(function ($post) use ($interestedPostIds) {
                 return [
                     'id' => $post->id,
                     'name' => $post->name,
@@ -88,29 +105,32 @@ class HomeController extends Controller
                     'published_at' => $post->published_at,
                     'description' => $post->description,
                     'category_name' => $post->category ? $post->category->name : 'TIN TỨC',
-                    'is_interested' => $post->interests()->where('guest_id', Auth::guard('guest')->id())->exists(),
+                    'is_interested' => isset($interestedPostIds[$post->id]),
                 ];
             })->toArray();
-        $list_industries = ProjectIndustries::all()->map(function ($industry) {
+        $list_industries = $allIndustries->map(function ($industry) {
             return [
                 'id' => $industry->id,
                 'name' => $industry->name,
             ];
         })->toArray();
-        $filteredProjectsQuery = Project::withRelations()
-            ->whereNull('parent_id')
-            ->where('status','approved')
-            ->orderBy('is_pinned', 'desc')
-            ->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')
-            ->orderBy('updated_at', 'desc');
 
-        if ($request->industry) {
-            $filteredProjectsQuery->where('industry_number', $request->industry);
-        }
+        $filteredProjects = $rawProjects
+            ->when($request->industry, fn($col) => $col->where('industry_number', $request->industry))
+            ->sort(function ($a, $b) {
+                if ((int) $a->is_pinned !== (int) $b->is_pinned) {
+                    return (int) $b->is_pinned <=> (int) $a->is_pinned;
+                }
+                $pinA = $a->pin_order === null ? 999999 : (int) $a->pin_order;
+                $pinB = $b->pin_order === null ? 999999 : (int) $b->pin_order;
+                if ($pinA !== $pinB) {
+                    return $pinA <=> $pinB;
+                }
+                return ($b->updated_at?->timestamp ?? 0) <=> ($a->updated_at?->timestamp ?? 0);
+            })
+            ->values();
 
-        $filteredProjects = $filteredProjectsQuery->get();
-
-        $project_category = $filteredProjects->map(function ($project) {
+        $project_category = $filteredProjects->map(function ($project) use ($interestedProjectIds) {
             return [
                 'id' => $project->id,
                 'detail_image' => $project->detail_image,
@@ -124,11 +144,11 @@ class HomeController extends Controller
                 'price' => $project->price,
                 'districts' => $project->districts->pluck('name')->implode(', '),
                 'is_invest' => $project->is_invest,
-                'is_interested' => $project->interests()->where('guest_id', Auth::guard('guest')->id())->exists(),
+                'is_interested' => isset($interestedProjectIds[$project->id]),
             ];
         })->toArray();
         $maxPrice = $rawProjects->max('price');
-        $maxPriceSp = Project::where('industry_number', 6)->where('status','approved')->max('price');
+        $maxPriceSp = $rawProjects->where('industry_number', 6)->max('price');
         $popups = Popup::where('status_approve', 'approved')->get();
 
         $investment_guides = InvestmentGuide::whereNull('parent_id')

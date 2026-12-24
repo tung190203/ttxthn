@@ -316,9 +316,28 @@ class DashboardController extends Controller
                 $botChartData[] = $visitData['bot'];
             }
 
-            // Monthly Activity Chart Data
+            // Monthly Activity Chart Data (gom nhóm GROUP BY 1 query/bảng thay vì N*4 query trong vòng lặp)
             $range = (int) $request->get('range', 6);
             if ($range <= 0 || $range > 24) $range = 6; // Limit range for performance
+
+            $rangeStartDate = now()->startOfMonth()->subMonths($range - 1);
+
+            $projectByMonth = Project::where('created_at', '>=', $rangeStartDate)
+                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+            $postByMonth = Post::where('created_at', '>=', $rangeStartDate)
+                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+            $guestByMonth = Guest::where('created_at', '>=', $rangeStartDate)
+                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+            $guideByMonth = InvestmentGuide::where('created_at', '>=', $rangeStartDate)
+                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
 
             $chartLabels = [];
             $projectChartData = [];
@@ -328,43 +347,27 @@ class DashboardController extends Controller
 
             for ($i = $range - 1; $i >= 0; $i--) {
                 $date = now()->startOfMonth()->subMonths($i);
+                $ym = $date->format('Y-m');
                 $month = $date->format('m');
-                $year = $date->format('Y');
 
                 $chartLabels[] = 'Tháng ' . (int)$month;
-
-                $projectChartData[] = Project::whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
-                    ->count();
-
-                $postChartData[] = Post::whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
-                    ->count();
-
-                $guestChartData[] = Guest::whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
-                    ->count();
-
-                $investmentGuideChartData[] = InvestmentGuide::whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
-                    ->count();
+                $projectChartData[] = (int) ($projectByMonth[$ym] ?? 0);
+                $postChartData[] = (int) ($postByMonth[$ym] ?? 0);
+                $guestChartData[] = (int) ($guestByMonth[$ym] ?? 0);
+                $investmentGuideChartData[] = (int) ($guideByMonth[$ym] ?? 0);
             }
 
-            // Project Distribution by Industry
+            // Project Distribution by Industry (1 query GROUP BY thay vì 12+ query trong vòng lặp)
             $industries = ProjectIndustries::all();
+            $industryCounts = Project::publicVisible()
+                ->selectRaw('industry_number, COUNT(*) as total')
+                ->groupBy('industry_number')
+                ->pluck('total', 'industry_number');
             $industryLabels = [];
             $industryData = [];
             foreach ($industries as $industry) {
                 $industryLabels[] = $industry->getTranslation('name', app()->getLocale());
-                $count = Project::where('industry_number', $industry->id)
-                    ->whereNull('parent_id')
-                    ->where('is_draft', false)
-                    ->where('status', 'approved')
-                    ->where(function ($q) {
-                        $q->whereNull('is_hidden')->orWhere('is_hidden', 0);
-                    })
-                    ->count();
-                $industryData[] = $count;
+                $industryData[] = (int) ($industryCounts[$industry->id] ?? 0);
             }
 
             // Activity Logs
