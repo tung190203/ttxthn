@@ -2,7 +2,7 @@
     $listProjectHeader = App\Models\Project::publicVisible()->orderBy('is_pinned', 'desc')->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')->orderBy('updated_at', 'desc')->take(5)->get();
     $countAllProject = App\Models\Project::publicVisible()->count();
 @endphp
-<header class="header @if(request()->routeIs(['project_detail', 'investment_guide_detail', 'post_detail', 'guest.compare.show'])) header-solid @endif">
+<header class="header @if(request()->routeIs(['project_detail', 'investment_guide_detail', 'post_detail', 'guest.compare.show']) || (request()->routeIs('account') && !auth('guest')->check())) header-solid @endif">
     <div class="header__wrapper">
         <nav class="navigation">
             <div class="container">

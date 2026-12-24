@@ -4,8 +4,12 @@
     <div class="page__content">
 
         @guest('guest') {{-- nếu chưa login bằng guard guest --}}
-            <div class="alert alert-warning text-center my-4">
-                {!! __('app.login_required') !!}
+            <div class="container" style="padding-top: 140px; padding-bottom: 100px; min-height: 60vh;">
+                <div class="alert alert-warning text-center mx-auto shadow-sm" style="max-width: 560px; padding: 24px 28px; border-radius: 12px;">
+                    <div class="mb-2" style="font-size: 16px; font-weight: 600;">
+                        {!! __('app.login_required') !!}
+                    </div>
+                </div>
             </div>
         @endguest
 
