@@ -141,6 +141,9 @@ class User extends Authenticatable
         if (!$resource) {
             return null;
         }
+        if ($resource === 'user' && $this->hasPermission('group')) {
+            return null;
+        }
 
         return $scope_data[$resource] ?? null;
     }
@@ -155,6 +158,9 @@ class User extends Authenticatable
         }
 
         $module = explode('/', $permissionKey)[0];
+        if ($module === 'user' && $this->hasPermission('group')) {
+            return true;
+        }
         $scopeData = $this->getScopeData();
 
         if (!array_key_exists($module, $scopeData)) {

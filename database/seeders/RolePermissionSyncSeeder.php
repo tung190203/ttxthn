@@ -79,6 +79,12 @@ class RolePermissionSyncSeeder extends Seeder
                 $group->name = $name;
             }
             $group->permission_data = array_values(array_unique($perms));
+            // Đảm bảo nhóm có quyền quản trị nhóm vai trò không bị kẹt scope_data['user'] cục bộ
+            if (in_array('group', $perms, true)) {
+                $scopeData = is_array($group->scope_data) ? $group->scope_data : [];
+                $scopeData['user'] = [];
+                $group->scope_data = $scopeData;
+            }
             $group->save();
         }
 

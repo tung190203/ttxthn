@@ -273,7 +273,7 @@ class UserController extends Controller
             }
 
             if ($isNew && Gate::allows('user/add')) {
-                $this->addUserToScope($targetUser, $targetUser->id);
+                $this->addUserToScope($checkUser, $targetUser->id);
             }
 
             // Audit log khi tạo mới hoặc cấp quyền Super Admin
@@ -452,8 +452,10 @@ class UserController extends Controller
         $scopeData = $group->scope_data ?? [];
         $resource = 'user';
 
-        if (!isset($scopeData[$resource])) {
-            $scopeData[$resource] = [];
+        // Nếu scope đang rỗng (= toàn quyền xem/sửa tất cả user) thì KHÔNG thêm ID vào,
+        // tránh biến full-scope thành chỉ quản lý được đúng 1 user vừa tạo!
+        if (empty($scopeData[$resource]) || !is_array($scopeData[$resource])) {
+            return;
         }
 
         if (!in_array((string)$userId, $scopeData[$resource])) {
