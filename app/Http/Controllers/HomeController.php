@@ -604,12 +604,25 @@ class HomeController extends Controller
         }
 
         $scene = $embedOptions['scene'] ?? request()->query('scene');
-        if (!empty($scene)) {
+        if ($scene !== null && $scene !== '') {
             $params['scene'] = $scene;
+            if (is_numeric($scene)) {
+                $params['media-index'] = (int) $scene;
+            }
         }
 
         if ($activeHotspot) {
-            $params['hotspot'] = $activeHotspot->potision ?: $activeHotspot->id;
+            $position = $activeHotspot->potision ?: $activeHotspot->id;
+            $params['hotspot'] = $position;
+
+            // Tham số deep-link chuẩn của 3DVista để xoay & mở đúng hotspot
+            if (!isset($params['media-index']) && $project->media_index !== null && $project->media_index !== '') {
+                $params['media-index'] = $project->media_index;
+            }
+            $params['focus-overlay-name'] = $position;
+            $params['trigger-overlay-name'] = $position;
+            $params['show-overlays-names'] = $position;
+            $params['skip-loading'] = '1';
         }
 
         if (empty($params)) {

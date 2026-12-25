@@ -607,17 +607,6 @@
           <button type="button" id="vrAiCloseBtn" title="{{ __('app.chatbot_close_title') }}"><i class="fal fa-times"></i></button>
         </div>
       </div>
-      <div class="vr-ai-scene-bar" id="vrAiSceneBar">
-        <div class="vr-ai-scene-row">
-          <label for="vrAiSceneSelect" style="white-space:nowrap;flex-shrink:0;">Phân cảnh:</label>
-          <select id="vrAiSceneSelect" class="vr-select"></select>
-        </div>
-        <details class="vr-ai-narration-details">
-          <summary><i class="fal fa-volume-up"></i> Thuyết minh phân cảnh</summary>
-          <div class="vr-ai-narration" id="vrAiNarration"></div>
-        </details>
-        <audio id="vrAiAudio" controls style="width:100%;height:30px;display:none;"></audio>
-      </div>
       <div class="vr-ai-msgs" id="vrAiMsgs"></div>
       <div class="vr-ai-suggestions" id="vrAiSuggestions" style="display:none;"></div>
       <div class="vr-ai-footer">
@@ -994,55 +983,13 @@
       function vrAiSetScene(sceneIdx) {
         if (Number.isNaN(sceneIdx) || sceneIdx < 0) return;
         vrActiveScene = sceneIdx;
-        if (vrSceneSelect) {
-          const matched = vrScenesData.find(item => Array.isArray(item.scenes) && item.scenes.includes(sceneIdx));
-          if (matched) {
-            vrSceneSelect.value = String(matched.scenes[0]);
-            vrRenderSceneNarration(matched);
-          }
-        }
-      }
-
-      function vrRenderSceneNarration(item) {
-        if (!item) return;
-        vrNarration.textContent = item.narration || '';
-        if (item.audio) {
-          vrAudio.onerror = () => { vrAudio.style.display = 'none'; };
-          vrAudio.src = item.audio;
-          vrAudio.style.display = 'block';
-        } else {
-          vrAudio.removeAttribute('src');
-          vrAudio.style.display = 'none';
-        }
       }
 
       async function vrInitAi() {
         if (vrAiInited) return;
         vrAiInited = true;
 
-        // 1. Load scenes narration
-        try {
-          const scRes = await fetch(`/chat/projects/${vrProjectId}/scenes?language=${vrLocale}`);
-          if (scRes.ok) {
-            const scData = await scRes.json();
-            if (Array.isArray(scData.items) && scData.items.length > 0) {
-              vrScenesData = scData.items;
-              vrSceneSelect.innerHTML = '';
-              scData.items.forEach((item, idx) => {
-                const opt = document.createElement('option');
-                const firstScene = Array.isArray(item.scenes) && item.scenes.length ? item.scenes[0] : idx;
-                opt.value = String(firstScene);
-                opt.textContent = item.title || `Phân cảnh ${firstScene + 1}`;
-                vrSceneSelect.appendChild(opt);
-              });
-              vrActiveScene = parseInt(vrSceneSelect.value, 10) || 0;
-              vrRenderSceneNarration(scData.items[0]);
-              vrSceneBar.classList.add('visible');
-            }
-          }
-        } catch (e) {}
-
-        // 2. Load page-scenario greeting for vrtour
+        // Load page-scenario greeting for vrtour
         try {
           const psRes = await fetch(`/chat/page-scenario?page=vrtour&project_id=${vrProjectId}&language=${vrLocale}`);
           if (psRes.ok) {
