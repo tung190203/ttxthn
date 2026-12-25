@@ -150,7 +150,7 @@ Tổng quan AI Chatbot
                         <button class="btn btn-xs btn-outline-secondary"><i class="fas fa-redo"></i></button>
                     </div>
                     <div class="ai-card-body">
-                        <div class="text-muted text-xs mb-3">Khoảng: <span id="activity-range-text">2026-04-28 -> 2026-05-04 (7 ngày)</span></div>
+                        <div class="text-muted text-xs mb-3">Khoảng: <span id="activity-range-text">—</span></div>
                         <div id="activity-metrics-list" class="mb-4">
                             <!-- Injected -->
                         </div>
@@ -319,18 +319,44 @@ $(function() {
 
     function renderActivitySection(data) {
         if(!data || !data.overview) return;
+
+        // Cập nhật khoảng ngày từ date_range của API (fallback data.range)
+        var dr = data.overview.date_range || data.range || null;
+        if (dr) {
+            if (typeof dr === 'string') {
+                $('#activity-range-text').text(dr);
+            } else {
+                var rStart = dr.start || dr.start_date || dr.from || dr.date_from || '';
+                var rEnd = dr.end || dr.end_date || dr.to || dr.date_to || '';
+                var rDays = dr.days || dr.num_days || null;
+                if (!rDays && rStart && rEnd) {
+                    var d1 = new Date(rStart), d2 = new Date(rEnd);
+                    if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
+                        rDays = Math.round((d2 - d1) / 86400000) + 1;
+                    }
+                }
+                if (rStart && rEnd) {
+                    $('#activity-range-text').text(rStart + ' -> ' + rEnd + (rDays ? ' (' + rDays + ' ngày)' : ''));
+                }
+            }
+        }
         
         // Totals
         if(data.overview.totals) {
             var t = data.overview.totals;
             var totalMsgs = t.total_messages || t.total_assistant_messages || 0;
+            var totalIn = t.total_input_tokens ?? t.input_tokens ?? 0;
+            var totalOut = t.total_output_tokens ?? t.output_tokens ?? 0;
+            var totalTokens = t.total_tokens ?? (Number(totalIn) + Number(totalOut));
+            var userMsgs = t.total_user_messages ?? t.user_messages ?? Math.floor(totalMsgs/2);
+            var asstMsgs = t.total_assistant_messages ?? t.assistant_messages ?? Math.ceil(totalMsgs/2);
             var items = [
-                { label: 'Sessions tạo mới', val: t.active_sessions || 0 },
+                { label: 'Sessions tạo mới', val: t.new_sessions ?? t.active_sessions ?? 0 },
                 { label: 'Sessions hoạt động', val: t.active_sessions || 0 },
-                { label: 'Tổng messages', val: `${totalMsgs} (user: ${Math.floor(totalMsgs/2)}, asst: ${Math.ceil(totalMsgs/2)})` },
-                { label: 'TB messages/session', val: (totalMsgs / Math.max(1, t.active_sessions)).toFixed(0) },
-                { label: 'Tổng tokens', val: `${formatNum(t.total_tokens || 0)} (in: ${formatNum((t.total_tokens || 0) * 0.9)}, out: ${formatNum((t.total_tokens || 0) * 0.1)})` },
-                { label: 'Tổng chi phí', val: `<span class="text-primary text-bold">${formatMoney(t.total_cost_usd || 0)}</span>` }
+                { label: 'Tổng messages', val: `${totalMsgs} (user: ${userMsgs}, asst: ${asstMsgs})` },
+                { label: 'TB messages/session', val: (totalMsgs / Math.max(1, t.active_sessions || 1)).toFixed(1) },
+                { label: 'Tổng tokens', val: `${formatNum(totalTokens)} (in: ${formatNum(totalIn)}, out: ${formatNum(totalOut)})` },
+                { label: 'Tổng chi phí', val: `<span class="text-primary text-bold">${formatMoney(t.total_cost_usd ?? t.cost_usd ?? 0)}</span>` }
             ];
             var html = '<div class="activity-metrics">';
             items.forEach(i => {
@@ -365,12 +391,15 @@ $(function() {
                 });
             } else {
                 Object.keys(models).forEach(m => {
-                    var md = models[m];
+                    var md = models[m] || {};
+                    var inTokens = md.input_tokens ?? md.tokens_in ?? 0;
+                    var outTokens = md.output_tokens ?? md.tokens_out ?? 0;
+                    var cost = md.cost_usd ?? md.cost ?? 0;
                     modelHtml += `
                         <tr>
                             <td class="py-2">${m}</td>
-                            <td class="py-2">${formatNum(md.tokens || 0)} / ${formatNum((md.tokens || 0) * 0.1)}</td>
-                            <td class="py-2 text-right text-bold">${formatMoney(md.cost || 0)}</td>
+                            <td class="py-2">${formatNum(inTokens)} / ${formatNum(outTokens)}</td>
+                            <td class="py-2 text-right text-bold">${formatMoney(cost)}</td>
                         </tr>`;
                 });
             }
@@ -389,13 +418,14 @@ $(function() {
             series.forEach(d => {
                 var dMsgs = d.messages || d.total_messages || d.count || 0;
                 var width = (dMsgs / maxMsg) * 100;
+                var dCost = d.cost_usd ?? d.cost ?? d.total_cost ?? 0;
                 actHtml += `
                     <div class="chart-row">
                         <div class="chart-label">${d.date}</div>
                         <div class="chart-bar-container">
                             <div class="chart-bar-fill bg-activity" style="width: ${width}%"></div>
                         </div>
-                        <div class="chart-value">${dMsgs} msg / ${formatMoney(d.cost || d.total_cost || 0)}</div>
+                        <div class="chart-value">${dMsgs} msg / ${formatMoney(dCost)}</div>
                     </div>`;
             });
             $('#activity-daily-chart-container').html(actHtml);
@@ -418,13 +448,15 @@ $(function() {
         $('#hero-latency-p95').text(formatSec(full.p95_ms || 0));
 
         var renderMetrics = function(id, m) {
-            var p95 = m.p95_ms || m.p95 || 0;
-            var p50 = m.p50_ms || m.p50 || 0;
-            var avg = m.avg_ms || m.avg || 0;
-            var min = m.min_ms || m.min || 0;
-            var max = m.max_ms || m.max || 0;
+            var p95 = m.p95_ms ?? m.p95 ?? 0;
+            var p99 = m.p99_ms ?? m.p99 ?? 0;
+            var p50 = m.p50_ms ?? m.p50 ?? 0;
+            var avg = m.avg_ms ?? m.avg ?? 0;
+            var min = m.min_ms ?? m.min ?? 0;
+            var max = m.max_ms ?? m.max ?? 0;
             
             if (p95 > 0 && p95 < 100) p95 *= 1000;
+            if (p99 > 0 && p99 < 100) p99 *= 1000;
             if (p50 > 0 && p50 < 100) p50 *= 1000;
             if (avg > 0 && avg < 100) avg *= 1000;
             if (min > 0 && min < 100) min *= 1000;
@@ -438,7 +470,7 @@ $(function() {
                 </div>
                 <div class="metric-item">
                     <div class="metric-item-label">Trung vị (50%): <span class="text-bold">${formatSec(p50)}s</span></div>
-                    <div class="metric-item-label">99% nhanh hơn: <span class="text-bold">${formatSec(max * 0.95)}s</span></div>
+                    <div class="metric-item-label">99% nhanh hơn: <span class="text-bold">${formatSec(p99)}s</span></div>
                     <div class="metric-item-label">Chậm nhất: <span class="text-bold">${formatSec(max)}s</span></div>
                 </div>
             `);

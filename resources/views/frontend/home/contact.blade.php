@@ -118,11 +118,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const messageErrEl = document.getElementById('contactMessageClientError');
     if (!form || !submitBtn) return;
 
-    // Prefill from AI Chatbot contact_form action (v2 section 3.9)
+    // Prefill from AI Chatbot contact_form action (v2 section 3.9 - dùng localStorage để đọc được khi mở tab noopener)
     try {
-        const rawPrefill = sessionStorage.getItem('ttxt_ai_contact_prefill');
+        const rawPrefill = localStorage.getItem('ttxt_ai_contact_prefill') || sessionStorage.getItem('ttxt_ai_contact_prefill');
         if (rawPrefill) {
             const prefill = JSON.parse(rawPrefill);
+            localStorage.removeItem('ttxt_ai_contact_prefill');
             sessionStorage.removeItem('ttxt_ai_contact_prefill');
             const nameEl = document.getElementById('name');
             const emailEl = document.getElementById('email');

@@ -31,9 +31,18 @@ class AiChatService
     protected function adminUserHeader(): ?string
     {
         try {
-            $user = auth('web')->user();
-            if ($user && !empty($user->name)) {
-                return rawurlencode((string) $user->name);
+            $user = auth('web')->user() ?? auth()->user();
+            if ($user) {
+                $identity = trim((string) ($user->name ?? ''));
+                if ($identity === '') {
+                    $identity = trim((string) ($user->email ?? ''));
+                }
+                if ($identity === '' && isset($user->id)) {
+                    $identity = 'admin#' . $user->id;
+                }
+                if ($identity !== '') {
+                    return rawurlencode($identity);
+                }
             }
         } catch (\Throwable $e) {
             // ignore outside auth context
@@ -75,6 +84,11 @@ class AiChatService
             $headers['X-Admin-User'] = $adminUser;
         }
         return $headers;
+    }
+
+    public function buildAdminHeaders(bool $json = true): array
+    {
+        return $this->defaultHeaders($json);
     }
 
     protected function client()

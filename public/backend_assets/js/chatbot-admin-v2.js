@@ -16,8 +16,9 @@
     function fmtVN(iso) {
         if (!iso) return '—';
         try {
-            const raw = String(iso);
-            const normalized = /Z|[+-]\d{2}:\d{2}$/.test(raw) ? raw : (raw + 'Z');
+            const raw = String(iso).trim();
+            const isoStr = (raw.includes(' ') && !raw.includes('T')) ? raw.replace(' ', 'T') : raw;
+            const normalized = /(Z|[+-]\d{2}:?\d{2})$/i.test(isoStr) ? isoStr : (isoStr + 'Z');
             const d = new Date(normalized);
             if (isNaN(d.getTime())) return raw;
             return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -550,7 +551,7 @@
                         <td>${s.avg_judge_overall ?? '—'}</td>
                         <td>${s.latency?.p95_ms ?? '—'}</td>
                         <td>$${Number(s.cost_usd || 0).toFixed(4)}</td>
-                        <td>${fmtVN(r.created_at)}</td>
+                        <td>${r.started_at ? fmtVN(r.started_at) + (r.finished_at ? '<br><small class="text-muted">Xong: ' + fmtVN(r.finished_at) + '</small>' : '') : fmtVN(r.finished_at || r.created_at)}</td>
                         <td class="text-nowrap"><button class="btn btn-xs btn-outline-primary v2-eval-detail-btn" data-id="${r.id}"><i class="fas fa-eye mr-1"></i>Xem câu</button></td>
                     </tr>`;
                 });

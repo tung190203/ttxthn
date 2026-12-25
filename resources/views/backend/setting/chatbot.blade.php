@@ -148,11 +148,11 @@
                                                 </tr>
                                                 <tr>
                                                     <td class="text-muted">Lần cập nhật mới gần nhất</td>
-                                                    <td id="info-last-delta">10:24:57 4/5/2026</td>
+                                                    <td id="info-last-delta">—</td>
                                                 </tr>
                                                 <tr>
                                                     <td class="text-muted">Lần tổng hợp lại gần nhất</td>
-                                                    <td id="info-last-full">10:06:38 4/5/2026</td>
+                                                    <td id="info-last-full">—</td>
                                                 </tr>
                                             </table>
                                         </div>

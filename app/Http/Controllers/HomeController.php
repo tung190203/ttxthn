@@ -624,17 +624,6 @@ class HomeController extends Controller
     {
         $project = $this->resolveVrtourProject($slug);
         $activeHotspot = $this->resolveVrtourHotspot($project, $hotspot);
-        $hasDeepLink = $activeHotspot !== null || $request->filled('hotspot') || $request->filled('scene');
-
-        // Nếu không có deep-link hotspot/scene, redirect thẳng sang link VR Tour (hỗ trợ cả relative path /vrtour360/... và link ngoài)
-        if (!$hasDeepLink) {
-            if (str_starts_with($project->link_vrtour, '/')) {
-                return redirect()->to($project->link_vrtour);
-            }
-            if (str_starts_with($project->link_vrtour, 'http://') || str_starts_with($project->link_vrtour, 'https://')) {
-                return redirect()->away($project->link_vrtour);
-            }
-        }
 
         $embedOptions = [
             'autoplay' => $request->boolean('autoplay', true),

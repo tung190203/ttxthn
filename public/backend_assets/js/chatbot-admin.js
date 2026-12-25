@@ -64,9 +64,11 @@ $(function() {
                     $('#sync-status-badge').text('Đang tắt').removeClass('badge-soft-success badge-soft-secondary').addClass('badge-soft-danger');
                 }
 
-                // Last sync times (placeholder if not provided)
-                if(res.last_delta_sync) $('#info-last-delta').text(new Date(res.last_delta_sync).toLocaleString('vi-VN'));
-                if(res.last_full_sync) $('#info-last-full').text(new Date(res.last_full_sync).toLocaleString('vi-VN'));
+                // Last sync times (API trả last_delta_sync & last_full_rebuild theo giờ UTC)
+                var lastDelta = res.last_delta_sync || null;
+                var lastFull = res.last_full_rebuild || res.last_full_sync || null;
+                $('#info-last-delta').text(lastDelta ? formatDateTime(lastDelta) : '—');
+                $('#info-last-full').text(lastFull ? formatDateTime(lastFull) : '—');
             }
         }).fail(function() {
             $('#sync-status-container').html('<div class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i> Không thể kết nối AI Core.</div>');
@@ -462,7 +464,7 @@ $(function() {
                         <tbody>
                 `;
                 res.items.forEach(function(item) {
-                    var dateStr = new Date(item.created_at).toLocaleString('vi-VN');
+                    var dateStr = formatDateTime(item.created_at);
                     html += `<tr>
                         <td class="text-muted"><small>${dateStr}</small></td>
                         <td><code class="bg-light px-2 py-1 rounded text-dark">${(item.session_id || '').substring(0,8)}...</code></td>
@@ -517,10 +519,7 @@ $(function() {
             if (res && res.sessions) {
                 var tbody = '';
                 res.sessions.forEach(function(session) {
-                    var dateStr = new Date(session.created_at).toLocaleString('vi-VN', {
-                        hour: '2-digit', minute: '2-digit', second: '2-digit',
-                        day: 'numeric', month: 'numeric', year: 'numeric'
-                    });
+                    var dateStr = formatDateTime(session.created_at);
                     
                     // Format tokens with dots
                     var tokensStr = (session.total_tokens || 0).toLocaleString('de-DE');
@@ -681,7 +680,7 @@ $(function() {
                     var bubbleStyle = isUser ? `style="background: linear-gradient(135deg, ${primaryColor} 0%, #0056b3 100%);"` : '';
                     var iconHtml = !isUser ? '<div class="mr-2"><div class="bg-white rounded-circle d-flex align-items-center justify-content-center shadow-sm border" style="width:35px;height:35px;"><i class="fas fa-robot text-primary"></i></div></div>' : '';
                     
-                    var timeStr = new Date(msg.created_at).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'});
+                    var timeStr = formatTimeOnly(msg.created_at);
                     var modelStr = msg.model_used ? ` · <i class="fas fa-microchip mx-1"></i> ${msg.model_used}` : '';
                     
                     // Sử dụng marked để parse content
@@ -724,7 +723,7 @@ $(function() {
                 res.feedbacks.forEach(function(fb) {
                     var stars = '';
                     for(var i=1; i<=5; i++) stars += `<i class="fas fa-star ${i<=fb.rating ? 'text-warning' : 'text-light'}"></i>`;
-                    var dateStr = new Date(fb.created_at).toLocaleString('vi-VN');
+                    var dateStr = formatDateTime(fb.created_at);
                     
                     html += `<tr>
                         <td><code class="bg-light px-2 py-1 rounded text-dark">${(fb.session_id || '').substring(0,8)}...</code></td>
@@ -1220,11 +1219,32 @@ $(function() {
         return '$' + Number(value || 0).toFixed(6);
     }
 
+    function parseUtcDate(value) {
+        if (!value) return null;
+        if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+        var raw = String(value).trim();
+        if (!raw) return null;
+        // Chuẩn hóa "YYYY-MM-DD HH:mm:ss" -> "YYYY-MM-DDTHH:mm:ssZ" nếu chưa có timezone offset
+        var iso = raw.indexOf(' ') !== -1 && raw.indexOf('T') === -1 ? raw.replace(' ', 'T') : raw;
+        if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(iso)) {
+            iso += 'Z';
+        }
+        var d = new Date(iso);
+        return isNaN(d.getTime()) ? null : d;
+    }
+
     function formatDateTime(value) {
         if (!value) return '-';
-        var date = new Date(value);
-        if (isNaN(date.getTime())) return value;
-        return date.toLocaleString('vi-VN');
+        var date = parseUtcDate(value);
+        if (!date) return value;
+        return date.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    }
+
+    function formatTimeOnly(value) {
+        if (!value) return '';
+        var date = parseUtcDate(value);
+        if (!date) return value;
+        return date.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
     }
 
     function escapeHtml(value) {

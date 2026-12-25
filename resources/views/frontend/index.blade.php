@@ -36,6 +36,7 @@
     <meta property="og:image:height" content="630">
 
     <link rel="icon" href="{{ url($setting['favicon'] ?? '') }}" type="image/x-icon" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" />
 
     <script>var baseUrl = "{{ url('/') }}";</script>
     <script>var current_locale = "{{ app()->getLocale() }}";</script>
@@ -427,7 +428,7 @@
     <script>
         window.customTawkIconUrl = "{{ asset('images/ha_noi_icon.png') }}";
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
     {!! $setting['tracking_code_bottom'] !!}
     
     @if (request()->routeIs('home_page') || in_array(trim(request()->path(), '/'), ['', 'en', 'vn', 'home', 'en/home', 'vn/home'], true))

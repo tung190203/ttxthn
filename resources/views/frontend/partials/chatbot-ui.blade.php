@@ -1,7 +1,7 @@
 <!-- Chatbot Floating Button -->
 <div id="ai-chatbot-btn-container" class="chatbot-btn-container">
     <div class="chatbot-tooltip">{{ \App\Models\Setting::getSettingByKey('chatbot_tooltip', __('app.assistant_ready')) }}</div>
-    <div id="ai-chatbot-btn" class="chatbot-floating-btn" onclick="toggleChatbot()">
+    <div id="ai-chatbot-btn" class="chatbot-floating-btn" role="button" tabindex="0">
         <i class="fal fa-comment-alt-lines fa-2x text-white"></i>
     </div>
 </div>
@@ -32,9 +32,9 @@
             </div>
         </div>
         <div class="chatbot-actions">
-            <button onclick="deleteChatSession()" class="text-white" title="{{ __('app.chatbot_delete_title') }}"><i class="fal fa-trash-alt"></i></button>
-            <button id="chatbot-expand-btn" onclick="toggleExpandChatbot()" class="text-white" title="{{ __('app.chatbot_expand_title') }}"><i class="fal fa-expand-alt"></i></button>
-            <button onclick="toggleChatbot()" class="text-white" title="{{ __('app.chatbot_close_title') }}"><i class="fal fa-times"></i></button>
+            <button type="button" id="chatbot-delete-btn" class="text-white" title="{{ __('app.chatbot_delete_title') }}"><i class="fal fa-trash-alt"></i></button>
+            <button type="button" id="chatbot-expand-btn" class="text-white" title="{{ __('app.chatbot_expand_title') }}"><i class="fal fa-expand-alt"></i></button>
+            <button type="button" id="chatbot-close-btn" class="text-white" title="{{ __('app.chatbot_close_title') }}"><i class="fal fa-times"></i></button>
         </div>
     </div>
 
@@ -66,8 +66,8 @@
                 <textarea id="feedback-comment" class="form-control form-control-sm" rows="3" placeholder="{{ __('app.chatbot_feedback_placeholder') }}"></textarea>
             </div>
             <div class="d-flex justify-content-end gap-2">
-                <button onclick="hideFeedbackModal()" class="btn btn-sm btn-light">{{ __('app.chatbot_feedback_cancel') }}</button>
-                <button onclick="submitFeedbackForm()" class="btn btn-sm text-white btn-primary">{{ __('app.chatbot_feedback_send') }}</button>
+                <button type="button" id="chatbot-feedback-cancel-btn" class="btn btn-sm btn-light">{{ __('app.chatbot_feedback_cancel') }}</button>
+                <button type="button" id="chatbot-feedback-submit-btn" class="btn btn-sm text-white btn-primary">{{ __('app.chatbot_feedback_send') }}</button>
             </div>
         </div>
     </div>
@@ -77,15 +77,15 @@
     </div>
 
     <!-- Scroll to Bottom Button -->
-    <div id="chatbot-scroll-btn" class="chatbot-scroll-btn" onclick="scrollToBottom()" title="{{ __('app.chatbot_scroll_down') }}">
+    <div id="chatbot-scroll-btn" class="chatbot-scroll-btn" title="{{ __('app.chatbot_scroll_down') }}">
         <i class="fas fa-chevron-down"></i>
     </div>
 
     <div class="chatbot-footer">
-        <form id="chatbot-form" onsubmit="sendChatMessage(event)">
+        <form id="chatbot-form">
             <div class="chatbot-input-group">
                 <input type="text" id="chatbot-input" placeholder="{{ __('app.chatbot_input_placeholder') }}" autocomplete="off">
-                <button type="button" id="chatbot-mic-btn" onclick="toggleSpeechRecognition()" aria-label="Voice input" title="Nhập bằng giọng nói">
+                <button type="button" id="chatbot-mic-btn" aria-label="Voice input" title="Nhập bằng giọng nói">
                     <i class="fas fa-microphone"></i>
                 </button>
                 <button type="submit" id="chatbot-send-btn">
@@ -98,6 +98,10 @@
 </div>
 
 <style>
+    .swal2-container {
+        z-index: 10050 !important;
+    }
+
     /* Premium Chatbot Styling */
     :root {
         --cb-primary: {{ $setting['chatbot_primary_color'] ?? '#1a6fc4' }};
@@ -681,12 +685,76 @@
         to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Markdown Table Styling */
+    /* Markdown Table Styling (B6: full width + scroll hint) */
+    .bot-message.has-table {
+        max-width: 100% !important;
+        width: 100%;
+    }
+    .cb-table-scroll-wrap {
+        margin: 10px 0;
+    }
+    .cb-table-scroll-hint {
+        font-size: 11px;
+        color: #64748b;
+        text-align: right;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+    }
     .table-responsive {
         overflow-x: auto;
-        margin: 10px 0;
+        -webkit-overflow-scrolling: touch;
         border-radius: 8px;
         border: 1px solid #cbd5e1;
+        scrollbar-width: thin;
+        scrollbar-color: #94a3b8 #f1f5f9;
+    }
+    .table-responsive::-webkit-scrollbar {
+        height: 6px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 4px;
+    }
+    .cb-v2-more-resources {
+        margin-top: 6px;
+        font-size: 12px;
+    }
+    .cb-v2-more-resources summary {
+        cursor: pointer;
+        color: var(--cb-primary);
+        font-weight: 600;
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 0;
+    }
+    .cb-v2-more-resources summary::-webkit-details-marker { display: none; }
+    .cb-v2-more-resources .cb-v2-more-resources-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+    }
+    @media (max-width: 768px) {
+        body.chatbot-mobile-open #guestProjectNoti,
+        body.chatbot-mobile-open .portal-toast,
+        body.chatbot-mobile-open .chatbot-btn-container {
+            display: none !important;
+        }
+        .chatbot-btn-container {
+            position: fixed !important;
+            top: auto !important;
+            bottom: 16px !important;
+            right: 16px !important;
+        }
+        .chatbot-floating-btn {
+            animation: none !important;
+            transition: none !important;
+        }
     }
     .chatbot-table {
         width: 100%;
@@ -907,9 +975,6 @@
         @media (max-width: 480px) {
             .chatbot-window {
                 padding-bottom: env(safe-area-inset-bottom);
-            }
-            .chatbot-btn-container {
-                bottom: calc(16px + env(safe-area-inset-bottom));
             }
         }
     }
@@ -1278,10 +1343,12 @@
         const tooltipEl = document.querySelector('.chatbot-tooltip');
         windowEl.classList.toggle('active');
         if(windowEl.classList.contains('active')) {
+            document.body.classList.add('chatbot-mobile-open');
             document.getElementById('chatbot-input').focus();
             scrollToBottom();
             if(tooltipEl) tooltipEl.style.display = 'none'; // Hide tooltip when open
         } else {
+            document.body.classList.remove('chatbot-mobile-open');
             // Reset expanded state when closing
             windowEl.classList.remove('expanded');
             const expandBtn = document.getElementById('chatbot-expand-btn');
@@ -1324,6 +1391,14 @@
         const body = document.getElementById('chatbot-messages');
         body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
         document.getElementById('chatbot-scroll-btn').classList.remove('visible');
+    }
+
+    function scrollToMessageTop(el) {
+        if (!el) return;
+        const body = document.getElementById('chatbot-messages');
+        if (!body) return;
+        const top = Math.max(0, el.offsetTop - 12);
+        body.scrollTo({ top, behavior: 'smooth' });
     }
 
     // Show/hide scroll-to-bottom button on scroll
@@ -1413,7 +1488,8 @@
     function renderTable(rows) {
         if (rows.length < 2) return rows.join('<br>');
         
-        let html = '<div class="table-responsive"><table class="chatbot-table">';
+        const scrollHint = CHATBOT_APP_LOCALE === 'en' ? 'Scroll horizontally to see more →' : '← Kéo ngang để xem thêm cột →';
+        let html = `<div class="cb-table-scroll-wrap"><div class="cb-table-scroll-hint"><i class="fas fa-arrows-alt-h"></i><span>${scrollHint}</span></div><div class="table-responsive"><table class="chatbot-table">`;
         let startIdx = 0;
 
         // Check for separator row |---|
@@ -1439,7 +1515,7 @@
             bodyCells.forEach(c => html += `<td>${processInline(c)}</td>`);
             html += '</tr>';
         }
-        html += '</tbody></table></div>';
+        html += '</tbody></table></div></div>';
         return html;
     }
 
@@ -1491,7 +1567,7 @@
     function openContactFormWithPrefill(action) {
         const prefill = action.prefill || {};
         try {
-            sessionStorage.setItem('ttxt_ai_contact_prefill', JSON.stringify(prefill));
+            localStorage.setItem('ttxt_ai_contact_prefill', JSON.stringify(prefill));
         } catch (e) {}
         const targetUrl = CHATBOT_CONTACT_URL || action.url || '/lien-he';
         window.open(targetUrl, '_blank', 'noopener');
@@ -1547,13 +1623,29 @@
                 html += '</div>';
 
                 if (Array.isArray(c.resources) && c.resources.length > 0) {
-                    html += '<div class="cb-v2-resources">';
-                    c.resources.forEach(r => {
-                        if (!r || !r.url) return;
+                    const validResources = c.resources.filter(r => r && r.url);
+                    const MAX_VISIBLE_RESOURCES = 3;
+                    const visibleRes = validResources.slice(0, MAX_VISIBLE_RESOURCES);
+                    const hiddenRes = validResources.slice(MAX_VISIBLE_RESOURCES);
+
+                    const renderResLink = (r) => {
                         const icon = r.type === 'pdf' ? 'far fa-file-pdf text-danger' : 'far fa-image text-primary';
-                        html += `<a href="${escapeHtmlCb(r.url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-resource-link"><i class="${icon}"></i> ${escapeHtmlCb(r.title || r.url)}</a>`;
-                    });
-                    html += '</div>';
+                        return `<a href="${escapeHtmlCb(r.url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-resource-link"><i class="${icon}"></i> ${escapeHtmlCb(r.title || r.url)}</a>`;
+                    };
+
+                    if (validResources.length > 0) {
+                        html += '<div class="cb-v2-resources">';
+                        visibleRes.forEach(r => { html += renderResLink(r); });
+                        if (hiddenRes.length > 0) {
+                            const moreLabel = CHATBOT_APP_LOCALE === 'en'
+                                ? `View ${hiddenRes.length} more files`
+                                : `Xem thêm ${hiddenRes.length} tài liệu`;
+                            html += `<details class="cb-v2-more-resources"><summary><i class="fas fa-chevron-down"></i> ${moreLabel}</summary><div class="cb-v2-more-resources-list">`;
+                            hiddenRes.forEach(r => { html += renderResLink(r); });
+                            html += '</div></details>';
+                        }
+                        html += '</div>';
+                    }
                 }
 
                 html += '</div></div>';
@@ -1707,9 +1799,14 @@
                 actionsEl = renderMessageActionsElement(metadata.actions);
             }
 
+            const renderedMd = renderMarkdownBasic(content);
+            if (renderedMd.includes('chatbot-table')) {
+                msgDiv.classList.add('has-table');
+            }
+
             msgDiv.innerHTML = `
                 <div class="message-content">
-                    <div class="cb-md-body">${renderMarkdownBasic(content)}</div>
+                    <div class="cb-md-body">${renderedMd}</div>
                     ${metadataHtml}
                     ${citationsHtml}
                 </div>
@@ -1717,8 +1814,8 @@
                 ${relatedItemsHtml}
                 <div class="cb-actions-slot"></div>
                 <div class="chatbot-message-feedback">
-                    <button class="feedback-btn" onclick="showFeedbackModal('${escapeHtmlCb(msgId)}', 5)" title="${chatbotLang.feedbackUseful}"><i class="far fa-thumbs-up"></i></button>
-                    <button class="feedback-btn" onclick="showFeedbackModal('${escapeHtmlCb(msgId)}', 1)" title="${chatbotLang.feedbackNotUseful}"><i class="far fa-thumbs-down"></i></button>
+                    <button type="button" class="feedback-btn" data-message-id="${escapeHtmlCb(msgId)}" data-rating="5" title="${chatbotLang.feedbackUseful}"><i class="far fa-thumbs-up"></i></button>
+                    <button type="button" class="feedback-btn" data-message-id="${escapeHtmlCb(msgId)}" data-rating="1" title="${chatbotLang.feedbackNotUseful}"><i class="far fa-thumbs-down"></i></button>
                 </div>
             `;
 
@@ -1729,17 +1826,24 @@
         }
 
         container.appendChild(msgDiv);
-        scrollToBottom();
+        if (sender === 'bot' && content && content.length > 0) {
+            scrollToMessageTop(msgDiv);
+        } else {
+            scrollToBottom();
+        }
         return msgDiv;
     }
 
     function appendTypingIndicator() {
+        removeTypingIndicator();
         const container = document.getElementById('chatbot-messages');
         const div = document.createElement('div');
         div.className = 'chatbot-message bot-message typing-indicator-wrapper';
         div.id = 'chatbot-typing-indicator';
-        div.innerHTML = `<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
-        container.appendChild(div); scrollToBottom();
+        const typingLabel = CHATBOT_APP_LOCALE === 'en' ? 'Answering...' : 'Đang trả lời...';
+        div.innerHTML = `<div class="typing-indicator" style="display:inline-flex;align-items:center;gap:6px;"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div><span class="small text-muted ms-1">${typingLabel}</span></div>`;
+        container.appendChild(div);
+        scrollToBottom();
     }
 
     function removeTypingIndicator() {
@@ -1756,9 +1860,17 @@
         }
         container.innerHTML = '';
         actions.forEach(a => {
+            const label = typeof a === 'string' ? a : (a.label || a.text || '');
+            if (!label) return;
             const btn = document.createElement('button');
-            btn.className = 'suggested-action-btn'; btn.innerText = a.label;
-            btn.onclick = () => { document.getElementById('chatbot-input').value = a.label; document.getElementById('chatbot-form').dispatchEvent(new Event('submit')); };
+            btn.type = 'button';
+            btn.className = 'suggested-action-btn';
+            btn.innerText = label;
+            btn.addEventListener('click', () => {
+                const input = document.getElementById('chatbot-input');
+                if (input) input.value = label;
+                sendChatMessage(null);
+            });
             container.appendChild(btn);
         });
         container.style.display = 'flex';
@@ -1946,8 +2058,7 @@
                 return;
             }
 
-            // SSE Streaming (v2)
-            removeTypingIndicator();
+            // SSE Streaming (v2): giữ typing indicator cho đến khi có status/token đầu tiên (B5)
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
@@ -1957,6 +2068,7 @@
 
             const ensureBotBubble = () => {
                 if (!botMsgEl) {
+                    removeTypingIndicator();
                     botMsgEl = appendMessage('bot', '');
                 }
                 return botMsgEl;
@@ -1986,31 +2098,37 @@
                     const meta = ev.metadata || {};
 
                     if (evType === 'queued') {
+                        removeTypingIndicator();
                         showStreamStatus(meta.message || (CHATBOT_APP_LOCALE === 'en' ? 'Your question is queued…' : 'Câu hỏi của anh/chị đang được xếp hàng…'));
                     } else if (evType === 'status') {
                         if (['searching', 'waiting', 'answering', 'interrupted'].includes(meta.state)) {
+                            removeTypingIndicator();
                             showStreamStatus(meta.message || '');
                         }
                     } else if (evType === 'token') {
+                        removeTypingIndicator();
                         hideStreamStatus();
                         answer += (ev.content || '');
                         const el = ensureBotBubble();
                         const mdBody = el.querySelector('.cb-md-body');
                         if (mdBody) {
-                            mdBody.innerHTML = renderMarkdownBasic(answer);
+                            const rendered = renderMarkdownBasic(answer);
+                            mdBody.innerHTML = rendered;
+                            if (rendered.includes('chatbot-table')) {
+                                el.classList.add('has-table');
+                            }
                         }
-                        scrollToBottom();
                     } else if (evType === 'done') {
                         gotDoneOrError = true;
+                        removeTypingIndicator();
                         hideStreamStatus();
                         const el = ensureBotBubble();
                         const finalMsgId = meta.message_id || el.getAttribute('data-id');
                         el.setAttribute('data-id', finalMsgId);
 
-                        // Update feedback buttons with real message_id
+                        // Update feedback buttons data-message-id (không dùng inline onclick vì CSP)
                         const fbBtns = el.querySelectorAll('.feedback-btn');
-                        if (fbBtns[0]) fbBtns[0].setAttribute('onclick', `showFeedbackModal('${escapeHtmlCb(finalMsgId)}', 5)`);
-                        if (fbBtns[1]) fbBtns[1].setAttribute('onclick', `showFeedbackModal('${escapeHtmlCb(finalMsgId)}', 1)`);
+                        fbBtns.forEach(fb => fb.setAttribute('data-message-id', finalMsgId));
 
                         // Append citations inside message-content
                         const citHtml = renderCitationsHtml(meta.citations);
@@ -2036,9 +2154,11 @@
                         if (meta.suggested_actions) {
                             renderSuggestedActions(meta.suggested_actions);
                         }
-                        scrollToBottom();
+                        // Giữ màn hình ở đầu câu trả lời để người dùng đọc từ trên xuống (B2)
+                        scrollToMessageTop(el);
                     } else if (evType === 'error') {
                         gotDoneOrError = true;
+                        removeTypingIndicator();
                         hideStreamStatus();
                         const errText = meta.message || chatbotLang.errorConnection;
                         const traceInfo = (!meta.recoverable && meta.trace_id) ? ` (Mã: ${meta.trace_id})` : '';
@@ -2047,6 +2167,7 @@
                 }
             }
 
+            removeTypingIndicator();
             hideStreamStatus();
             if (!gotDoneOrError && !answer) {
                 appendErrorMessage(msg, chatbotLang.errorConnection);
@@ -2064,22 +2185,50 @@
         const container = document.getElementById('chatbot-messages');
         const msgDiv = document.createElement('div');
         msgDiv.className = `chatbot-message bot-message error-message-box`;
-        
-        const escapedMsg = originalMsg.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-        
-        msgDiv.innerHTML = `
-            <div class="message-content" style="background-color: #fef2f2; color: #ef4444; border-color: #fecaca;">
-                <div><i class="fas fa-exclamation-triangle"></i> ${errorText}</div>
-                <button class="suggested-action-btn retry-action-btn mt-2" onclick="sendChatMessage(event, '${escapedMsg}', this.closest('.chatbot-message'))">
-                    <i class="fas fa-redo"></i> ${chatbotLang.retryBtn || 'Thử lại'}
-                </button>
-            </div>
-        `;
+
+        const box = document.createElement('div');
+        box.className = 'message-content';
+        box.style.backgroundColor = '#fef2f2';
+        box.style.color = '#ef4444';
+        box.style.borderColor = '#fecaca';
+
+        const errLine = document.createElement('div');
+        errLine.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${escapeHtmlCb(errorText)}`;
+        box.appendChild(errLine);
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'suggested-action-btn retry-action-btn mt-2';
+        retryBtn.innerHTML = `<i class="fas fa-redo"></i> ${escapeHtmlCb(chatbotLang.retryBtn || 'Thử lại')}`;
+        retryBtn.addEventListener('click', (ev) => sendChatMessage(ev, originalMsg, msgDiv));
+        box.appendChild(retryBtn);
+
+        msgDiv.appendChild(box);
         container.appendChild(msgDiv);
         scrollToBottom();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        // Gắn tất cả sự kiện bằng addEventListener để tương thích CSP (A1)
+        document.getElementById('ai-chatbot-btn')?.addEventListener('click', toggleChatbot);
+        document.getElementById('chatbot-delete-btn')?.addEventListener('click', deleteChatSession);
+        document.getElementById('chatbot-expand-btn')?.addEventListener('click', toggleExpandChatbot);
+        document.getElementById('chatbot-close-btn')?.addEventListener('click', toggleChatbot);
+        document.getElementById('chatbot-feedback-cancel-btn')?.addEventListener('click', hideFeedbackModal);
+        document.getElementById('chatbot-feedback-submit-btn')?.addEventListener('click', submitFeedbackForm);
+        document.getElementById('chatbot-scroll-btn')?.addEventListener('click', scrollToBottom);
+        document.getElementById('chatbot-mic-btn')?.addEventListener('click', toggleSpeechRecognition);
+        document.getElementById('chatbot-form')?.addEventListener('submit', sendChatMessage);
+
+        // Event delegation cho nút đánh giá câu trả lời (.feedback-btn)
+        document.getElementById('chatbot-messages')?.addEventListener('click', (e) => {
+            const fbBtn = e.target.closest('.feedback-btn');
+            if (!fbBtn) return;
+            const msgId = fbBtn.getAttribute('data-message-id') || fbBtn.closest('.chatbot-message')?.getAttribute('data-id') || '';
+            const rating = parseInt(fbBtn.getAttribute('data-rating') || '5', 10);
+            showFeedbackModal(msgId, rating);
+        });
+
         loadChatHistory();
         fetchHealthAndModels();
         

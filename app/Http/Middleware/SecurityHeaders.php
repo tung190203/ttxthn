@@ -79,6 +79,7 @@ class SecurityHeaders
             $scriptSrc,
             $styleSrc,
             "img-src 'self' data: blob: https:",
+            "media-src 'self' data: blob: https:",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "connect-src 'self' https:",
             "worker-src 'self' blob:",

@@ -1451,7 +1451,8 @@ html {
 }
 
 .page__sections {
-    height: calc(100vh - 0px);
+    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
     scroll-snap-type: y mandatory;
     scroll-behavior: smooth;
@@ -1460,7 +1461,8 @@ html {
 
 .page__sections>section,
 .page__sections>.pj-search {
-    min-height: calc(100vh - 0px);
+    min-height: 100vh;
+    min-height: 100dvh;
     scroll-snap-align: start;
     scroll-snap-stop: always;
 }
@@ -5923,11 +5925,10 @@ function createProjectPopupContent(loc) {
     const detailUrl = localizePopupUrl(loc.link);
     const tourUrl = loc.link_vrtour;
     let tourButtonHtml = '';
-    if (tourUrl) {
-        if (tourUrl !== 'null' && tourUrl.trim() !== '') {
-            tourButtonHtml =
-                `<a href="${tourUrl}" target="_blank" class="btn btn-sm btn-secondary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.virtual_tour') }}</a>`;
-        }
+    if (tourUrl && tourUrl !== 'null' && tourUrl.trim() !== '') {
+        const vrTargetUrl = loc.slug ? localizePopupUrl('/vrtour/' + encodeURIComponent(loc.slug)) : tourUrl;
+        tourButtonHtml =
+            `<a href="${vrTargetUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.virtual_tour') }}</a>`;
     }
 
     const districtText = Array.isArray(loc.districts) ?
