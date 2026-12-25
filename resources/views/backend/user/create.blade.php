@@ -112,14 +112,18 @@
 
                         <x-forms.switch name="status" value="{{ $user->status ?? 1 }}" label="Trạng thái"
                                         :messages="$errors->get('status')"/>
+                        @if(auth('web')->user()->isSuperAdmin())
                         <x-forms.switch name="is_super_admin" value="{{ $user->is_super_admin ?? 0 }}" label="Quản trị tối cao (Super Admin)"
                                         :messages="$errors->get('is_super_admin')"/>
+                        @endif
                         <x-forms.switch name="is_approve" value="{{ $user->is_approve ?? 0 }}" label="Quyền phê duyệt"
                                         :messages="$errors->get('is_approve')"/>
 
-                        <x-forms.input name="password" value="" label="Password"
+                        <x-forms.input name="password" value="" label="Mật khẩu"
                                        :messages="$errors->get('password')" type="password"
-                                       help="If you do not change your password, Please leave this field blank"/>
+                                       help="Tối thiểu 8 ký tự, gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt. Để trống nếu không đổi mật khẩu."/>
+                        <x-forms.input name="password_confirmation" value="" label="Xác nhận mật khẩu"
+                                       :messages="$errors->get('password_confirmation')" type="password"/>
 
                     </div>
                 </form>

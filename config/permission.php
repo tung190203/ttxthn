@@ -147,7 +147,7 @@ return [
             'edit' => 'Sửa',
             'delete' => 'Xóa',
         ],
-        'super_admin_only' => true,
+        'super_admin_only' => false,
     ],
     'setting' => [
         'label' => 'Setting',

@@ -327,6 +327,8 @@ Route::localized(function () {
             Route::post('approve/{user}', [UserController::class, 'approve'])->name('backend_user_approve');
             Route::post('/reject/{user}', [UserController::class, 'reject'])->name('backend_user_reject');
         });
+        Route::redirect('users', '/backend/user');
+        Route::redirect('users/create', '/backend/user/create');
 
         Route::prefix('notification')->group(function () {
             Route::get('/read-all', [NotificationController::class, 'readAll'])->name('backend_notification_read_all');
@@ -340,6 +342,8 @@ Route::localized(function () {
             Route::get('edit/{group}', [GroupController::class, 'edit'])->name('backend_group_edit');
             Route::get('delete/{group}', [GroupController::class, 'delete'])->name('backend_group_delete');
         });
+        Route::redirect('groups', '/backend/group');
+        Route::redirect('groups/create', '/backend/group/create');
 
         Route::prefix('project')->group(function () {
             Route::get('/', [ProjectController::class, 'index'])->name('backend_project');
@@ -443,6 +447,7 @@ Route::localized(function () {
             Route::post('/check-all', [MapSourceMonitorController::class, 'checkAllNow'])->name('backend_map_monitor_check_all');
             Route::post('/threshold/{id}', [MapSourceMonitorController::class, 'updateThreshold'])->name('backend_map_monitor_threshold');
         });
+        Route::redirect('map-source-monitor', '/backend/map-monitor');
     });
 });
 
