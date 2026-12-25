@@ -207,12 +207,12 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 var pjSearchFull = document.getElementById('pjSearchFull');
                 var pjSearchMini = document.getElementById('pjSearchMini');
                 if (pjSearchFull) {
-                    pjSearchFull.style.visibility = '';
+                    pjSearchFull.style.visibility = 'visible';
                     pjSearchFull.style.opacity = '1';
                     pjSearchFull.style.pointerEvents = 'auto';
                 }
                 if (pjSearchMini) {
-                    pjSearchMini.style.visibility = '';
+                    pjSearchMini.style.visibility = 'visible';
                     pjSearchMini.style.opacity = '1';
                     pjSearchMini.style.pointerEvents = 'auto';
                 }
@@ -299,7 +299,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 </div>
             </div>
 
-            <div class="pj-search" id="pjSearchFull" style="visibility: hidden;">
+            <div class="pj-search" id="pjSearchFull">
                 <div class="container py-3"
                     style="position: absolute; top:50%;left:50%;transform: translate(-50%,-100%);">
                     <!-- FORM: TÌM KIẾM DỰ ÁN -->
@@ -444,7 +444,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                     </div>
                 </div>
             </div>
-            <div class="pj-search" id="pjSearchMini" style="visibility: hidden;">
+            <div class="pj-search" id="pjSearchMini">
             <div class="container py-3" style="position: absolute; top:50%;left:50%;transform: translate(-50%,-100%);">
                     <div class="pj-search__body custom_body tab-content active" id="projectTabContentMini"
                         style="border-bottom-left-radius:8px !important">
@@ -2650,12 +2650,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const pjSearchFull = document.getElementById('pjSearchFull');
         const pjSearchMini = document.getElementById('pjSearchMini');
         if (pjSearchFull) {
-            pjSearchFull.style.visibility = '';
+            pjSearchFull.style.visibility = 'visible';
             pjSearchFull.style.opacity = '1';
             pjSearchFull.style.pointerEvents = 'auto';
         }
         if (pjSearchMini) {
-            pjSearchMini.style.visibility = '';
+            pjSearchMini.style.visibility = 'visible';
             pjSearchMini.style.opacity = '1';
             pjSearchMini.style.pointerEvents = 'auto';
         }
@@ -3830,12 +3830,12 @@ window.portalFlyToProject = function(item) {
     const pjSearchFull = document.getElementById('pjSearchFull');
     const pjSearchMini = document.getElementById('pjSearchMini');
     if (pjSearchFull) {
-        pjSearchFull.style.visibility = '';
+        pjSearchFull.style.visibility = 'visible';
         pjSearchFull.style.opacity = '1';
         pjSearchFull.style.pointerEvents = 'auto';
     }
     if (pjSearchMini) {
-        pjSearchMini.style.visibility = '';
+        pjSearchMini.style.visibility = 'visible';
         pjSearchMini.style.opacity = '1';
         pjSearchMini.style.pointerEvents = 'auto';
     }
