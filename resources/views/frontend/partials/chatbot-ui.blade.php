@@ -913,6 +913,207 @@
             }
         }
     }
+
+    /* =========================================
+       V2: Status line, Cards, Citations, Actions
+    ========================================= */
+    .chatbot-status-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        color: #64748b;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin-top: 4px;
+    }
+    .chatbot-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #0d6efd;
+        flex-shrink: 0;
+        animation: cbPulse 1.2s infinite ease-in-out;
+    }
+    @keyframes cbPulse {
+        0%, 100% { opacity: 0.35; transform: scale(0.85); }
+        50% { opacity: 1; transform: scale(1.15); }
+    }
+    .cb-v2-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+    }
+    .cb-v2-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        font-size: 12.5px;
+    }
+    .cb-v2-card-img-wrap {
+        position: relative;
+        width: 100%;
+        height: 115px;
+        background: #f1f5f9;
+        overflow: hidden;
+    }
+    .cb-v2-card-img-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .cb-v2-card-img-badge {
+        position: absolute;
+        bottom: 6px;
+        right: 6px;
+        background: rgba(15, 23, 42, 0.72);
+        color: #fff;
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 4px;
+    }
+    .cb-v2-card-body {
+        padding: 10px 12px;
+    }
+    .cb-v2-card-title {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 13.5px;
+        margin-bottom: 4px;
+        line-height: 1.35;
+    }
+    .cb-v2-card-title a {
+        color: inherit;
+        text-decoration: none;
+    }
+    .cb-v2-card-title a:hover {
+        color: #0d6efd;
+        text-decoration: underline;
+    }
+    .cb-v2-card-meta {
+        color: #475569;
+        font-size: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        margin-bottom: 8px;
+    }
+    .cb-v2-card-actions,
+    .cb-v2-msg-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .cb-v2-action-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #1e293b;
+        text-decoration: none;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .cb-v2-action-btn:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+    .cb-v2-action-btn.primary {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #fff;
+    }
+    .cb-v2-action-btn.primary:hover {
+        background: #0b5ed7;
+        color: #fff;
+    }
+    .cb-v2-resources {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px dashed #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .cb-v2-resource-link {
+        font-size: 11.5px;
+        color: #2563eb;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .cb-v2-resource-link:hover {
+        text-decoration: underline;
+    }
+    .cb-v2-more-projects {
+        margin-top: 6px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+    .cb-v2-more-projects summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: #1e40af;
+    }
+    .cb-v2-more-projects ul {
+        margin: 6px 0 0 16px;
+        padding: 0;
+    }
+    .cb-v2-more-projects li {
+        margin-bottom: 3px;
+    }
+    .cb-v2-citations {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 11.5px;
+        color: #64748b;
+    }
+    .cb-v2-citations-title {
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #475569;
+    }
+    .cb-v2-citation-item {
+        display: block;
+        color: #2563eb;
+        text-decoration: none;
+        margin-bottom: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .cb-v2-citation-item:hover {
+        text-decoration: underline;
+    }
+    .cb-v2-context-banner {
+        font-size: 11.5px;
+        background: #eff6ff;
+        color: #1e40af;
+        border-bottom: 1px solid #dbeafe;
+        padding: 6px 14px;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
 </style>
 
 <script>
@@ -948,15 +1149,78 @@
         listening:          @json(__('app.chatbot_listening')),
     };
 
-    // Generate or retrieve session ID
-    function getChatSessionId() {
-        let sid = localStorage.getItem('ttxt_chat_session_id');
-        if (!sid) {
-            sid = 'user-' + Math.random().toString(36).substring(2, 10);
-            localStorage.setItem('ttxt_chat_session_id', sid);
-        }
-        return sid;
+    const CHATBOT_APP_LOCALE = @json(app()->getLocale() === 'en' ? 'en' : 'vi');
+    const CHATBOT_CONTACT_URL = @json(route('contact'));
+
+    function escapeHtmlCb(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
+
+    function getBaseUserId() {
+        let uid = localStorage.getItem('ttxt_chat_user_id');
+        if (!uid || !/^user-[a-z0-9]{6,12}$/.test(uid)) {
+            const legacy = localStorage.getItem('ttxt_chat_session_id');
+            if (legacy && /^user-[a-z0-9]{6,12}$/.test(legacy)) {
+                uid = legacy;
+            } else {
+                const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+                let rand = '';
+                for (let i = 0; i < 8; i++) {
+                    rand += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                uid = 'user-' + rand;
+            }
+            localStorage.setItem('ttxt_chat_user_id', uid);
+            localStorage.setItem('ttxt_chat_session_id', uid);
+        }
+        return uid;
+    }
+
+    function getActiveChatContext() {
+        const ctx = window.TTXT_CHAT_CONTEXT || {};
+        return {
+            page: ['home', 'project', 'vrtour'].includes(ctx.page) ? ctx.page : 'home',
+            projectId: ctx.projectId ? parseInt(ctx.projectId, 10) : null,
+            projectName: ctx.projectName || null,
+            scene: (ctx.scene !== undefined && ctx.scene !== null && ctx.scene !== '') ? parseInt(ctx.scene, 10) : null,
+        };
+    }
+
+    // Generate or retrieve session ID (v2 spec: user-<6..12>[ -p<project_id> ])
+    function getChatSessionId() {
+        const base = getBaseUserId();
+        const ctx = getActiveChatContext();
+        if ((ctx.page === 'project' || ctx.page === 'vrtour') && ctx.projectId) {
+            return `${base}-p${ctx.projectId}`;
+        }
+        return base;
+    }
+
+    window.setAiChatVrtourScene = function(sceneIndex) {
+        if (!window.TTXT_CHAT_CONTEXT) {
+            window.TTXT_CHAT_CONTEXT = { page: 'vrtour' };
+        }
+        window.TTXT_CHAT_CONTEXT.scene = parseInt(sceneIndex, 10);
+    };
+
+    window.openAiChatForProject = function(projectId, projectName) {
+        window.TTXT_CHAT_CONTEXT = {
+            page: 'project',
+            projectId: parseInt(projectId, 10),
+            projectName: projectName || null,
+            scene: null,
+        };
+        const windowEl = document.getElementById('ai-chatbot-window');
+        if (windowEl && !windowEl.classList.contains('active')) {
+            toggleChatbot();
+        }
+        loadChatHistory(true);
+    };
 
     async function deleteChatSession() {
         const result = await Swal.fire({
@@ -983,16 +1247,12 @@
             });
 
             localStorage.removeItem('ttxt_chat_session_id');
+            localStorage.removeItem('ttxt_chat_user_id');
             const newSid = getChatSessionId();
             
-            messagesContainer.innerHTML = `
-                <div class="chatbot-message bot-message">
-                    <div class="message-content">
-                        ${chatbotLang.deleteNewMsg}
-                    </div>
-                </div>
-            `;
+            messagesContainer.innerHTML = '';
             document.getElementById('chatbot-suggested-actions').style.display = 'none';
+            await loadPageScenarioGreeting();
             document.getElementById('chatbot-scroll-btn').style.bottom = '80px';
             document.getElementById('chatbot-status-text').innerText = chatbotLang.onlineLabel;
             const stageInd = document.getElementById('chatbot-stage-indicator');
@@ -1228,19 +1488,174 @@
         }
     }
 
+    function openContactFormWithPrefill(action) {
+        const prefill = action.prefill || {};
+        try {
+            sessionStorage.setItem('ttxt_ai_contact_prefill', JSON.stringify(prefill));
+        } catch (e) {}
+        const targetUrl = CHATBOT_CONTACT_URL || action.url || '/lien-he';
+        window.open(targetUrl, '_blank', 'noopener');
+    }
+
+    function renderProjectCardsHtml(cards, moreProjects) {
+        let html = '';
+        if (Array.isArray(cards) && cards.length > 0) {
+            html += '<div class="cb-v2-cards">';
+            cards.forEach(c => {
+                const imgUrl = c.image && c.image.url ? c.image.url : null;
+                const isIllust = c.image && c.image.illustrative;
+                const districts = Array.isArray(c.districts) && c.districts.length ? c.districts.join(', ') : null;
+                const areaText = (c.area !== null && c.area !== undefined) ? `${c.area} ${c.area_unit || 'ha'}` : null;
+                const capText = (c.capital_billion_vnd !== null && c.capital_billion_vnd !== undefined)
+                    ? `${Number(c.capital_billion_vnd).toLocaleString('vi-VN')} ${CHATBOT_APP_LOCALE === 'en' ? 'billion VND' : 'tỷ đồng'}`
+                    : null;
+
+                html += '<div class="cb-v2-card">';
+                if (imgUrl) {
+                    html += `<div class="cb-v2-card-img-wrap">
+                        <img src="${escapeHtmlCb(imgUrl)}" alt="${escapeHtmlCb(c.name || '')}" loading="lazy">
+                        ${isIllust ? `<span class="cb-v2-card-img-badge">${CHATBOT_APP_LOCALE === 'en' ? 'Illustrative image' : 'Ảnh minh họa'}</span>` : ''}
+                    </div>`;
+                }
+                html += '<div class="cb-v2-card-body">';
+                if (c.url) {
+                    html += `<div class="cb-v2-card-title"><a href="${escapeHtmlCb(c.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlCb(c.name || '')}</a></div>`;
+                } else {
+                    html += `<div class="cb-v2-card-title">${escapeHtmlCb(c.name || '')}</div>`;
+                }
+                html += '<div class="cb-v2-card-meta">';
+                if (c.industry) html += `<span><i class="fas fa-industry"></i> ${escapeHtmlCb(c.industry)}</span>`;
+                if (districts) html += `<span><i class="fas fa-map-marker-alt"></i> ${escapeHtmlCb(districts)}</span>`;
+                if (areaText) html += `<span><i class="fas fa-ruler-combined"></i> ${escapeHtmlCb(areaText)}</span>`;
+                if (capText) html += `<span><i class="fas fa-coins"></i> ${escapeHtmlCb(capText)}</span>`;
+                html += '</div>';
+
+                html += '<div class="cb-v2-card-actions">';
+                if (c.url) {
+                    html += `<a href="${escapeHtmlCb(c.url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-action-btn primary"><i class="fas fa-external-link-alt"></i> ${CHATBOT_APP_LOCALE === 'en' ? 'Details' : 'Xem chi tiết'}</a>`;
+                }
+                if (c.vrtour_url) {
+                    html += `<a href="${escapeHtmlCb(c.vrtour_url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-action-btn"><i class="fas fa-vr-cardboard"></i> VR 360°</a>`;
+                }
+                if (c.lat && c.lng) {
+                    const mapUrl = `https://www.google.com/maps?q=${encodeURIComponent(c.lat)},${encodeURIComponent(c.lng)}`;
+                    html += `<a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="cb-v2-action-btn"><i class="fas fa-map-marked-alt"></i> ${CHATBOT_APP_LOCALE === 'en' ? 'Map' : 'Bản đồ'}</a>`;
+                }
+                if (c.progress_url) {
+                    html += `<a href="${escapeHtmlCb(c.progress_url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-action-btn"><i class="fas fa-tasks"></i> ${CHATBOT_APP_LOCALE === 'en' ? 'Progress' : 'Tiến độ'}</a>`;
+                }
+                html += '</div>';
+
+                if (Array.isArray(c.resources) && c.resources.length > 0) {
+                    html += '<div class="cb-v2-resources">';
+                    c.resources.forEach(r => {
+                        if (!r || !r.url) return;
+                        const icon = r.type === 'pdf' ? 'far fa-file-pdf text-danger' : 'far fa-image text-primary';
+                        html += `<a href="${escapeHtmlCb(r.url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-resource-link"><i class="${icon}"></i> ${escapeHtmlCb(r.title || r.url)}</a>`;
+                    });
+                    html += '</div>';
+                }
+
+                html += '</div></div>';
+            });
+            html += '</div>';
+        }
+
+        if (Array.isArray(moreProjects) && moreProjects.length > 0) {
+            const summaryLabel = CHATBOT_APP_LOCALE === 'en'
+                ? `View ${moreProjects.length} more projects`
+                : `Xem thêm ${moreProjects.length} dự án`;
+            html += `<details class="cb-v2-more-projects"><summary>${summaryLabel}</summary><ul>`;
+            moreProjects.forEach(p => {
+                if (!p) return;
+                html += `<li><a href="${escapeHtmlCb(p.url || '#')}" target="_blank" rel="noopener noreferrer">${escapeHtmlCb(p.name || '')}</a></li>`;
+            });
+            html += '</ul></details>';
+        }
+        return html;
+    }
+
+    function renderMessageActionsElement(actions) {
+        if (!Array.isArray(actions) || actions.length === 0) return null;
+        const wrap = document.createElement('div');
+        wrap.className = 'cb-v2-msg-actions';
+        actions.forEach(act => {
+            if (!act || !act.type) return;
+            if (act.type === 'contact_form') {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cb-v2-action-btn primary';
+                btn.innerHTML = `<i class="fas fa-paper-plane"></i> ${escapeHtmlCb(act.label || (CHATBOT_APP_LOCALE === 'en' ? 'Send inquiry' : 'Gửi nhu cầu cho Trung tâm'))}`;
+                btn.onclick = () => openContactFormWithPrefill(act);
+                wrap.appendChild(btn);
+                return;
+            }
+            let href = act.url || null;
+            let icon = 'fas fa-external-link-alt';
+            if (act.type === 'vrtour') icon = 'fas fa-vr-cardboard';
+            else if (act.type === 'map') {
+                icon = 'fas fa-map-marked-alt';
+                if (!href && act.lat && act.lng) {
+                    href = `https://www.google.com/maps?q=${encodeURIComponent(act.lat)},${encodeURIComponent(act.lng)}`;
+                }
+            } else if (act.type === 'progress') icon = 'fas fa-tasks';
+            else if (act.type === 'pdf') icon = 'far fa-file-pdf';
+            else if (act.type === 'image') icon = 'far fa-image';
+
+            if (href) {
+                const a = document.createElement('a');
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.className = 'cb-v2-action-btn';
+                a.innerHTML = `<i class="${icon}"></i> ${escapeHtmlCb(act.label || act.type)}`;
+                wrap.appendChild(a);
+            }
+        });
+        return wrap.children.length > 0 ? wrap : null;
+    }
+
+    function renderCitationsHtml(citations) {
+        if (!Array.isArray(citations) || citations.length === 0) return '';
+        const seen = new Set();
+        const items = [];
+        citations.forEach(c => {
+            if (!c) return;
+            const key = (c.url || '') + '|' + (c.title || '');
+            if (seen.has(key)) return;
+            seen.add(key);
+            items.push(c);
+        });
+        if (!items.length) return '';
+        const title = CHATBOT_APP_LOCALE === 'en' ? 'Sources:' : 'Nguồn tham khảo:';
+        let html = `<div class="cb-v2-citations"><div class="cb-v2-citations-title"><i class="fas fa-book-open"></i> ${title}</div>`;
+        items.forEach(c => {
+            const label = escapeHtmlCb(c.title || c.url || 'Tài liệu');
+            if (c.url) {
+                html += `<a href="${escapeHtmlCb(c.url)}" target="_blank" rel="noopener noreferrer" class="cb-v2-citation-item">• ${label}</a>`;
+            } else {
+                html += `<div class="cb-v2-citation-item" style="color:#475569;">• ${label}</div>`;
+            }
+        });
+        html += '</div>';
+        return html;
+    }
+
     function appendMessage(sender, content, metadata = null, messageId = null) {
         const container = document.getElementById('chatbot-messages');
         const msgDiv = document.createElement('div');
-        msgId = messageId || 'msg-' + Math.random().toString(36).substring(2, 7);
+        const msgId = messageId || 'msg-' + Math.random().toString(36).substring(2, 7);
         msgDiv.className = `chatbot-message ${sender}-message`;
         msgDiv.setAttribute('data-id', msgId);
 
-        let innerHTML = '';
         if (sender === 'user') {
-            innerHTML = `<div class="message-content">${content}</div>`;
+            msgDiv.innerHTML = `<div class="message-content">${escapeHtmlCb(content)}</div>`;
         } else {
             let metadataHtml = '';
             let relatedItemsHtml = '';
+            let cardsHtml = '';
+            let citationsHtml = '';
+            let actionsEl = null;
 
             if (metadata) {
                 if (metadata.stage) {
@@ -1252,16 +1667,18 @@
                     };
                     const stageText = chatbotLang.stageLabel + (stageNames[metadata.stage] || metadata.stage);
                     const stageInd = document.getElementById('chatbot-stage-indicator');
-                    stageInd.innerText = stageText;
-                    stageInd.style.display = 'block';
+                    if (stageInd) {
+                        stageInd.innerText = stageText;
+                        stageInd.style.display = 'block';
+                    }
                 }
 
                 if (metadata.entities) {
                     let entityHtml = '<div class="chatbot-metadata">';
                     const e = metadata.entities;
-                    (e.industries || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-industry"></i> ${v}</div>`);
-                    (e.districts || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-map-marker-alt"></i> ${v}</div>`);
-                    (e.project_types || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-building"></i> ${v}</div>`);
+                    (e.industries || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-industry"></i> ${escapeHtmlCb(v)}</div>`);
+                    (e.districts || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-map-marker-alt"></i> ${escapeHtmlCb(v)}</div>`);
+                    (e.project_types || []).forEach(v => entityHtml += `<div class="chatbot-entity-tag"><i class="fas fa-building"></i> ${escapeHtmlCb(v)}</div>`);
                     entityHtml += '</div>';
                     if (entityHtml !== '<div class="chatbot-metadata"></div>') metadataHtml = entityHtml;
                 }
@@ -1271,12 +1688,12 @@
                     metadata.related_items.forEach(item => {
                         let link = item.url || (item.type === 'project' ? `/project-detail/${item.id}` : '#');
                         relatedItemsHtml += `
-                            <a href="${link}" target="_blank" class="related-item-card">
+                            <a href="${escapeHtmlCb(link)}" target="_blank" class="related-item-card">
                                 <div class="related-item-icon">
                                     <i class="${item.type === 'project' ? 'fas fa-city' : 'fas fa-file-alt'}"></i>
                                 </div>
                                 <div class="related-item-info">
-                                    <div class="related-item-title">${item.name || item.title || chatbotLang.defaultItemName}</div>
+                                    <div class="related-item-title">${escapeHtmlCb(item.name || item.title || chatbotLang.defaultItemName)}</div>
                                     <div class="text-muted" style="font-size: 11px;">${item.type === 'project' ? chatbotLang.viewProject : chatbotLang.viewDocument}</div>
                                 </div>
                             </a>
@@ -1284,24 +1701,36 @@
                     });
                     relatedItemsHtml += '</div>';
                 }
+
+                cardsHtml = renderProjectCardsHtml(metadata.cards, metadata.more_projects);
+                citationsHtml = renderCitationsHtml(metadata.citations);
+                actionsEl = renderMessageActionsElement(metadata.actions);
             }
 
-            innerHTML = `
+            msgDiv.innerHTML = `
                 <div class="message-content">
-                    ${renderMarkdownBasic(content)}
+                    <div class="cb-md-body">${renderMarkdownBasic(content)}</div>
                     ${metadataHtml}
+                    ${citationsHtml}
                 </div>
+                ${cardsHtml}
                 ${relatedItemsHtml}
+                <div class="cb-actions-slot"></div>
                 <div class="chatbot-message-feedback">
-                    <button class="feedback-btn" onclick="showFeedbackModal('${msgId}', 5)" title="${chatbotLang.feedbackUseful}"><i class="far fa-thumbs-up"></i></button>
-                    <button class="feedback-btn" onclick="showFeedbackModal('${msgId}', 1)" title="${chatbotLang.feedbackNotUseful}"><i class="far fa-thumbs-down"></i></button>
+                    <button class="feedback-btn" onclick="showFeedbackModal('${escapeHtmlCb(msgId)}', 5)" title="${chatbotLang.feedbackUseful}"><i class="far fa-thumbs-up"></i></button>
+                    <button class="feedback-btn" onclick="showFeedbackModal('${escapeHtmlCb(msgId)}', 1)" title="${chatbotLang.feedbackNotUseful}"><i class="far fa-thumbs-down"></i></button>
                 </div>
             `;
+
+            if (actionsEl) {
+                const slot = msgDiv.querySelector('.cb-actions-slot');
+                if (slot) slot.appendChild(actionsEl);
+            }
         }
 
-        msgDiv.innerHTML = innerHTML;
         container.appendChild(msgDiv);
         scrollToBottom();
+        return msgDiv;
     }
 
     function appendTypingIndicator() {
@@ -1336,18 +1765,61 @@
         document.getElementById('chatbot-scroll-btn').style.bottom = '140px';
     }
 
-    async function loadChatHistory() {
-        const sid = getChatSessionId();
+    async function loadPageScenarioGreeting() {
+        const ctx = getActiveChatContext();
+        const params = new URLSearchParams({
+            page: ctx.page,
+            language: CHATBOT_APP_LOCALE,
+        });
+        if (ctx.projectId) {
+            params.set('project_id', String(ctx.projectId));
+        }
         try {
-            const res = await fetch(`/chat/session/${sid}`);
+            const res = await fetch(`/chat/page-scenario?${params.toString()}`);
+            if (!res.ok) return false;
+            const data = await res.json();
+            if (!data || !data.greeting) return false;
+
+            const container = document.getElementById('chatbot-messages');
+            container.innerHTML = '';
+            appendMessage('bot', data.greeting, { actions: data.actions || [] });
+
+            if (Array.isArray(data.suggested_questions) && data.suggested_questions.length > 0) {
+                renderSuggestedActions(data.suggested_questions.map(q => ({ label: q })));
+            }
+            return true;
+        } catch (e) {
+            console.warn('Page scenario load skipped:', e);
+            return false;
+        }
+    }
+
+    async function loadChatHistory(forceReloadScenario = false) {
+        const sid = getChatSessionId();
+        let hasMessages = false;
+        try {
+            const res = await fetch(`/chat/session/${encodeURIComponent(sid)}`);
             if (res.ok) {
                 const data = await res.json();
-                if (data && data.conversation && data.conversation.messages.length > 0) {
+                if (data && data.conversation && Array.isArray(data.conversation.messages) && data.conversation.messages.length > 0) {
+                    hasMessages = true;
                     document.getElementById('chatbot-messages').innerHTML = '';
-                    data.conversation.messages.forEach(m => appendMessage(m.role === 'assistant' ? 'bot' : 'user', m.content, m.metadata, m.id));
+                    data.conversation.messages.forEach(m => {
+                        const meta = Object.assign({}, m.metadata || {}, {
+                            citations: m.citations || (m.metadata && m.metadata.citations) || [],
+                            actions: m.actions || (m.metadata && m.metadata.actions) || [],
+                            cards: m.cards || (m.metadata && m.metadata.cards) || [],
+                            more_projects: m.more_projects || (m.metadata && m.metadata.more_projects) || [],
+                        });
+                        appendMessage(m.role === 'assistant' ? 'bot' : 'user', m.content, meta, m.message_id || m.id);
+                    });
                 }
             }
         } catch (e) { console.error('History error:', e); }
+
+        if (!hasMessages && (forceReloadScenario || getActiveChatContext().page !== 'home' || document.getElementById('chatbot-messages').children.length <= 1)) {
+            await loadPageScenarioGreeting();
+        }
     }
 
     async function fetchHealthAndModels() {
@@ -1371,57 +1843,221 @@
         } catch (e) { console.error('Health check failed', e); }
     }
 
+    function showStreamStatus(text) {
+        let el = document.getElementById('chatbot-stream-status');
+        const container = document.getElementById('chatbot-messages');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'chatbot-stream-status';
+            el.className = 'chatbot-message bot-message';
+            el.innerHTML = `<div class="chatbot-status-line"><span class="chatbot-status-dot"></span><span class="cb-status-text"></span></div>`;
+            container.appendChild(el);
+        }
+        const txt = el.querySelector('.cb-status-text');
+        if (txt) txt.textContent = text || '';
+        scrollToBottom();
+    }
+
+    function hideStreamStatus() {
+        const el = document.getElementById('chatbot-stream-status');
+        if (el) el.remove();
+    }
+
     async function sendChatMessage(e, retryMsg = null, errorNodeToRemove = null) {
-        if(e) e.preventDefault();
-        
+        if (e) e.preventDefault();
+
         if (errorNodeToRemove) {
             errorNodeToRemove.remove();
         }
-        
+
         const input = document.getElementById('chatbot-input');
         const btn = document.getElementById('chatbot-send-btn');
-        
+
         const msg = retryMsg !== null ? retryMsg : input.value.trim();
         if (!msg) return;
 
         if (retryMsg === null) {
             appendMessage('user', msg);
         }
-        
-        input.value = ''; btn.disabled = true;
+
+        input.value = '';
+        btn.disabled = true;
         document.getElementById('chatbot-suggested-actions').style.display = 'none';
         document.getElementById('chatbot-scroll-btn').style.bottom = '80px';
         appendTypingIndicator();
 
+        const ctx = getActiveChatContext();
+        const requestBody = {
+            session_id: getChatSessionId(),
+            message: msg,
+            language: 'auto',
+            stream: true,
+            link_style: 'buttons',
+        };
+        if (ctx.page && ctx.page !== 'home') {
+            requestBody.page = ctx.page;
+        }
+        if (ctx.projectId) {
+            requestBody.project_id = ctx.projectId;
+        }
+        if (ctx.page === 'vrtour' && ctx.scene !== null && !Number.isNaN(ctx.scene)) {
+            requestBody.scene = ctx.scene;
+        }
+
         try {
             const res = await fetch('/chat', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-                body: JSON.stringify({ 
-                    session_id: getChatSessionId(), 
-                    message: msg
-                })
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream, application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify(requestBody)
             });
-            removeTypingIndicator(); btn.disabled = false;
-            if (res.ok) {
-                const data = await res.json();
-                appendMessage('bot', data.response, { stage: data.stage, entities: data.entities, related_items: data.related_items }, data.message_id);
-                if (data.suggested_actions) renderSuggestedActions(data.suggested_actions);
-            } else {
+
+            const contentType = (res.headers.get('Content-Type') || '').toLowerCase();
+
+            // Non-SSE JSON response (e.g., 403 limit reached or fallback)
+            if (!res.ok || contentType.includes('application/json')) {
+                removeTypingIndicator();
+                hideStreamStatus();
+                btn.disabled = false;
                 try {
-                    const errorData = await res.json();
-                    if (errorData.limit_reached) {
-                        appendMessage('bot', errorData.message);
-                    } else if (errorData.message) {
-                        appendErrorMessage(msg, errorData.message);
+                    const data = await res.json();
+                    if (res.ok && data.response) {
+                        appendMessage('bot', data.response, {
+                            stage: data.stage,
+                            entities: data.entities,
+                            related_items: data.related_items,
+                            cards: data.cards,
+                            more_projects: data.more_projects,
+                            actions: data.actions,
+                            citations: data.citations,
+                        }, data.message_id);
+                        if (data.suggested_actions) renderSuggestedActions(data.suggested_actions);
+                    } else if (data.limit_reached) {
+                        appendMessage('bot', data.message);
                     } else {
-                        appendErrorMessage(msg, chatbotLang.errorConnection);
+                        appendErrorMessage(msg, data.message || data.detail || chatbotLang.errorConnection);
                     }
-                } catch(err) {
+                } catch (err) {
                     appendErrorMessage(msg, chatbotLang.errorConnection);
                 }
+                return;
             }
-        } catch (e) { removeTypingIndicator(); btn.disabled = false; appendErrorMessage(msg, chatbotLang.errorNetwork); }
+
+            // SSE Streaming (v2)
+            removeTypingIndicator();
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let answer = '';
+            let botMsgEl = null;
+            let gotDoneOrError = false;
+
+            const ensureBotBubble = () => {
+                if (!botMsgEl) {
+                    botMsgEl = appendMessage('bot', '');
+                }
+                return botMsgEl;
+            };
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (!line.startsWith('data:')) continue;
+                    const jsonStr = line.slice(5).trim();
+                    if (!jsonStr) continue;
+
+                    let ev;
+                    try {
+                        ev = JSON.parse(jsonStr);
+                    } catch (parseErr) {
+                        continue;
+                    }
+
+                    const evType = ev.type;
+                    const meta = ev.metadata || {};
+
+                    if (evType === 'queued') {
+                        showStreamStatus(meta.message || (CHATBOT_APP_LOCALE === 'en' ? 'Your question is queued…' : 'Câu hỏi của anh/chị đang được xếp hàng…'));
+                    } else if (evType === 'status') {
+                        if (['searching', 'waiting', 'answering', 'interrupted'].includes(meta.state)) {
+                            showStreamStatus(meta.message || '');
+                        }
+                    } else if (evType === 'token') {
+                        hideStreamStatus();
+                        answer += (ev.content || '');
+                        const el = ensureBotBubble();
+                        const mdBody = el.querySelector('.cb-md-body');
+                        if (mdBody) {
+                            mdBody.innerHTML = renderMarkdownBasic(answer);
+                        }
+                        scrollToBottom();
+                    } else if (evType === 'done') {
+                        gotDoneOrError = true;
+                        hideStreamStatus();
+                        const el = ensureBotBubble();
+                        const finalMsgId = meta.message_id || el.getAttribute('data-id');
+                        el.setAttribute('data-id', finalMsgId);
+
+                        // Update feedback buttons with real message_id
+                        const fbBtns = el.querySelectorAll('.feedback-btn');
+                        if (fbBtns[0]) fbBtns[0].setAttribute('onclick', `showFeedbackModal('${escapeHtmlCb(finalMsgId)}', 5)`);
+                        if (fbBtns[1]) fbBtns[1].setAttribute('onclick', `showFeedbackModal('${escapeHtmlCb(finalMsgId)}', 1)`);
+
+                        // Append citations inside message-content
+                        const citHtml = renderCitationsHtml(meta.citations);
+                        if (citHtml) {
+                            const contentBox = el.querySelector('.message-content');
+                            if (contentBox) contentBox.insertAdjacentHTML('beforeend', citHtml);
+                        }
+
+                        // Append cards + more_projects
+                        const cardsHtml = renderProjectCardsHtml(meta.cards, meta.more_projects);
+                        if (cardsHtml) {
+                            const slot = el.querySelector('.cb-actions-slot');
+                            if (slot) slot.insertAdjacentHTML('beforebegin', cardsHtml);
+                        }
+
+                        // Append actions (including contact_form)
+                        const actionsEl = renderMessageActionsElement(meta.actions);
+                        if (actionsEl) {
+                            const slot = el.querySelector('.cb-actions-slot');
+                            if (slot) slot.appendChild(actionsEl);
+                        }
+
+                        if (meta.suggested_actions) {
+                            renderSuggestedActions(meta.suggested_actions);
+                        }
+                        scrollToBottom();
+                    } else if (evType === 'error') {
+                        gotDoneOrError = true;
+                        hideStreamStatus();
+                        const errText = meta.message || chatbotLang.errorConnection;
+                        const traceInfo = (!meta.recoverable && meta.trace_id) ? ` (Mã: ${meta.trace_id})` : '';
+                        appendErrorMessage(msg, errText + traceInfo);
+                    }
+                }
+            }
+
+            hideStreamStatus();
+            if (!gotDoneOrError && !answer) {
+                appendErrorMessage(msg, chatbotLang.errorConnection);
+            }
+            btn.disabled = false;
+        } catch (err) {
+            removeTypingIndicator();
+            hideStreamStatus();
+            btn.disabled = false;
+            appendErrorMessage(msg, chatbotLang.errorNetwork);
+        }
     }
 
     function appendErrorMessage(originalMsg, errorText) {

@@ -133,7 +133,8 @@ $(function() {
                 var promptDefinitions = [
                     { key: 'empty_context_refusal', title: 'Phản hồi khi không tìm thấy dữ liệu', desc: 'Hiển thị khi AI tìm trong cơ sở dữ liệu nhưng không có thông tin phù hợp. Khác với fallback ở chỗ: câu hỏi đúng phạm vi nhưng dữ liệu thiếu.' },
                     { key: 'fallback', title: 'Phản hồi khi câu hỏi ngoài phạm vi', desc: 'Hiển thị khi AI nhận diện câu hỏi nằm ngoài phạm vi tư vấn.' },
-                    { key: 'greeting', title: 'Lời chào đầu phiên', desc: 'Hiển thị khi user vào phiên chat lần đầu hoặc gửi câu chào. Có thể dùng xuống dòng để format đẹp.' }
+                    { key: 'greeting', title: 'Lời chào đầu phiên', desc: 'Hiển thị khi user vào phiên chat lần đầu hoặc gửi câu chào. Có thể dùng xuống dòng để format đẹp.' },
+                    { key: 'service_unavailable', title: 'Câu bảo trì khi tất cả model AI lỗi', desc: 'Hiển thị khi toàn bộ model chính và dự phòng đều gián đoạn (HTTP 200 kèm intent=service_unavailable).' }
                 ];
 
                 var html = `
@@ -172,14 +173,19 @@ $(function() {
                                 </div>
                             </div>
                             
-                            <div class="mt-3 d-flex align-items-center">
-                                <button class="btn btn-primary rounded-md px-3 btn-sm btn-save-prompt mr-2" data-key="${def.key}" data-lang="vi">
-                                    <i class="fas fa-save mr-1"></i> Lưu thay đổi
+                            <div class="mt-3 d-flex flex-wrap align-items-center" style="gap: 8px;">
+                                <button class="btn btn-primary rounded-md px-3 btn-sm btn-save-prompt" data-key="${def.key}">
+                                    <i class="fas fa-save mr-1"></i> Lưu áp dụng
                                 </button>
-                                <button class="btn btn-outline-secondary rounded-md px-3 btn-sm btn-reset-prompt mr-3" data-key="${def.key}" data-lang="vi">
+                                <button class="btn btn-outline-warning rounded-md px-3 btn-sm btn-draft-prompt" data-key="${def.key}">
+                                    <i class="fas fa-flask mr-1"></i> Lưu nháp (Sandbox)
+                                </button>
+                                <button class="btn btn-outline-secondary rounded-md px-3 btn-sm btn-reset-prompt" data-key="${def.key}">
                                     <i class="fas fa-undo-alt mr-1"></i> Khôi phục mặc định
                                 </button>
-                                <a href="javascript:void(0)" class="text-xs text-muted"><i class="fas fa-caret-right mr-1"></i> Xem giá trị mặc định</a>
+                                <a href="/backend/setting/chatbot/config-history" class="btn btn-link btn-sm text-muted">
+                                    <i class="fas fa-history mr-1"></i> Lịch sử &amp; Bản nháp
+                                </a>
                             </div>
                         </div>
                     `;
@@ -193,9 +199,13 @@ $(function() {
         });
     }
 
+    function getActivePromptLang(key) {
+        return $('#tab-' + key + '-en').hasClass('active') ? 'en' : 'vi';
+    }
+
     $(document).on('click', '.btn-save-prompt', function() {
         var key = $(this).data('key');
-        var lang = $(this).data('lang');
+        var lang = getActivePromptLang(key);
         var content = $('#prompt-content-' + key + '-' + lang).val();
         var btn = $(this);
         var originalText = btn.html();
@@ -205,16 +215,37 @@ $(function() {
             url: '/backend/chatbot-admin/prompts/' + key + '/' + lang,
             type: 'PUT',
             data: { content: content, _token: CSRF_TOKEN },
-            success: function() { toastr.success('Lưu prompt thành công!'); },
+            success: function() { toastr.success('Lưu prompt (' + lang.toUpperCase() + ') thành công!'); },
             error: function() { toastr.error('Lỗi khi lưu prompt!'); },
             complete: function() { btn.html(originalText).prop('disabled', false); }
         });
     });
 
+    $(document).on('click', '.btn-draft-prompt', function() {
+        var key = $(this).data('key');
+        var lang = getActivePromptLang(key);
+        var content = $('#prompt-content-' + key + '-' + lang).val();
+        var btn = $(this).prop('disabled', true);
+        $.ajax({
+            url: '/backend/chatbot-admin/config-drafts',
+            type: 'PUT',
+            contentType: 'application/json',
+            headers: { 'X-CSRF-TOKEN': CSRF_TOKEN },
+            data: JSON.stringify({
+                scope: 'prompt',
+                target: key + '/' + lang,
+                value: { content: content }
+            }),
+            success: function() { toastr.success('Đã lưu nháp prompt (' + lang.toUpperCase() + ') cho Sandbox!'); },
+            error: function(xhr) { toastr.error(extractErrorMessage(xhr, 'Lỗi lưu bản nháp!')); },
+            complete: function() { btn.prop('disabled', false); }
+        });
+    });
+
     $(document).on('click', '.btn-reset-prompt', function() {
         var key = $(this).data('key');
-        var lang = $(this).data('lang');
-        if(confirm('Chắc chắn muốn reset prompt này về mặc định ban đầu?')) {
+        var lang = getActivePromptLang(key);
+        if(confirm('Chắc chắn muốn reset prompt (' + lang.toUpperCase() + ') này về mặc định ban đầu?')) {
             $.post('/backend/chatbot-admin/prompts/' + key + '/' + lang + '/reset', { _token: CSRF_TOKEN }, function() { 
                 toastr.success('Đã reset về mặc định!');
                 loadPrompts();
@@ -256,7 +287,10 @@ $(function() {
                         <td><span class="badge badge-soft-secondary font-weight-bold" style="color: ${group.color || '#6c757d'}">${group.label || group.key}</span></td>
                         <td><span class="font-weight-bold text-dark">${kw.keyword}</span></td>
                         <td><span class="badge border bg-light text-muted">${kw.match_type}</span></td>
-                        <td class="text-center"><button class="btn btn-sm btn-light text-danger rounded-circle btn-delete-blacklist shadow-sm" data-id="${kw.id}" title="Xóa"><i class="fas fa-trash"></i></button></td>
+                        <td class="text-center" style="white-space:nowrap;">
+                            <button class="btn btn-sm btn-light text-warning rounded-circle btn-draft-delete-blacklist shadow-sm mr-1" data-id="${kw.id}" title="Lưu nháp xóa (Sandbox)"><i class="fas fa-flask"></i></button>
+                            <button class="btn btn-sm btn-light text-danger rounded-circle btn-delete-blacklist shadow-sm" data-id="${kw.id}" title="Xóa ngay"><i class="fas fa-trash"></i></button>
+                        </td>
                     </tr>`;
                 });
             }
@@ -303,7 +337,9 @@ $(function() {
                             <label class="font-weight-bold text-secondary mb-3"><i class="fas fa-globe mr-1"></i> Ngôn ngữ: <span class="text-uppercase text-dark">${ref.language}</span></label>
                             <textarea class="form-control mb-3 rounded border-light bg-light text-dark" rows="3" id="refusal-content-${group.key}-${ref.language}">${ref.current}</textarea>
                             <div class="text-right">
-                                <button class="btn btn-light btn-sm rounded-pill px-4 border btn-reset-refusal mr-2" data-group="${group.key}" data-lang="${ref.language}"><i class="fas fa-undo mr-1"></i> Về mặc định</button>
+                                <a href="/backend/setting/chatbot/config-history" class="btn btn-link btn-sm text-muted mr-2"><i class="fas fa-history mr-1"></i>Lịch sử</a>
+                                <button class="btn btn-light btn-sm rounded-pill px-3 border btn-reset-refusal mr-2" data-group="${group.key}" data-lang="${ref.language}"><i class="fas fa-undo mr-1"></i> Về mặc định</button>
+                                <button class="btn btn-outline-warning btn-sm rounded-pill px-3 btn-draft-refusal mr-2" data-group="${group.key}" data-lang="${ref.language}"><i class="fas fa-flask mr-1"></i> Lưu nháp</button>
                                 <button class="btn btn-primary btn-sm rounded-pill px-4 btn-save-refusal shadow-sm btn-hover-lift" data-group="${group.key}" data-lang="${ref.language}"><i class="fas fa-check mr-1"></i> Lưu cấu hình</button>
                             </div>
                         </div>
@@ -327,6 +363,45 @@ $(function() {
             data: { content: content, _token: CSRF_TOKEN },
             success: function() { toastr.success('Lưu thành công!'); },
             error: function() { toastr.error('Lỗi lưu câu từ chối!'); }
+        });
+    });
+
+    $(document).on('click', '.btn-draft-refusal', function() {
+        var group = $(this).data('group');
+        var lang = $(this).data('lang');
+        var content = $('#refusal-content-' + group + '-' + lang).val();
+        var btn = $(this).prop('disabled', true);
+        $.ajax({
+            url: '/backend/chatbot-admin/config-drafts',
+            type: 'PUT',
+            contentType: 'application/json',
+            headers: { 'X-CSRF-TOKEN': CSRF_TOKEN },
+            data: JSON.stringify({
+                scope: 'blacklist_refusal',
+                target: group + '/' + lang,
+                value: { content: content }
+            }),
+            success: function() { toastr.success('Đã lưu nháp câu từ chối cho Sandbox!'); },
+            error: function(xhr) { toastr.error(extractErrorMessage(xhr, 'Lỗi lưu bản nháp!')); },
+            complete: function() { btn.prop('disabled', false); }
+        });
+    });
+
+    $(document).on('click', '.btn-draft-delete-blacklist', function() {
+        var id = String($(this).data('id'));
+        if (!confirm('Lưu bản nháp xóa từ khóa #' + id + ' để thử trên Sandbox trước?')) return;
+        $.ajax({
+            url: '/backend/chatbot-admin/config-drafts',
+            type: 'PUT',
+            contentType: 'application/json',
+            headers: { 'X-CSRF-TOKEN': CSRF_TOKEN },
+            data: JSON.stringify({
+                scope: 'blacklist_keyword',
+                target: id,
+                value: { deleted: true }
+            }),
+            success: function() { toastr.success('Đã lưu nháp xóa từ khóa #' + id + '!'); },
+            error: function(xhr) { toastr.error(extractErrorMessage(xhr, 'Lỗi lưu nháp xóa!')); }
         });
     });
 
@@ -431,6 +506,9 @@ $(function() {
             language: sessionFilters.language,
             intent: sessionFilters.intent,
             has_feedback: sessionFilters.has_feedback,
+            q: $('#filter-q').val() || '',
+            feedback_type: $('#filter-feedback-type').val() || '',
+            rating_max: $('#filter-rating-max').val() || '',
             page: sessionFilters.page,
             page_size: sessionFilters.page_size
         };
@@ -518,24 +596,34 @@ $(function() {
     }
 
     function updateExportLinks() {
-        var baseUrl = '/backend/chatbot-admin/sessions/export';
-        var query = `?language=${sessionFilters.language}&intent=${sessionFilters.intent}&has_feedback=${sessionFilters.has_feedback}`;
-        
+        var qVal = encodeURIComponent($('#filter-q').val() || '');
+        var fbType = encodeURIComponent($('#filter-feedback-type').val() || '');
+        var rMax = encodeURIComponent($('#filter-rating-max').val() || '');
         $('.export-tools .btn-group a').each(function() {
             var href = $(this).attr('href').split('?')[0];
             var type = $(this).attr('href').split('type=')[1].split('&')[0];
-            $(this).attr('href', `${href}?type=${type}&language=${sessionFilters.language}&intent=${sessionFilters.intent}&has_feedback=${sessionFilters.has_feedback}`);
+            $(this).attr('href', `${href}?type=${type}&language=${sessionFilters.language}&intent=${sessionFilters.intent}&has_feedback=${sessionFilters.has_feedback}&q=${qVal}&feedback_type=${fbType}&rating_max=${rMax}`);
         });
     }
 
     // Filter event listeners
-    $('#filter-lang, #filter-feedback, #filter-size').on('change', function() {
+    $('#filter-lang, #filter-feedback, #filter-size, #filter-feedback-type, #filter-rating-max').on('change', function() {
         sessionFilters.language = $('#filter-lang').val();
         sessionFilters.has_feedback = $('#filter-feedback').val();
         sessionFilters.page_size = $('#filter-size').val();
         sessionFilters.page = 1; // Reset to page 1 on filter change
         updateExportLinks();
         loadSessions();
+    });
+
+    var qTimer;
+    $('#filter-q').on('input', function() {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function() {
+            sessionFilters.page = 1;
+            updateExportLinks();
+            loadSessions();
+        }, 500);
     });
 
     $('#filter-page').on('change', function() {
@@ -713,18 +801,22 @@ $(function() {
 
         var btn = $(this);
         btn.html('<i class="fas fa-spinner fa-spin mr-2"></i>Đang gửi...').prop('disabled', true);
+        var expiresAtVal = ($('#knowledge-expires-at').val() || '').trim();
         $.post('/backend/chatbot-admin/knowledge', {
             file_url: fileUrl || undefined,
             text: text || undefined,
             title: $('#knowledge-title').val(),
             language: $('#knowledge-language').val(),
             summary_mode: $('#knowledge-summary-mode').val(),
+            doc_status: $('#knowledge-doc-status').val() || 'published',
+            expires_at: expiresAtVal ? (expiresAtVal + 'T23:59:59+07:00') : undefined,
             _token: CSRF_TOKEN
         }, function(res) {
             toastr.success('Đã enqueue job: ' + (res.job_id || ''));
             $('#knowledge-title').val('');
             $('#knowledge-file-url').val('');
             $('#knowledge-text').val('');
+            $('#knowledge-expires-at').val('');
             loadKnowledgeJobs(true, 1);
             startKnowledgePolling();
         }).fail(function(xhr) {
@@ -776,23 +868,87 @@ $(function() {
         });
     }
 
+    var knowledgeDocsCache = {};
+
+    function updateKnowledgeExportUrl() {
+        var qs = new URLSearchParams();
+        var q = ($('#knowledge-filter-q').val() || '').trim();
+        var st = $('#knowledge-filter-state').val() || '';
+        var dt = $('#knowledge-filter-doctype').val() || '';
+        if (q) qs.set('q', q);
+        if (st) qs.set('state', st);
+        if (dt) qs.set('doc_type', dt);
+        var qStr = qs.toString();
+        $('#btn-knowledge-export-excel').attr('href', '/backend/chatbot-admin/knowledge/export' + (qStr ? ('?' + qStr) : ''));
+    }
+
+    $('#btn-knowledge-filter-apply').on('click', function() {
+        updateKnowledgeExportUrl();
+        loadKnowledgeDocs(1);
+    });
+    $('#knowledge-filter-state, #knowledge-filter-doctype').on('change', function() {
+        updateKnowledgeExportUrl();
+        loadKnowledgeDocs(1);
+    });
+
     function loadKnowledgeDocs(page) {
         knowledgeDocsPage = page || knowledgeDocsPage || 1;
+        updateKnowledgeExportUrl();
         $('#knowledge-docs-container').html('<div class="text-center py-5"><div class="spinner-grow text-primary"></div></div>');
-        $.get('/backend/chatbot-admin/knowledge', { limit: knowledgePageSize, offset: (knowledgeDocsPage - 1) * knowledgePageSize }, function(res) {
+        var params = {
+            limit: knowledgePageSize,
+            offset: (knowledgeDocsPage - 1) * knowledgePageSize
+        };
+        var q = ($('#knowledge-filter-q').val() || '').trim();
+        var st = $('#knowledge-filter-state').val() || '';
+        var dt = $('#knowledge-filter-doctype').val() || '';
+        if (q) params.q = q;
+        if (st) params.state = st;
+        if (dt) params.doc_type = dt;
+
+        $.get('/backend/chatbot-admin/knowledge', params, function(res) {
+            if (Array.isArray(res.doc_types)) {
+                var sel = $('#knowledge-filter-doctype');
+                var currentDt = sel.val();
+                sel.html('<option value="">-- Tất cả loại văn bản --</option>');
+                res.doc_types.forEach(function(t) {
+                    sel.append(`<option value="${escapeHtml(t)}" ${t === currentDt ? 'selected' : ''}>${escapeHtml(t)}</option>`);
+                });
+            }
+
             var items = res.items || res.docs || res.documents || [];
-            var html = '<div class="table-responsive"><table class="table table-modern table-sm"><thead><tr><th>Doc</th><th>Tiêu đề</th><th>Chunks</th><th>Ngôn ngữ</th><th></th></tr></thead><tbody>';
+            knowledgeDocsCache = {};
+            var html = '<div class="table-responsive"><table class="table table-modern table-sm"><thead><tr><th>Doc</th><th>Tiêu đề & Loại</th><th>Trạng thái</th><th>Hiệu lực</th><th>Chunks</th><th class="text-right">Thao tác</th></tr></thead><tbody>';
             if (!items.length) {
-                html += '<tr><td colspan="5" class="text-center text-muted py-4">Chưa có tài liệu indexed.</td></tr>';
+                html += '<tr><td colspan="6" class="text-center text-muted py-4">Chưa có tài liệu indexed phù hợp.</td></tr>';
             }
             items.forEach(function(doc) {
+                var id = doc.doc_id || doc.id || '';
+                knowledgeDocsCache[id] = doc;
+                var statusBadge = '';
+                if (doc.status === 'draft') {
+                    statusBadge = '<span class="badge badge-warning">Nháp (Sandbox)</span>';
+                } else if (doc.active === false) {
+                    statusBadge = '<span class="badge badge-danger">Hết hạn / Ẩn</span>';
+                } else {
+                    statusBadge = '<span class="badge badge-success">Đang dùng</span>';
+                }
+                var effStr = doc.effective_at ? formatDateTime(doc.effective_at) : '—';
+                var expStr = doc.expires_at ? formatDateTime(doc.expires_at) : 'Không hạn';
                 html += `<tr>
-                    <td><code>${doc.doc_id || doc.id || '-'}</code></td>
-                    <td>${escapeHtml(doc.title || doc.source_filename || '-')}</td>
+                    <td><code>${escapeHtml(id)}</code></td>
+                    <td>
+                        <div class="font-weight-bold">${escapeHtml(doc.title || doc.source_filename || '-')}</div>
+                        <div class="small text-muted">${escapeHtml(doc.doc_type || '')}${doc.apply_scope ? ' • ' + escapeHtml(doc.apply_scope) : ''}</div>
+                    </td>
+                    <td>${statusBadge}</td>
+                    <td class="small"><div>HL: ${effStr}</div><div>HH: ${expStr}</div></td>
                     <td>${doc.chunk_count || 0}</td>
-                    <td>${doc.language_detected || doc.language || '-'}</td>
-                    <td class="text-right">
-                        <button class="btn btn-sm btn-light text-danger btn-delete-knowledge-doc" data-id="${doc.doc_id || doc.id}">
+                    <td class="text-right" style="white-space:nowrap;">
+                        <button class="btn btn-sm btn-light text-primary btn-edit-knowledge-doc mr-1" data-id="${escapeHtml(id)}" title="Sửa thông tin / Nháp / Hạn">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-light text-danger btn-delete-knowledge-doc" data-id="${escapeHtml(id)}" title="Xóa khỏi AI">
                             <i class="fas fa-trash"></i>
                         </button>
                     </td>
@@ -805,6 +961,63 @@ $(function() {
             $('#knowledge-docs-container').html('<div class="text-danger py-4">' + extractErrorMessage(xhr, 'Không thể tải tài liệu.') + '</div>');
         });
     }
+
+    $(document).on('click', '.btn-edit-knowledge-doc', function() {
+        var id = $(this).data('id');
+        var doc = knowledgeDocsCache[id];
+        if (!doc) return;
+        $('#kd-edit-id').val(id);
+        $('#kd-edit-title').val(doc.title || '');
+        $('#kd-edit-doctype').val(doc.doc_type || '');
+        $('#kd-edit-scope').val(doc.apply_scope || '');
+        $('#kd-edit-status').val(doc.status === 'draft' ? 'draft' : 'published');
+        $('#kd-edit-effective').val(doc.effective_at ? String(doc.effective_at).substring(0, 10) : '');
+        $('#kd-edit-expires').val(doc.expires_at ? String(doc.expires_at).substring(0, 10) : '');
+        $('#kd-edit-clear-effective').prop('checked', false);
+        $('#kd-edit-clear-expires').prop('checked', false);
+        $('#knowledgeEditModal').modal('show');
+    });
+
+    $('#btn-save-knowledge-edit').on('click', function() {
+        var id = $('#kd-edit-id').val();
+        var title = ($('#kd-edit-title').val() || '').trim();
+        if (!id || !title) {
+            toastr.warning('Tiêu đề không được để trống.');
+            return;
+        }
+        var payload = {
+            title: title,
+            doc_type: ($('#kd-edit-doctype').val() || '').trim(),
+            apply_scope: ($('#kd-edit-scope').val() || '').trim(),
+            status: $('#kd-edit-status').val(),
+            clear_effective_at: $('#kd-edit-clear-effective').is(':checked'),
+            clear_expires_at: $('#kd-edit-clear-expires').is(':checked')
+        };
+        var eff = ($('#kd-edit-effective').val() || '').trim();
+        var exp = ($('#kd-edit-expires').val() || '').trim();
+        if (!payload.clear_effective_at && eff) payload.effective_at = eff + 'T00:00:00+07:00';
+        if (!payload.clear_expires_at && exp) payload.expires_at = exp + 'T23:59:59+07:00';
+
+        var btn = $(this).prop('disabled', true);
+        $.ajax({
+            url: '/backend/chatbot-admin/knowledge/' + encodeURIComponent(id),
+            type: 'PATCH',
+            contentType: 'application/json',
+            headers: { 'X-CSRF-TOKEN': CSRF_TOKEN },
+            data: JSON.stringify(payload),
+            success: function() {
+                toastr.success('Đã cập nhật tài liệu AI (hiệu lực trong tối đa 60 giây).');
+                $('#knowledgeEditModal').modal('hide');
+                loadKnowledgeDocs(knowledgeDocsPage);
+            },
+            error: function(xhr) {
+                toastr.error(extractErrorMessage(xhr, 'Không thể cập nhật tài liệu.'));
+            },
+            complete: function() {
+                btn.prop('disabled', false);
+            }
+        });
+    });
 
     $(document).on('click', '.js-page-btn', function() {
         var target = $(this).data('target');

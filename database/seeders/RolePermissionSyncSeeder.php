@@ -41,6 +41,9 @@ class RolePermissionSyncSeeder extends Seeder
             'guest', 'guest/edit',
             'file_manager',
             'chatbot_management', 'chatbot_management/overview', 'chatbot_management/sessions', 'chatbot_management/knowledge',
+            'chatbot_management/page_scenarios', 'chatbot_management/quality', 'chatbot_management/weekly_reports',
+            'chatbot_management/citations', 'chatbot_management/model_cycle', 'chatbot_management/procedures',
+            'chatbot_management/config_history', 'chatbot_management/alert_emails',
         ];
 
         $ldPermissions = [
@@ -55,6 +58,8 @@ class RolePermissionSyncSeeder extends Seeder
             'reports',
             'map', 'map/map_layer', 'map/map_monitor',
             'chatbot_management', 'chatbot_management/overview', 'chatbot_management/sessions',
+            'chatbot_management/quality', 'chatbot_management/weekly_reports', 'chatbot_management/citations',
+            'chatbot_management/model_cycle',
         ];
 
         $qthtPermissions = $this->getAllPermissionKeys();

@@ -21,12 +21,40 @@
                 <div class="mx-auto mt-4" style="max-width: 800px">
                     <form class="search-field" method="GET" action="{{ route('search') }}" id="search-form">
                         <div class="input-group">
-                            <input class="form-control" type="text" name="keyword" value="{{ $key ?? '' }}"
+                            <input class="form-control" type="text" name="keyword" id="search-keyword-input" value="{{ $key ?? '' }}"
                                 placeholder="{{ __('app.search') }}" style="padding: 10px" />
                             <input type="hidden" name="type" value="{{ $type ?? 'all' }}">
-                            <button class="input-group-text"><i class="fal fa-fw fa-search"></i></button>
+                            <button class="input-group-text" type="submit" title="{{ __('app.search') }}"><i class="fal fa-fw fa-search"></i></button>
+                            <button class="btn btn-primary text-white" type="button" id="btn-ai-smart-search" onclick="runAiSmartSearch()">
+                                <i class="fas fa-robot me-1"></i>{{ app()->getLocale() === 'en' ? 'AI Search' : 'Tìm bằng AI' }}
+                            </button>
                         </div>
                     </form>
+                    <div class="small text-muted mt-2">
+                        {{ app()->getLocale() === 'en' ? 'Tip: Try AI Search with natural language, e.g. "industrial park in Soc Son over 500 billion"' : 'Gợi ý: Thử "Tìm bằng AI" bằng câu tự nhiên, VD: "khu công nghiệp ở Sóc Sơn trên 500 tỷ"' }}
+                    </div>
+                </div>
+
+                <!-- KẾT QUẢ TÌM KIẾM AI (v2 section 3.10) -->
+                <div id="ai-search-section" class="mt-4" style="display:none;">
+                    <div class="card border-primary-subtle shadow-sm">
+                        <div class="card-header bg-primary bg-opacity-10 d-flex justify-content-between align-items-center py-2 px-3">
+                            <span class="fw-bold text-primary"><i class="fas fa-robot me-1"></i>{{ app()->getLocale() === 'en' ? 'AI Natural-Language Search Results' : 'Kết quả tìm kiếm thông minh bằng AI' }}</span>
+                            <button type="button" class="btn-close btn-sm" aria-label="Close" onclick="document.getElementById('ai-search-section').style.display='none'"></button>
+                        </div>
+                        <div class="card-body">
+                            <div id="ai-search-loading" style="display:none;" class="text-center py-3 text-secondary">
+                                <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                                <span>{{ app()->getLocale() === 'en' ? 'AI is understanding your query...' : 'AI đang phân tích điều kiện tìm kiếm...' }}</span>
+                            </div>
+                            <div id="ai-search-error" style="display:none;" class="alert alert-warning mb-0"></div>
+                            <div id="ai-search-content" style="display:none;">
+                                <div id="ai-search-filters" class="d-flex flex-wrap gap-2 mb-3"></div>
+                                <div id="ai-search-notice" class="alert alert-info py-2 px-3 small" style="display:none;"></div>
+                                <div id="ai-search-results" class="row g-3"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 @if(empty($groupedResults) || collect($groupedResults)->isEmpty())
@@ -76,6 +104,147 @@
     </style>
 
 <script>
+    const AI_SEARCH_LOCALE = @json(app()->getLocale() === 'en' ? 'en' : 'vi');
+
+    function escapeAiSearchHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    async function runAiSmartSearch() {
+        const input = document.getElementById('search-keyword-input');
+        const q = (input ? input.value : '').trim();
+        if (!q) {
+            if (input) input.focus();
+            return;
+        }
+        const section = document.getElementById('ai-search-section');
+        const loading = document.getElementById('ai-search-loading');
+        const errBox = document.getElementById('ai-search-error');
+        const content = document.getElementById('ai-search-content');
+        const filtersEl = document.getElementById('ai-search-filters');
+        const noticeEl = document.getElementById('ai-search-notice');
+        const resultsEl = document.getElementById('ai-search-results');
+
+        section.style.display = 'block';
+        loading.style.display = 'block';
+        errBox.style.display = 'none';
+        content.style.display = 'none';
+
+        try {
+            const resp = await fetch('/chat/ai-search', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                body: JSON.stringify({
+                    query: q.slice(0, 300),
+                    language: AI_SEARCH_LOCALE,
+                    limit: 20
+                })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                throw new Error(data.detail || data.message || 'Không thể tìm kiếm bằng AI.');
+            }
+
+            // Render filter chips
+            filtersEl.innerHTML = '';
+            const f = data.filters || {};
+            const addChip = (icon, label) => {
+                filtersEl.insertAdjacentHTML('beforeend', `<span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary-subtle px-3 py-2"><i class="${icon} me-1"></i>${escapeAiSearchHtml(label)}</span>`);
+            };
+            if (f.industry && f.industry.text) addChip('fas fa-industry', f.industry.text);
+            if (f.project_type && f.project_type.text) addChip('fas fa-building', f.project_type.text);
+            if (f.area && f.area.text) addChip('fas fa-map-marker-alt', f.area.text);
+            if (f.capital_billion_vnd) {
+                const cap = f.capital_billion_vnd;
+                const capTxt = (cap.min ? `Từ ${cap.min} tỷ` : '') + (cap.max ? ` đến ${cap.max} tỷ` : '');
+                if (capTxt.trim()) addChip('fas fa-coins', `Vốn: ${capTxt.trim()}`);
+            }
+            if (f.area_ha) {
+                const ar = f.area_ha;
+                const arTxt = (ar.min ? `Từ ${ar.min} ha` : '') + (ar.max ? ` đến ${ar.max} ha` : '');
+                if (arTxt.trim()) addChip('fas fa-ruler-combined', `Diện tích: ${arTxt.trim()}`);
+            }
+            if (f.keyword) addChip('fas fa-search', `Từ khóa: ${f.keyword}`);
+            if (Array.isArray(data.unrecognized) && data.unrecognized.length) {
+                filtersEl.insertAdjacentHTML('beforeend', `<span class="badge rounded-pill bg-warning bg-opacity-25 text-dark px-3 py-2">Chưa đối chiếu: ${escapeAiSearchHtml(data.unrecognized.join(', '))}</span>`);
+            }
+
+            if (data.full_match_count === 0 && (data.results || []).length > 0) {
+                noticeEl.textContent = AI_SEARCH_LOCALE === 'en'
+                    ? 'No project matched all conditions; showing closest projects below.'
+                    : 'Không có dự án khớp đủ điều kiện, dưới đây là các dự án gần nhất.';
+                noticeEl.style.display = 'block';
+            } else {
+                noticeEl.style.display = 'none';
+            }
+
+            resultsEl.innerHTML = '';
+            const items = data.results || [];
+            if (!items.length) {
+                resultsEl.innerHTML = `<div class="col-12 text-center text-muted py-3">${AI_SEARCH_LOCALE === 'en' ? 'No matching projects found.' : 'Không tìm thấy dự án phù hợp.'}</div>`;
+            } else {
+                items.forEach(item => {
+                    const m = item.match || {};
+                    const matchBadge = (m.total > 0)
+                        ? `<span class="badge ${m.matched === m.total ? 'bg-success' : 'bg-secondary'}">Khớp ${m.matched}/${m.total} điều kiện</span>`
+                        : '';
+                    const condHtml = (m.conditions || []).map(c => {
+                        const cls = c.matched ? 'text-success' : 'text-muted';
+                        const ic = c.matched ? 'fa-check-circle' : 'fa-minus-circle';
+                        const note = c.note ? ` (${c.note})` : '';
+                        return `<div class="small ${cls}"><i class="fas ${ic} me-1"></i>${escapeAiSearchHtml(c.label + note)}</div>`;
+                    }).join('');
+                    const imgHtml = (item.image && item.image.url)
+                        ? `<div class="position-relative" style="height:150px;overflow:hidden;background:#f1f5f9;">
+                               <img src="${escapeAiSearchHtml(item.image.url)}" alt="${escapeAiSearchHtml(item.name)}" class="w-100 h-100" style="object-fit:cover;" loading="lazy">
+                               ${item.image.illustrative ? '<span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2" style="font-size:10px;">Ảnh minh họa</span>' : ''}
+                           </div>`
+                        : '';
+                    const areaStr = item.area != null ? `${item.area} ${item.area_unit || 'ha'}` : null;
+                    const capStr = item.capital_billion_vnd != null ? `${Number(item.capital_billion_vnd).toLocaleString('vi-VN')} tỷ đồng` : null;
+
+                    resultsEl.insertAdjacentHTML('beforeend', `
+                        <div class="col-md-6 col-lg-4">
+                            <div class="card h-100 shadow-sm border">
+                                ${imgHtml}
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <h6 class="fw-bold mb-0"><a href="${escapeAiSearchHtml(item.url || '#')}" target="_blank" rel="noopener" class="text-dark text-decoration-none">${escapeAiSearchHtml(item.name)}</a></h6>
+                                        ${matchBadge}
+                                    </div>
+                                    <div class="small text-secondary mb-2">
+                                        ${areaStr ? `<span class="me-2"><i class="fas fa-ruler-combined me-1"></i>${escapeAiSearchHtml(areaStr)}</span>` : ''}
+                                        ${capStr ? `<span><i class="fas fa-coins me-1"></i>${escapeAiSearchHtml(capStr)}</span>` : ''}
+                                    </div>
+                                    <div class="mb-3">${condHtml}</div>
+                                    <div class="mt-auto d-flex flex-wrap gap-2">
+                                        ${item.url ? `<a href="${escapeAiSearchHtml(item.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-primary text-white">Xem chi tiết</a>` : ''}
+                                        ${item.vrtour_url ? `<a href="${escapeAiSearchHtml(item.vrtour_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">VR 360°</a>` : ''}
+                                        ${(item.lat && item.lng) ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(item.lat)},${encodeURIComponent(item.lng)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Bản đồ</a>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                });
+            }
+
+            content.style.display = 'block';
+        } catch (err) {
+            errBox.textContent = err.message || 'Lỗi kết nối tìm kiếm AI.';
+            errBox.style.display = 'block';
+        } finally {
+            loading.style.display = 'none';
+        }
+    }
+
     $(document).ready(function () {
         const keyword = @json($key ?? '');
 

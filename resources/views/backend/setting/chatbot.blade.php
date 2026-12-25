@@ -331,6 +331,23 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        <div class="row">
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label class="text-sm font-weight-bold text-muted">Trạng thái đăng</label>
+                                                    <select class="form-control" id="knowledge-doc-status">
+                                                        <option value="published">Đăng ngay (người dùng thật)</option>
+                                                        <option value="draft">Lưu nháp (chỉ sandbox thử)</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label class="text-sm font-weight-bold text-muted">Ngày hết hiệu lực (tùy chọn)</label>
+                                                    <input type="date" class="form-control" id="knowledge-expires-at">
+                                                </div>
+                                            </div>
+                                        </div>
                                         <div class="form-group mb-3">
                                             <label class="text-sm font-weight-bold text-muted">Hoặc paste text trực tiếp</label>
                                             <textarea class="form-control" id="knowledge-text" rows="5" placeholder="Nội dung tài liệu nội bộ..."></textarea>
@@ -348,8 +365,83 @@
                                             <div id="knowledge-jobs-container" class="text-center py-5"><div class="spinner-grow text-primary"></div></div>
                                         </div>
                                         <div class="tab-pane fade" id="knowledge-docs-pane">
+                                            <div class="bg-light p-3 rounded border mb-3 d-flex flex-wrap align-items-center" style="gap: 8px;">
+                                                <input type="text" class="form-control form-control-sm" id="knowledge-filter-q" placeholder="Tìm tiêu đề, tên file, phạm vi, nội dung..." style="width: 240px;">
+                                                <select class="form-control form-control-sm" id="knowledge-filter-state" style="width: 170px;">
+                                                    <option value="">-- Tất cả trạng thái --</option>
+                                                    <option value="active">Đang dùng (Active)</option>
+                                                    <option value="draft">Bản nháp (Draft)</option>
+                                                    <option value="expiring">Sắp hết hạn (≤30 ngày)</option>
+                                                    <option value="expired">Đã hết hiệu lực</option>
+                                                </select>
+                                                <select class="form-control form-control-sm" id="knowledge-filter-doctype" style="width: 170px;">
+                                                    <option value="">-- Tất cả loại văn bản --</option>
+                                                </select>
+                                                <button type="button" class="btn btn-sm btn-primary" id="btn-knowledge-filter-apply"><i class="fas fa-search mr-1"></i>Lọc</button>
+                                                <a href="/backend/chatbot-admin/knowledge/export" target="_blank" class="btn btn-sm btn-success ml-auto" id="btn-knowledge-export-excel">
+                                                    <i class="fas fa-file-excel mr-1"></i>Xuất Excel
+                                                </a>
+                                            </div>
                                             <div id="knowledge-docs-container" class="text-center py-5"><div class="spinner-grow text-primary"></div></div>
                                         </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Modal chỉnh sửa tài liệu nội bộ (Mục 4.3 PATCH /knowledge/{doc_id}) -->
+                        <div class="modal fade" id="knowledgeEditModal" tabindex="-1" role="dialog" aria-hidden="true">
+                            <div class="modal-dialog modal-lg" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title font-weight-bold"><i class="fas fa-edit mr-1 text-primary"></i>Chỉnh sửa thông tin tài liệu AI</h5>
+                                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <input type="hidden" id="kd-edit-id">
+                                        <div class="form-group">
+                                            <label class="font-weight-bold small">Tiêu đề <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" id="kd-edit-title">
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6 form-group">
+                                                <label class="font-weight-bold small">Loại văn bản (≤100 ký tự)</label>
+                                                <input type="text" class="form-control" id="kd-edit-doctype" maxlength="100" placeholder="VD: Quyết định, Thông tư...">
+                                            </div>
+                                            <div class="col-md-6 form-group">
+                                                <label class="font-weight-bold small">Trạng thái</label>
+                                                <select class="form-control" id="kd-edit-status">
+                                                    <option value="published">Đã đăng (Published)</option>
+                                                    <option value="draft">Bản nháp (Draft - chỉ sandbox)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="font-weight-bold small">Phạm vi áp dụng (≤500 ký tự)</label>
+                                            <input type="text" class="form-control" id="kd-edit-scope" maxlength="500" placeholder="VD: Toàn TP. Hà Nội / KCN Hòa Lạc...">
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6 form-group">
+                                                <label class="font-weight-bold small">Ngày hiệu lực</label>
+                                                <input type="date" class="form-control" id="kd-edit-effective">
+                                                <div class="form-check mt-1">
+                                                    <input type="checkbox" class="form-check-input" id="kd-edit-clear-effective">
+                                                    <label class="form-check-label small text-muted" for="kd-edit-clear-effective">Xóa ngày hiệu lực</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6 form-group">
+                                                <label class="font-weight-bold small">Ngày hết hiệu lực</label>
+                                                <input type="date" class="form-control" id="kd-edit-expires">
+                                                <div class="form-check mt-1">
+                                                    <input type="checkbox" class="form-check-input" id="kd-edit-clear-expires">
+                                                    <label class="form-check-label small text-muted" for="kd-edit-clear-expires">Bỏ hạn hiệu lực</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Đóng</button>
+                                        <button type="button" class="btn btn-primary btn-sm" id="btn-save-knowledge-edit"><i class="fas fa-save mr-1"></i>Lưu thay đổi</button>
                                     </div>
                                 </div>
                             </div>
@@ -477,6 +569,29 @@
                                                 <option value="">Tất cả</option>
                                                 <option value="1">Có</option>
                                                 <option value="0">Không</option>
+                                            </select>
+                                        </div>
+                                        <div class="filter-item d-flex align-items-center mr-3">
+                                            <label class="mb-0 mr-2 text-sm font-weight-bold text-muted">Từ khóa:</label>
+                                            <input type="text" class="form-control form-control-sm rounded-md px-2" id="filter-q" placeholder="Tìm câu hỏi/trả lời..." style="width: 170px;">
+                                        </div>
+                                        <div class="filter-item d-flex align-items-center mr-3">
+                                            <label class="mb-0 mr-2 text-sm font-weight-bold text-muted">Loại ĐG:</label>
+                                            <select class="form-control form-control-sm rounded-md px-2" id="filter-feedback-type" style="width: 120px;">
+                                                <option value="">Tất cả</option>
+                                                <option value="helpful">Hữu ích</option>
+                                                <option value="not_helpful">Không hữu ích</option>
+                                                <option value="incorrect">Chưa đúng</option>
+                                                <option value="other">Khác</option>
+                                            </select>
+                                        </div>
+                                        <div class="filter-item d-flex align-items-center mr-3">
+                                            <label class="mb-0 mr-2 text-sm font-weight-bold text-muted">Sao tối đa:</label>
+                                            <select class="form-control form-control-sm rounded-md px-2" id="filter-rating-max" style="width: 80px;">
+                                                <option value="">Tất cả</option>
+                                                <option value="2">≤ 2★</option>
+                                                <option value="3">≤ 3★</option>
+                                                <option value="5">≤ 5★</option>
                                             </select>
                                         </div>
                                         <div class="filter-item d-flex align-items-center mr-3">

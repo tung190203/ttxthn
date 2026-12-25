@@ -215,6 +215,14 @@ Route::localized(function () {
             Route::get('/chatbot/knowledge', [SettingController::class, 'chatbotKnowledge'])->name('backend_chatbot_knowledge');
             Route::get('/chatbot/usage', [SettingController::class, 'chatbotUsage'])->name('backend_chatbot_usage');
             Route::get('/chatbot/webhooks', [AIChatMonitorController::class, 'webhookHistory'])->name('backend_chatbot_webhooks');
+            Route::get('/chatbot/page-scenarios', [SettingController::class, 'chatbotPageScenarios'])->name('backend_chatbot_page_scenarios');
+            Route::get('/chatbot/quality', [SettingController::class, 'chatbotQuality'])->name('backend_chatbot_quality');
+            Route::get('/chatbot/weekly-reports', [SettingController::class, 'chatbotWeeklyReports'])->name('backend_chatbot_weekly_reports');
+            Route::get('/chatbot/citations', [SettingController::class, 'chatbotCitations'])->name('backend_chatbot_citations');
+            Route::get('/chatbot/model-cycle', [SettingController::class, 'chatbotModelCycle'])->name('backend_chatbot_model_cycle');
+            Route::get('/chatbot/procedures', [SettingController::class, 'chatbotProcedures'])->name('backend_chatbot_procedures');
+            Route::get('/chatbot/config-history', [SettingController::class, 'chatbotConfigHistory'])->name('backend_chatbot_config_history');
+            Route::get('/chatbot/alert-emails', [SettingController::class, 'chatbotAlertEmails'])->name('backend_chatbot_alert_emails');
             Route::post('/save', [SettingController::class, 'save'])->name('backend_setting_save');
         });
 
@@ -232,7 +240,9 @@ Route::localized(function () {
             Route::get('/knowledge/jobs', [ChatbotAdminController::class, 'getKnowledgeJobs']);
             Route::get('/knowledge/jobs/{jobId}', [ChatbotAdminController::class, 'getKnowledgeJob']);
             Route::get('/knowledge', [ChatbotAdminController::class, 'getKnowledgeDocs']);
+            Route::get('/knowledge/export', [ChatbotAdminController::class, 'exportKnowledgeDocs']);
             Route::get('/knowledge/{docId}', [ChatbotAdminController::class, 'getKnowledgeDoc']);
+            Route::patch('/knowledge/{docId}', [ChatbotAdminController::class, 'updateKnowledgeDoc']);
             Route::delete('/knowledge/{docId}', [ChatbotAdminController::class, 'deleteKnowledgeDoc']);
             Route::get('/usage', [ChatbotAdminController::class, 'getUsage']);
             Route::get('/usage/summary', [ChatbotAdminController::class, 'getUsageSummary']);
@@ -250,11 +260,62 @@ Route::localized(function () {
             Route::get('/blacklist/log', [ChatbotAdminController::class, 'getBlacklistLog']);
 
             Route::get('/sessions', [ChatbotAdminController::class, 'getSessions']);
+            Route::get('/sessions/stats', [ChatbotAdminController::class, 'getSessionStats']);
             Route::get('/sessions/export', [ChatbotAdminController::class, 'exportSessions']);
             Route::get('/sessions/{sessionId}/export', [ChatbotAdminController::class, 'exportSingleSession']);
             Route::get('/sessions/{sessionId}', [ChatbotAdminController::class, 'getSessionDetail']);
 
             Route::get('/feedback', [ChatbotAdminController::class, 'getFeedbackList']);
+
+            // Phase 2 Admin Proxy APIs (4.6 - 4.18)
+            Route::get('/stats/citations', [ChatbotAdminController::class, 'getCitationsStats']);
+
+            Route::get('/alert-emails', [ChatbotAdminController::class, 'getAlertEmails']);
+            Route::put('/alert-emails', [ChatbotAdminController::class, 'updateAlertEmails']);
+            Route::post('/alert-emails/test', [ChatbotAdminController::class, 'testAlertEmails']);
+
+            Route::get('/page-scenarios', [ChatbotAdminController::class, 'getPageScenarios']);
+            Route::put('/page-scenarios/{page}/{language}', [ChatbotAdminController::class, 'updatePageScenario']);
+            Route::post('/page-scenarios/{page}/{language}/reset', [ChatbotAdminController::class, 'resetPageScenario']);
+
+            Route::get('/config-history', [ChatbotAdminController::class, 'getConfigHistory']);
+            Route::post('/config-history/{id}/restore', [ChatbotAdminController::class, 'restoreConfigHistory']);
+
+            Route::get('/quality/report', [ChatbotAdminController::class, 'getQualityReport']);
+            Route::get('/quality/review', [ChatbotAdminController::class, 'getQualityReview']);
+            Route::get('/quality/improvements', [ChatbotAdminController::class, 'getQualityImprovements']);
+            Route::post('/quality/improvements', [ChatbotAdminController::class, 'createQualityImprovement']);
+            Route::patch('/quality/improvements/{id}', [ChatbotAdminController::class, 'updateQualityImprovement']);
+            Route::delete('/quality/improvements/{id}', [ChatbotAdminController::class, 'deleteQualityImprovement']);
+
+            Route::get('/reports/weekly/settings', [ChatbotAdminController::class, 'getWeeklyReportSettings']);
+            Route::put('/reports/weekly/settings', [ChatbotAdminController::class, 'updateWeeklyReportSettings']);
+            Route::get('/reports/weekly', [ChatbotAdminController::class, 'previewWeeklyReport']);
+            Route::post('/reports/weekly/send', [ChatbotAdminController::class, 'sendWeeklyReportNow']);
+
+            Route::get('/rollout', [ChatbotAdminController::class, 'getModelRollout']);
+            Route::put('/rollout', [ChatbotAdminController::class, 'updateModelRollout']);
+            Route::post('/rollout/rollback', [ChatbotAdminController::class, 'rollbackModelRollout']);
+            Route::post('/rollout/approvals', [ChatbotAdminController::class, 'createRolloutApproval']);
+            Route::get('/rollout/approvals', [ChatbotAdminController::class, 'getRolloutApprovals']);
+            Route::post('/rollout/approvals/{id}/decision', [ChatbotAdminController::class, 'decideRolloutApproval']);
+            Route::get('/rollout/compare', [ChatbotAdminController::class, 'compareModelRollout']);
+
+            Route::get('/config-drafts', [ChatbotAdminController::class, 'getConfigDrafts']);
+            Route::put('/config-drafts', [ChatbotAdminController::class, 'saveConfigDraft']);
+            Route::post('/config-drafts/apply', [ChatbotAdminController::class, 'applyConfigDrafts']);
+            Route::delete('/config-drafts', [ChatbotAdminController::class, 'deleteConfigDraft']);
+
+            Route::post('/evals/runs', [ChatbotAdminController::class, 'startEvalRun']);
+            Route::get('/evals/runs', [ChatbotAdminController::class, 'getEvalRuns']);
+            Route::get('/evals/runs/{id}', [ChatbotAdminController::class, 'getEvalRunDetail']);
+            Route::get('/evals/compare', [ChatbotAdminController::class, 'compareEvalRuns']);
+            Route::get('/evals/settings', [ChatbotAdminController::class, 'getEvalSettings']);
+            Route::put('/evals/settings', [ChatbotAdminController::class, 'updateEvalSettings']);
+
+            Route::get('/procedures/status', [ChatbotAdminController::class, 'getProceduresStatus']);
+            Route::get('/procedures/export', [ChatbotAdminController::class, 'exportProceduresExcel']);
+            Route::post('/procedures/import', [ChatbotAdminController::class, 'importProceduresExcel']);
         });
 
         Route::prefix('user')->group(function () {

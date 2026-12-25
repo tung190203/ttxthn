@@ -125,6 +125,11 @@ Route::localized(function () {
     })->name('map_user_guide');
     Route::group(['prefix' => 'chat'], function () {
         Route::post('/', [AIChatController::class, 'chat']);
+        Route::get('/page-scenario', [AIChatController::class, 'pageScenario'])->name('chat.page_scenario');
+        Route::get('/projects/{projectId}/ask-ai', [AIChatController::class, 'projectAskAi'])->whereNumber('projectId')->name('chat.project_ask_ai');
+        Route::get('/projects/{projectId}/scenes', [AIChatController::class, 'projectScenes'])->whereNumber('projectId')->name('chat.project_scenes');
+        Route::post('/compare-review', [AIChatController::class, 'compareReview'])->name('chat.compare_review');
+        Route::post('/ai-search', [AIChatController::class, 'aiSearch'])->name('chat.ai_search');
         Route::get('/session/{sessionId}', [AIChatController::class, 'sessionHistory']);
         Route::delete('/session/{sessionId}', [AIChatController::class, 'deleteSession']);
         Route::post('/feedback', [AIChatController::class, 'submitFeedback']);

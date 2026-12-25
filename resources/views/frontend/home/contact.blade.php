@@ -118,6 +118,29 @@ document.addEventListener('DOMContentLoaded', function () {
     const messageErrEl = document.getElementById('contactMessageClientError');
     if (!form || !submitBtn) return;
 
+    // Prefill from AI Chatbot contact_form action (v2 section 3.9)
+    try {
+        const rawPrefill = sessionStorage.getItem('ttxt_ai_contact_prefill');
+        if (rawPrefill) {
+            const prefill = JSON.parse(rawPrefill);
+            sessionStorage.removeItem('ttxt_ai_contact_prefill');
+            const nameEl = document.getElementById('name');
+            const emailEl = document.getElementById('email');
+            const phoneEl = document.getElementById('phone');
+            const indEl = document.getElementById('project_industry_id');
+            if (prefill.name && nameEl && !nameEl.value) nameEl.value = prefill.name;
+            if (prefill.email && emailEl && !emailEl.value) emailEl.value = prefill.email;
+            if (prefill.phone && phoneEl && !phoneEl.value) phoneEl.value = prefill.phone;
+            if (prefill.project_industry_id && indEl) indEl.value = String(prefill.project_industry_id);
+            if (prefill.message && messageEl && !messageEl.value) messageEl.value = prefill.message;
+
+            const notice = document.createElement('div');
+            notice.className = 'alert alert-info py-2 px-3 mb-3 small';
+            notice.innerHTML = '<i class="fas fa-robot me-1"></i> Thông tin nhu cầu đã được điền sẵn từ Trợ lý AI. Vui lòng kiểm tra, bổ sung và bấm gửi.';
+            form.parentNode.insertBefore(notice, form);
+        }
+    } catch (e) {}
+
     const originalBtnHtml = submitBtn.innerHTML;
     let isSubmitting = false;
 
