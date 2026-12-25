@@ -63,15 +63,19 @@ class AIChatController extends Controller
                 if (function_exists('set_time_limit')) {
                     @set_time_limit(180);
                 }
-                while (ob_get_level() > 0) {
-                    @ob_end_flush();
+                @ini_set('zlib.output_compression', '0');
+                @ini_set('output_buffering', '0');
+                @ini_set('implicit_flush', '1');
+                if (function_exists('apache_setenv')) {
+                    @apache_setenv('no-gzip', '1');
                 }
+                while (ob_get_level() > 0) {
+                    @ob_end_clean();
+                }
+                ob_implicit_flush(true);
 
                 $result = $this->aiChatService->streamChat($payload, function (string $chunk) {
                     echo $chunk;
-                    if (ob_get_level() > 0) {
-                        @ob_flush();
-                    }
                     flush();
                 });
 
@@ -110,9 +114,10 @@ class AIChatController extends Controller
                 }
             }, 200, [
                 'Content-Type' => 'text/event-stream; charset=utf-8',
-                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                'Cache-Control' => 'no-cache, no-store, no-transform, must-revalidate',
                 'Connection' => 'keep-alive',
                 'X-Accel-Buffering' => 'no',
+                'Content-Encoding' => 'none',
             ]);
         }
 

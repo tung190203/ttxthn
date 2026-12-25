@@ -42,6 +42,21 @@ class AiChatService
         return null;
     }
 
+    protected function clientIpHeader(): ?string
+    {
+        try {
+            // Lấy trực tiếp từ kết nối server (REMOTE_ADDR), không tin header trình duyệt gửi lên
+            $ip = request()->server('REMOTE_ADDR');
+            if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        } catch (\Throwable $e) {
+            // ignore outside HTTP context (CLI/queue)
+        }
+
+        return null;
+    }
+
     protected function defaultHeaders(bool $json = true): array
     {
         $headers = [
@@ -50,6 +65,10 @@ class AiChatService
         ];
         if ($json) {
             $headers['Content-Type'] = 'application/json';
+        }
+        $clientIp = $this->clientIpHeader();
+        if ($clientIp !== null) {
+            $headers['X-Client-IP'] = $clientIp;
         }
         $adminUser = $this->adminUserHeader();
         if ($adminUser !== null) {
@@ -187,17 +206,25 @@ class AiChatService
         $contentType = '';
         $errorBody = '';
 
+        $curlHeaders = [
+            'X-API-Key: ' . (string) $this->apiKey,
+            'Content-Type: application/json',
+            'Accept: text/event-stream',
+        ];
+        $clientIp = $this->clientIpHeader();
+        if ($clientIp !== null) {
+            $curlHeaders[] = 'X-Client-IP: ' . $clientIp;
+        }
+
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $jsonBody,
-            CURLOPT_HTTPHEADER => [
-                'X-API-Key: ' . (string) $this->apiKey,
-                'Content-Type: application/json',
-                'Accept: text/event-stream',
-            ],
+            CURLOPT_HTTPHEADER => $curlHeaders,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 120,
             CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_BUFFERSIZE => 128,
+            CURLOPT_TCP_NODELAY => true,
             CURLOPT_HEADERFUNCTION => function ($ch, $header) use (&$httpCode, &$contentType) {
                 if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $header, $m)) {
                     $httpCode = (int) $m[1];
