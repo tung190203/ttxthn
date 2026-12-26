@@ -153,7 +153,7 @@ if (!function_exists('formatLegalStatusSummary')) {
                             <button class="btn btn-sm text-muted float-end" title="Ẩn tiêu chí này" onclick="hideCriteria(this)"><i class="fal fa-eye-slash"></i></button></td>
                             @foreach($projects as $p)
                             <td class="p-3 price-cell cursor-pointer" data-val="{{ $p->price ?? 0 }}" onclick="showCriteriaDetail('{{ __('app.criteria_4') }}', '{{ rawurlencode($p->name) }}', '{{ rawurlencode(formatCriteriaDetail($p->estimated_cost)) }}', '')">
-        {{ $p->price ? formatDecimalByLocale($p->price, null, 0) . ' ' . __('app.billion_vnd') : __('app.updating') }} <i class="fal fa-info-circle text-muted ms-1"></i>
+        {{ $p->price ? formatPriceByLocale($p->price) . ' ' . __('app.billion_vnd') : __('app.updating') }} <i class="fal fa-info-circle text-muted ms-1"></i>
     </td>
                             @endforeach
                         </tr>

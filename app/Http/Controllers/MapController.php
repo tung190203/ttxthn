@@ -255,7 +255,7 @@ class MapController extends Controller
                 $descHtml .= "<p style='margin:4px 0;'><b>Hình thức:</b> " . htmlspecialchars($item['type_name']) . "</p>";
             }
             if (!empty($item['price'])) {
-                $descHtml .= "<p style='margin:4px 0;'><b>Quy mô vốn:</b> " . number_format($item['price'], 0, ',', '.') . " tỷ VNĐ</p>";
+                $descHtml .= "<p style='margin:4px 0;'><b>Quy mô vốn:</b> " . formatPriceByLocale($item['price'], 'vi') . " tỷ VNĐ</p>";
             }
             if (!empty($item['area'])) {
                 $descHtml .= "<p style='margin:4px 0;'><b>Diện tích:</b> " . htmlspecialchars($item['area']) . " " . htmlspecialchars($item['unit'] ?? 'ha') . "</p>";
@@ -403,7 +403,7 @@ class MapController extends Controller
                 $descHtml .= "<p style='margin:4px 0;'><b>Hình thức:</b> " . htmlspecialchars($item['type_name']) . "</p>";
             }
             if (!empty($item['price'])) {
-                $descHtml .= "<p style='margin:4px 0;'><b>Quy mô vốn:</b> " . number_format($item['price'], 0, ',', '.') . " tỷ VNĐ</p>";
+                $descHtml .= "<p style='margin:4px 0;'><b>Quy mô vốn:</b> " . formatPriceByLocale($item['price'], 'vi') . " tỷ VNĐ</p>";
             }
             if (!empty($item['area'])) {
                 $descHtml .= "<p style='margin:4px 0;'><b>Diện tích:</b> " . htmlspecialchars($item['area']) . " " . htmlspecialchars($item['unit'] ?? 'ha') . "</p>";

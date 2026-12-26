@@ -157,10 +157,7 @@
                                                     @endphp
                                                     <span>{{ $formattedArea }}</span>
                                                 </li>
-                                                 @php
-                                                    $locale = app()->getLocale();
-                                                    $thousandSeparator = $locale !== 'en' ? '.' : ',';
-                                                    $decimalSeparator = $locale !== 'en' ? ',' : '.';
+                                                @php
                                                     $hasPrice = $item->price !== null && $item->price !== '';
                                                 @endphp
 
@@ -168,7 +165,7 @@
                                                     <img class="me-2" src="{{ asset('/images/icon-save-money.svg') }}" alt=""/>
                                                     <span>
                                                         @if($hasPrice)
-                                                            {{ number_format($item->price, 0, $decimalSeparator, $thousandSeparator) }}
+                                                            {{ formatPriceByLocale($item->price) }}
                                                             {{ __('app.billion_vnd') }}
                                                         @else
                                                             {{ __('app.updating') }}

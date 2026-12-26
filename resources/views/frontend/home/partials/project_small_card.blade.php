@@ -10,7 +10,7 @@
         <div class="project-small-card__stats">
             @php
                 $hasPrice = isset($item['price']) && $item['price'] !== '';
-                $priceFormatted = $hasPrice ? ($locale !== 'en' ? number_format($item['price'], 0, ',', '.') : number_format($item['price'], 0, '.', ',')) . ' ' . __('app.billion_vnd') : __('app.updating');
+                $priceFormatted = $hasPrice ? formatPriceByLocale($item['price'], $locale) . ' ' . __('app.billion_vnd') : __('app.updating');
                 
                 $hasArea = isset($item['area']) && $item['area'] !== '';
                 $areaFormatted = $hasArea ? formatDecimalByLocale($item['area']) . ' ' . ($item['unit'] ?? '') : __('app.updating');

@@ -79,7 +79,7 @@
                 @foreach($projects as $project)
                 <td>
                     @if($project->investment_capital)
-                        {{ formatDecimalByLocale($project->investment_capital, null, 0) }} {{ __('app.billion_vnd') }}
+                        {{ formatPriceByLocale($project->investment_capital) }} {{ __('app.billion_vnd') }}
                     @else
                         Thỏa thuận
                     @endif
