@@ -125,7 +125,7 @@
         ];
     @endphp
 
-    <script src="{{ asset('backend/js/marzipano.js') }}"></script>
+    <script src="{{ asset('backend1/js/marzipano.js') }}"></script>
     <script>
         (function() {
             const urls = @json($urls);
