@@ -184,6 +184,7 @@
                                     <thead>
                                         <tr style="white-space: nowrap;">
                                             <th rowspan="2">Dự án</th>
+                                            <th colspan="2">Kéo thả VRTour</th>
                                             <th colspan="2">Skin popup</th>
                                             <th colspan="2">Nội dung</th>
                                             <th colspan="2">Lô đất</th>
@@ -196,55 +197,138 @@
                                             <th>Đã duyệt</th>
                                             <th>Chờ duyệt</th>
                                             <th>Đã duyệt</th>
+                                            <th>Chờ duyệt</th>
+                                            <th>Đã duyệt</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($projects as $project)
+                                        @forelse ($projects as $project)
                                             @php
                                                 $sched = $activeScheduleByProject[$project->id] ?? null;
                                             @endphp
                                             <tr>
                                                 <td class="text-left pl-3">
-                                                    <div class="font-weight-bold">{{ $project->name }}</div>
+                                                    <div class="font-weight-bold">
+                                                        {{ $project->name }}
+                                                    </div>
                                                     @if($sched)
                                                         <div class="small mt-1">
                                                             <span class="badge {{ $sched->status === 'postponed' ? 'badge-warning' : 'badge-info' }}">
                                                                 <i class="far fa-clock mr-1"></i>
-                                                                {{ $sched->status === 'postponed' ? 'Đang trì hoãn' : 'Lịch xuất bản: ' . optional($sched->scheduled_at)->format('H:i d/m/Y') }}
+                                                                {{ $sched->status === 'postponed'
+                                                                    ? 'Đang trì hoãn'
+                                                                    : 'Lịch xuất bản: ' . optional($sched->scheduled_at)->format('H:i d/m/Y') }}
                                                             </span>
                                                         </div>
                                                     @endif
                                                 </td>
-                                                <td><span class="badge badge-danger">{{ $project->skinApproval_pending_count }}</span></td>
-                                                <td><span class="badge badge-success">{{ $project->skinApproval_approved_count }}</span></td>
-                                                <td><span class="badge badge-danger">{{ $project->content_pending_count }}</span></td>
-                                                <td><span class="badge badge-success">{{ $project->content_approved_count }}</span></td>
-                                                <td><span class="badge badge-danger">{{ $project->hotspot_pending_count }}</span></td>
-                                                <td><span class="badge badge-success">{{ $project->hotspot_approved_count }}</span></td>
-                                                <td style="white-space: nowrap;">
+                                                <td>
+                                                    <span class="badge badge-danger">
+                                                        {{ $project->hotspotPosition_pending_count ?? 0 }}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge badge-success">
+                                                        {{ $project->hotspotPosition_approved_count ?? 0 }}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <span class="badge badge-danger">
+                                                        {{ $project->skinApproval_pending_count ?? 0 }}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge badge-success">
+                                                        {{ $project->skinApproval_approved_count ?? 0 }}
+                                                    </span>
+                                                </td>
+
+                                                {{-- Nội dung --}}
+                                                <td>
+                                                    <span class="badge badge-danger">
+                                                        {{ $project->content_pending_count ?? 0 }}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge badge-success">
+                                                        {{ $project->content_approved_count ?? 0 }}
+                                                    </span>
+                                                </td>
+
+                                                {{-- Lô đất --}}
+                                                <td>
+                                                    <span class="badge badge-danger">
+                                                        {{ $project->hotspot_pending_count ?? 0 }}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge badge-success">
+                                                        {{ $project->hotspot_approved_count ?? 0 }}
+                                                    </span>
+                                                </td>
+
+                                                {{-- Thao tác --}}
+                                                <td style="white-space: nowrap; min-width: 180px;">
+
                                                     <a target="_blank"
-                                                        href="{{ route('backend_vrtour_skin_index', ['vrtour' => $project->id, 'type' => \App\Models\SkinApproval::TYPE_ALL]) }}"
-                                                        class="btn btn-secondary btn-xs">Skin popup</a>
+                                                    href="{{ route('backend_vrtour_edit_hotspot_edit', $project->id) }}"
+                                                    class="btn btn-primary btn-xs">
+                                                        <i class="fas fa-arrows-alt"></i>
+                                                        Kéo thả VRTour
+                                                    </a>
+
                                                     <a target="_blank"
-                                                        href="{{ route('backend_vrtour_content_index', ['vrtour' => $project->id]) }}"
-                                                        class="btn btn-primary btn-xs">Nội dung</a>
+                                                    href="{{ route('backend_vrtour_skin_index', [
+                                                            'vrtour' => $project->id,
+                                                            'type' => \App\Models\SkinApproval::TYPE_ALL
+                                                    ]) }}"
+                                                    class="btn btn-secondary btn-xs">
+                                                        Skin popup
+                                                    </a>
+
                                                     <a target="_blank"
-                                                        href="{{ route('backend_vrtour_hotspot_index', ['vrtour' => $project->id, 'type' => 2]) }}"
-                                                        class="btn btn-info btn-xs">Lô đất</a>
-                                                    <button type="button" class="btn btn-outline-warning btn-xs js-check-resources"
-                                                        data-url="{{ route('backend_vrtour_approval_check_resources', $project->id) }}"
-                                                        data-project="{{ $project->name }}"
-                                                        title="Kiểm tra link/tài nguyên hỏng trước khi duyệt">
-                                                        <i class="fas fa-stethoscope"></i> Kiểm tra tài nguyên
+                                                    href="{{ route('backend_vrtour_content_index', [
+                                                            'vrtour' => $project->id
+                                                    ]) }}"
+                                                    class="btn btn-primary btn-xs">
+                                                        Nội dung
+                                                    </a>
+
+                                                    <a target="_blank"
+                                                    href="{{ route('backend_vrtour_hotspot_index', [
+                                                            'vrtour' => $project->id,
+                                                            'type' => 2
+                                                    ]) }}"
+                                                    class="btn btn-info btn-xs">
+                                                        Lô đất
+                                                    </a>
+
+                                                    <button type="button"
+                                                            class="btn btn-outline-warning btn-xs js-check-resources"
+                                                            data-url="{{ route('backend_vrtour_approval_check_resources', $project->id) }}"
+                                                            data-project="{{ $project->name }}"
+                                                            title="Kiểm tra link/tài nguyên hỏng trước khi duyệt">
+                                                        <i class="fas fa-stethoscope"></i>
+                                                        Kiểm tra tài nguyên
                                                     </button>
-                                                    <button type="button" class="btn btn-outline-success btn-xs js-open-schedule"
-                                                        data-action="{{ route('backend_vrtour_approval_schedule', $project->id) }}"
-                                                        data-project="{{ $project->name }}">
-                                                        <i class="far fa-calendar-plus"></i> Lên lịch
+
+                                                    <button type="button"
+                                                            class="btn btn-outline-success btn-xs js-open-schedule"
+                                                            data-action="{{ route('backend_vrtour_approval_schedule', $project->id) }}"
+                                                            data-project="{{ $project->name }}">
+                                                        <i class="far fa-calendar-plus"></i>
+                                                        Lên lịch
                                                     </button>
                                                 </td>
                                             </tr>
-                                        @endforeach
+                                        @empty
+                                            <tr>
+                                                <td colspan="10" class="text-center py-4 text-muted">
+                                                    Không có dự án nào.
+                                                </td>
+                                            </tr>
+                                        @endforelse
                                     </tbody>
                                 </table>
                             </div>

@@ -134,7 +134,7 @@ class AppServiceProvider extends ServiceProvider
                     $q->where('status', 'pending');
                 })->orWhereHas('skinApprovals', function ($q) {
                     $q->where('status', 'pending');
-                })->count();
+                })->orWhereHas('hotspotPositions', fn($q) => $q->where('status', 'pending'))->count();
 
                 $contactPendingCount = 0;
                 try {

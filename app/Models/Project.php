@@ -730,6 +730,33 @@ class Project extends Model
         file_put_contents($dir . '/hotspot.js', $data->toJson());
     }
 
+    /**
+ * Ghi lại vrtour/{vrtour_code}/hotspot-position.js
+ * theo vị trí hotspot đã được duyệt của Panorama.
+ */
+    public function syncHotspotPositionFile(string $panoramaId)
+    {
+        $dir = 'vrtour/' . $this->vrtour_code;
+        try {
+            $row = VrtourHotspotPosition::query()->where('vrtour_id', $this->getKey())->where('panorama_id', $panoramaId)->first();
+            // Chỉ lấy dữ liệu đã được duyệt.
+            $data = $row?->approved_data ?? [];
+            createFile($dir, 'hotspot-position.js');
+            file_put_contents(
+                $dir . '/hotspot-position.js',json_encode($data,JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            );
+            return $data;
+        } catch (\Throwable $e) {
+            Log::error('VRTour: ghi hotspot-position.js thất bại', [
+                'vrtour_id'  => $this->getKey(),
+                'panorama_id' => $panoramaId,
+                'dir'        => $dir,
+                'error'      => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
     public function getLegalAccessLevels(): array
     {
         if (empty($this->legal_access_levels)) {
@@ -808,5 +835,23 @@ class Project extends Model
         }
 
         return $value;
+    }
+
+    public function hotspotPositions()
+    {
+        return $this->hasMany(VrtourHotspotPosition::class, 'vrtour_id', 'id');
+    }
+
+    public function vrtourBaseUrl(): string
+    {
+        $link = trim((string) $this->link_vrtour); // đã đi qua accessor ở trên
+
+        if ($link === '' || preg_match('#^https?://#i', $link)) {
+            return rtrim($link, '/');
+        }
+
+        $host = config('cms.vrtour_base_url') ?: request()->getSchemeAndHttpHost();
+
+        return rtrim($host, '/') . '/' . trim($link, '/');
     }
 }

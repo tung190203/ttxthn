@@ -2,6 +2,7 @@
 
 return [
     'prefix_admin' => env('PREFIX_ADMIN', 'backend'),
+    'vrtour_base_url' => env('VRTOUR_BASE_URL'),
     'logo' => [
         'lg' => '<b>Pro</b>CMS',
         'mini' => '<b>CMS</b>',
@@ -110,6 +111,10 @@ return [
                         'distribution' => [
                             'title' => 'Phân phối QR & Embed',
                             'route' => 'backend_vrtour_distribution_index',
+                        ],
+                        'edit-hotspot' => [
+                            'title' => 'Kéo thả vrtour',
+                            'route' => 'backend_vrtour_edit_hotspot_index',
                         ],
                         'history' => [
                             'title' => 'Lịch sử phiên bản',

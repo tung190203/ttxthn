@@ -30,6 +30,7 @@ use App\Http\Controllers\Backend\VrTour\ApprovalController;
 use App\Http\Controllers\Backend\MapLayerController;
 use App\Http\Controllers\Backend\MapSourceMonitorController;
 use App\Http\Controllers\Backend\VrTour\DistributionController;
+use App\Http\Controllers\Backend\VrTour\EditVrtourHotspotController;
 use App\Http\Controllers\Backend\VrTour\VersionHistoryController;
 use Illuminate\Support\Facades\Route;
 
@@ -389,6 +390,21 @@ Route::localized(function () {
                 Route::get('occupancy-stats', [HotspotController::class, 'occupancyStats'])->name('backend_vrtour_hotspot_occupancy_stats');
                 Route::post('vacancy-threshold', [HotspotController::class, 'updateVacancyThreshold'])->name('backend_vrtour_hotspot_vacancy_threshold');
             });
+            Route::prefix('edit-hotspot')->group(function () {
+                Route::get('/', [EditVrtourHotspotController::class, 'list'])->name('backend_vrtour_edit_hotspot_index');
+                // Mở dự án: tự tìm Panorama và chuyển sang URL động
+                Route::get('{vrtour_id}', [EditVrtourHotspotController::class, 'index'])->name('backend_vrtour_edit_hotspot_edit');
+                // Trang chỉnh sửa theo đúng dự án + Panorama
+                Route::get('{vrtour_id}/{panorama_id}', [EditVrtourHotspotController::class, 'edit'])->name('backend_vrtour_edit_hotspot_panorama');
+                Route::get('{vrtour_id}/media/{file}', [EditVrtourHotspotController::class, 'media'])->name('backend_vrtour_edit_hotspot_media');
+                Route::get('{vrtour_id}/{panorama_id}/tile/{face}/{level}/{row}/{column}', [EditVrtourHotspotController::class, 'tile'])->name('backend_vrtour_edit_hotspot_tile');
+                Route::get('get-data/{vrtour_id}/{panorama_id}', [EditVrtourHotspotController::class, 'getData'])->name('backend_vrtour_edit_hotspot_getdata');
+                Route::post('save/{vrtour_id}/{panorama_id}', [EditVrtourHotspotController::class, 'saveJson'])->name('backend_vrtour_edit_hotspot_save');
+                Route::post('reset/{vrtour_id}/{panorama_id}', [EditVrtourHotspotController::class, 'resetJson'])->name('backend_vrtour_edit_hotspot_reset');
+                Route::post('{vrtour_id}/{panorama_id}/review', [EditVrtourHotspotController::class, 'review'])->name('backend_vrtour_edit_hotspot_review');
+                Route::get('edit-hotspot/{vrtour_id}/{panorama_id}/preview',[EditVrtourHotspotController::class, 'preview'])->name('backend_vrtour_edit_hotspot_preview');
+            });
+
             Route::prefix('content')->group(function () {
                 Route::get('index', [ContentController::class, 'index'])->name('backend_vrtour_content_index');
                 Route::get('get-data/{vrtour_id}', [ContentController::class, 'getDataAll'])->name('backend_vrtour_content_getdata');

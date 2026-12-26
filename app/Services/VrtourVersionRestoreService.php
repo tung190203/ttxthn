@@ -20,10 +20,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Models\VrtourHotspotPosition;
 
 class VrtourVersionRestoreService
 {
     private const TOKEN_TTL = 300;
+    private const POSITION_PANORAMA_ID = 'panorama_E9ABAFED_CF56_D967_41E2_67D31160C5D3';
     private const SKIN_MODELS = [
         'welcome'     => [WelcomeScreen::class, 'welcome_screen.js'],
         'connect_map' => [ConnectMap::class,    'connectmap.js'],
@@ -31,13 +33,14 @@ class VrtourVersionRestoreService
         'investor'    => [Investor::class,      'investor.js'],
     ];
 
-    public function __construct(private VrtourVersionDiffService $diffService)
-    {
-    }
+    public function __construct(private VrtourVersionDiffService $diffService) {}
 
     /** Bước 1: kiểm tra, lưu token, trả về tóm tắt tác động */
     public function prepare(VrtourVersion $source, User $user, string $reason): array
     {
+        if ($source->scope === VrtourVersion::SCOPE_HOTSPOT_POSITION) {
+            $this->assertNoPendingPosition((int) $source->vrtour_id);
+        }
         $latest = VrtourVersion::where('vrtour_id', $source->vrtour_id)
             ->where('scope', $source->scope)
             ->orderByDesc('version_number')
@@ -132,6 +135,13 @@ class VrtourVersionRestoreService
 
                 return VrtourVersion::recordSkin($vrtourId, $user->id, $changes, 'Khôi phục Skin', $attrs);
             }
+            if ($type === VrtourVersion::SCOPE_HOTSPOT_POSITION) {
+                // Kiểm tra lại: có thể vừa có người gửi phiếu sau bước 1
+                $this->assertNoPendingPosition($vrtourId);
+                $pairs = $this->restoreHotspotPositions($vrtourId, $live, $target);
+
+                return VrtourVersion::recordHotspotPosition($vrtourId, $user->id, $pairs, $attrs, true);
+            }
 
             $isHot = $type === VrtourVersion::SCOPE_HOTSPOT;
             $after = $isHot
@@ -154,6 +164,7 @@ class VrtourVersionRestoreService
             match ($version->scope) {
                 VrtourVersion::SCOPE_HOTSPOT => $project?->syncHotspotFile(),
                 VrtourVersion::SCOPE_SKIN    => $project ? $this->writeSkinFiles($project, array_keys($touched)) : null,
+                VrtourVersion::SCOPE_HOTSPOT_POSITION => $project ? $project->syncHotspotPositionFile(self::POSITION_PANORAMA_ID) : null,
                 default                      => $project?->syncPanoFile(),
             };
         } catch (\Throwable $e) {
@@ -324,7 +335,7 @@ class VrtourVersionRestoreService
         }
 
         // Trạng thái thực tế sau khi ghi
-        return array_map(fn ($d) => VrtourVersionItem::normalize($d), VrtourVersionItem::hotspotStates($vrtourId));
+        return array_map(fn($d) => VrtourVersionItem::normalize($d), VrtourVersionItem::hotspotStates($vrtourId));
     }
 
     private function deleteHotspot(int $id, int $vrtourId, ?string $code): void
@@ -343,5 +354,55 @@ class VrtourVersionRestoreService
     private function key(string $token): string
     {
         return 'vrtour_restore:' . $token;
+    }
+
+    private function assertNoPendingPosition(int $vrtourId): void
+    {
+        if (VrtourHotspotPosition::where('vrtour_id', $vrtourId)->where('status', 'pending')->exists()) {
+            throw ValidationException::withMessages([
+                'version_id' => 'Đang có phiếu vị trí hotspot chờ duyệt. Hãy duyệt hoặc từ chối trước khi khôi phục.',
+            ]);
+        }
+    }
+
+    /** Ghi vị trí của bản nguồn vào approved_data, trả về các cặp trước/sau để lưu lịch sử */
+    private function restoreHotspotPositions(int $vrtourId, array $live, array $target): array
+    {
+        $row = VrtourHotspotPosition::where('vrtour_id', $vrtourId)->where('panorama_id', self::POSITION_PANORAMA_ID)->lockForUpdate()->firstOrFail();
+        $approved = $row->approved_data ?? [];
+        $pairs = [];
+
+        foreach ($this->diffService->diffStates($live, $target)['rows'] as $r) {
+            if ($r['status'] === VrtourVersionDiffService::STATUS_UNCHANGED) {
+                continue;
+            }
+
+            $id  = $r['key'];
+            $new = $r['new'];
+
+            if ($new === null) {
+                unset($approved[$id]);
+            } else {
+                $approved[$id] = [
+                    'yaw'     => (float) $new['yaw'],
+                    'pitch'   => (float) $new['pitch'],
+                    'enabled' => (bool) $new['enabled'],
+                ];
+            }
+
+            // Dữ liệu hiện tại không có label, lấy từ bản nguồn để 2 bên khớp nhau
+            $label = isset($new['label']) ? ['label' => $new['label']] : [];
+            $pairs[] = [$id, $r['old'] === null ? null : array_merge($r['old'], $label), $new];
+        }
+
+        $row->approved_data = $approved;
+        $row->draft_data = null;
+        $row->status = 'approved';
+        $row->approval_level = 2;
+        $row->reject_reason = null;
+        $row->revision++;   // trang đang mở sẽ phải tải lại, không ghi đè nhầm
+        $row->save();
+
+        return $pairs;
     }
 }

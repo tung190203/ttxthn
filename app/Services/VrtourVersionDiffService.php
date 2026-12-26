@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\Vrtour3dmodel;
 use App\Models\WelcomeScreen;
 use Illuminate\Support\Str;
+use App\Models\VrtourHotspotPosition;
 
 // sự khác giữa 2 phiên bản VrtourVersion, trả về dạng mảng để hiển thị trong bảng
 class VrtourVersionDiffService
@@ -24,7 +25,12 @@ class VrtourVersionDiffService
     'content', 'content_en', 'description',
     'content1', 'content2', 'content3', 'content1_en', 'content2_en', 'content3_en',
     ];
-    public const IGNORED_FIELDS = ['vrtour_id'];
+    public const HOTSPOT_POSITION_LABELS = [
+        'yaw'     => 'Góc ngang (yaw)',
+        'pitch'   => 'Góc dọc (pitch)',
+        'enabled' => 'Hiển thị',
+    ];
+    public const IGNORED_FIELDS = ['vrtour_id', 'label'];
 
     public const PANORAMA_LABELS = [
         'title'          => 'Tiêu đề',
@@ -112,6 +118,7 @@ class VrtourVersionDiffService
         return match ($scope) {
             VrtourVersion::SCOPE_HOTSPOT => self::HOTSPOT_LABELS,
             VrtourVersion::SCOPE_SKIN    => [],   // Skin có nhãn riêng theo từng loại, xem buildCells
+            VrtourVersion::SCOPE_HOTSPOT_POSITION => self::HOTSPOT_POSITION_LABELS,
             default                      => self::PANORAMA_LABELS,
         };
     }
@@ -208,6 +215,10 @@ class VrtourVersionDiffService
                     (string) $p->getKey() => VrtourVersionItem::normalize($p->only(VrtourVersionItem::PANORAMA_FIELDS)),
                 ])->all(),
             VrtourVersion::SCOPE_HOTSPOT => array_map(fn($d) => VrtourVersionItem::normalize($d),VrtourVersionItem::hotspotStates($vrtourId)),
+            VrtourVersion::SCOPE_HOTSPOT_POSITION => array_map(
+    fn($d) => VrtourVersionItem::normalize($d),
+    VrtourHotspotPosition::where('vrtour_id', $vrtourId)->first()?->approved_data ?? []
+),
             VrtourVersion::SCOPE_SKIN => $this->skinLive($vrtourId),
             default => [],
         };
@@ -241,7 +252,7 @@ class VrtourVersionDiffService
         $data  = $it->after_data ?? $it->before_data ?? [];
         $title = $isSkin
             ? self::SKIN_NAMES[$it->entity_type]
-            : ($data['title'] ?? (isset($data['potision']) ? Str::after($data['potision'], 'cmss_') : '#' . $it->entity_key));
+            : ($data['label'] ?? $data['title'] ?? (isset($data['potision']) ? Str::after($data['potision'], 'cmss_') : '#' . $it->entity_key));
 
         $noValue = ['url', 'ip_link', 'image', 'image_en', 'investor_img', 'image1', 'image2', 'image3','file_3d'];
 
@@ -456,8 +467,8 @@ class VrtourVersionDiffService
         if (is_null($val) || $val === '') {
             return '—';
         }
-        if (is_bool($val) || in_array($field, ['is_draft', 'show', 'show_investor'], true)) {
-            return $val ? 'Có' : 'Không';
+        if (is_bool($val) || in_array($field, ['is_draft', 'show', 'show_investor','enabled'], true)) {
+            return $val ? 'Hiện' : 'Ẩn';
         }
         if ($field === 'user_id') {
             return $users[$val] ?? ('User #' . $val);
