@@ -52,6 +52,7 @@ if (is_array($vr_hotspot)) {
 
 // Load các file khác (trả về null nếu không có)
 $connectmap = load_js('connectmap');
+$hotspot_position = load_js('hotspot-position');
 $location   = load_js('location');
 $investor   = load_js('investor');
 $pano       = load_js('pano');
@@ -118,6 +119,7 @@ if (is_array($screen)) {
 
 echo json_encode([
     'list_hotspot' => $list_hotspot,
+    'hotspot_position' => $hotspot_position,
     'connectmap'   => $connectmap,
     'location'     => $location,
     'investor'     => $investor,

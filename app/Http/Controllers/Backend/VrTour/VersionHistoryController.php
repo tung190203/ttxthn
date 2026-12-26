@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 
 class VersionHistoryController extends Controller
 {
-    private const TABS = ['skin', 'panorama', 'hotspot'];
+    private const TABS = ['skin', 'panorama', 'hotspot', 'hotspot_position'];
 
     public function __construct()
     {
@@ -55,9 +55,9 @@ class VersionHistoryController extends Controller
         $versions = VrtourVersion::query()->whereRaw('1 = 0')->paginate(10)->withQueryString();
 
         if ($selectedVrtour) {
-            $itemColumns = $tab === VrtourVersion::SCOPE_HOTSPOT
-                ? 'items:id,version_id,entity_type,entity_key,action,before_data,after_data'
-                : 'items:id,version_id,entity_type,entity_key,action';
+            $itemColumns = in_array($tab, [VrtourVersion::SCOPE_HOTSPOT, VrtourVersion::SCOPE_HOTSPOT_POSITION], true)
+                            ? 'items:id,version_id,entity_type,entity_key,action,before_data,after_data'
+                            : 'items:id,version_id,entity_type,entity_key,action';
 
             $versions = $this->versionsQuery($selectedVrtour->id, $tab, $request)
                 ->with($itemColumns)
@@ -82,7 +82,7 @@ class VersionHistoryController extends Controller
     {
         $data = $request->validate([
             'vrtour_id' => 'required|integer',
-            'scope'     => 'nullable|in:panorama,hotspot,skin',
+            'scope' => 'nullable|in:panorama,hotspot,skin,hotspot_position',
             'a'         => 'required|integer|different:b',
             'b'         => 'required|integer',
         ]);
@@ -245,7 +245,7 @@ class VersionHistoryController extends Controller
         $pdf = Pdf::loadView('backend.vrtour.history.pdf.report', [
             'project'    => $project,
             'tab'        => $tab,
-            'tabLabel'   => ['hotspot' => 'Hotspot', 'skin' => 'Skin'][$tab] ?? 'Panorama',
+            'tabLabel' => ['hotspot' => 'Hotspot', 'skin' => 'Skin', 'hotspot_position' => 'Vị trí hotspot'][$tab] ?? 'Panorama',
             'versions'   => $versions,
             'from'       => $request->input('from_date'),
             'to'         => $request->input('to_date'),

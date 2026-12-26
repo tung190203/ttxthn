@@ -14,6 +14,7 @@ class VrtourVersion extends Model
     public const SCOPE_HOTSPOT = 'hotspot';
     public const SCOPE_SKIN    = 'skin';
     public const SCOPE_PANORAMA = 'panorama';
+    public const SCOPE_HOTSPOT_POSITION = 'hotspot_position';
     public const TYPE_PUBLISH = 'publish';
     public const TYPE_RESTORE = 'restore';
     public const TYPE_RESET = 'reset';
@@ -42,6 +43,20 @@ class VrtourVersion extends Model
         'created_at'   => 'datetime',
         'confirmed_at' => 'datetime',
     ];
+
+    /** $pairs = [[hotspotId, before|null, after|null], ...] */
+    public static function recordHotspotPosition(int $vrtourId, int $userId, array $pairs, array $attributes = [], bool $allowEmpty = false): ?self
+{
+    $changes = array_map(fn($p) => [
+        'type'   => VrtourVersionItem::ENTITY_HOTSPOT_POSITION,
+        'key'    => (string) $p[0],
+        'before' => $p[1],
+        'after'  => $p[2],
+    ], $pairs);
+
+    return self::record(self::SCOPE_HOTSPOT_POSITION, $vrtourId, $userId, $changes,
+        array_merge(['change_summary' => 'Cập nhật vị trí hotspot'], $attributes), $allowEmpty);
+}
 
     public function items(): HasMany
     {

@@ -111,6 +111,10 @@ return [
                             'title' => 'Phân phối QR & Embed',
                             'route' => 'backend_vrtour_distribution_index',
                         ],
+                        'edit-hotspot' => [
+                            'title' => 'Kéo thả vrtour',
+                            'route' => 'backend_vrtour_edit_hotspot_index',
+                        ],
                         'history' => [
                             'title' => 'Lịch sử phiên bản',
                             'route' => 'backend_vrtour_history_index',

@@ -75,12 +75,15 @@ class ApprovalController extends Controller
             'skinApprovals as skinApproval_approved_count' => function ($q) {
                 $q->where('status', 'approved')->where('is_draft', 0);
             },
+            'hotspotPositions as hotspotPosition_pending_count' => fn($q) => $q->where('status', 'pending'),
+            'hotspotPositions as hotspotPosition_approved_count' => fn($q) => $q->where('status', 'approved')->whereNotNull('approved_data'),
         ]);
 
         $pendingCount = (clone $query)->get()->filter(function ($project) {
             return $project->content_pending_count > 0
                 || $project->hotspot_pending_count > 0
-                || $project->skinApproval_pending_count > 0;
+                || $project->skinApproval_pending_count > 0
+                || $project->hotspotPosition_pending_count > 0;
         })->count();
 
         $scheduledCount = 0;
@@ -119,13 +122,15 @@ class ApprovalController extends Controller
             $query->havingRaw(
                 'content_pending_count > 0
                 OR hotspot_pending_count > 0
-                OR skinApproval_pending_count > 0'
+                OR skinApproval_pending_count > 0
+                OR hotspotPosition_pending_count > 0'
             );
         } elseif ($activeTab !== 'scheduled') {
             $query->havingRaw(
                 'content_pending_count = 0
                 AND hotspot_pending_count = 0
-                AND skinApproval_pending_count = 0'
+                AND skinApproval_pending_count = 0
+                AND hotspotPosition_pending_count = 0'
             );
         }
 
@@ -150,11 +155,18 @@ class ApprovalController extends Controller
 
     public function getPendingCount()
     {
-        $count = Project::query()->where(function ($query) {
-            $query->whereHas('panoramas', fn($q) => $q->where('status', 'pending'))
-                ->orWhereHas('hotspots', fn($q) => $q->where('status', 'pending'))
-                ->orWhereHas('skinApprovals', fn($q) => $q->where('status', 'pending'));
-        })->count();
+        $user = auth('web')->user();
+        $scope = $user->getScope('project');
+
+        $count = Project::query()
+            ->visibleFor($user)
+            ->when(!empty($scope), fn($q) => $q->whereIn('id', $scope))
+            ->where(function ($query) {
+                foreach (['panoramas', 'hotspots', 'skinApprovals', 'hotspotPositions'] as $relation) {
+                    $query->orWhereHas($relation, fn($q) => $q->where('status', 'pending'));
+                }
+            })
+            ->count();
 
         return response()->json(['count' => $count]);
     }

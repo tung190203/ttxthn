@@ -12,6 +12,7 @@ class VrtourVersionItem extends Model
 
     public const ENTITY_PANORAMA = 'panorama';
     public const ENTITY_HOTSPOT  = 'hotspot';
+    public const ENTITY_HOTSPOT_POSITION = 'hotspot_position';
 
     public const PANORAMA_FIELDS = [
         'vrtour_id',

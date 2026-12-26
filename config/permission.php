@@ -63,6 +63,7 @@ return [
         'items' => [
             'distribution' => 'Phân phối QR & Embed',
             "history" => "Lịch sử phiên bản",
+            "edit-hotspot" => "Kéo thả vrtour",
             "approval" => "Quản lý duyệt vrtour",
             'skin' => 'Sửa skin',
             'hotspot' => 'Sửa hotspot',

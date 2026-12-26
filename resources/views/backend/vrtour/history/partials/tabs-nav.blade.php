@@ -1,8 +1,9 @@
 @php
     $historyTabs = [
-        'skin'     => ['icon' => 'fa-palette',        'label' => 'Skin'],
-        'panorama' => ['icon' => 'fa-images',         'label' => 'Panorama'],
-        'hotspot'  => ['icon' => 'fa-map-marker-alt', 'label' => 'Hotspot'],
+        'skin'             => ['icon' => 'fa-palette',        'label' => 'Skin'],
+        'panorama'         => ['icon' => 'fa-images',         'label' => 'Panorama'],
+        'hotspot'          => ['icon' => 'fa-map-marker-alt', 'label' => 'Hotspot'],
+        'hotspot_position' => ['icon' => 'fa-crosshairs',     'label' => 'Vị trí hotspot'],
     ];
 @endphp
 
