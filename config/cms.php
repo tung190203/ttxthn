@@ -2,6 +2,7 @@
 
 return [
     'prefix_admin' => env('PREFIX_ADMIN', 'backend'),
+    'vrtour_base_url' => env('VRTOUR_BASE_URL'),
     'logo' => [
         'lg' => '<b>Pro</b>CMS',
         'mini' => '<b>CMS</b>',

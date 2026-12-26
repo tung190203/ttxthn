@@ -440,7 +440,9 @@ class EditVrtourHotspotController extends Controller
 
     private function tourUrl($vrtour_id): string
     {
-        return rtrim($this->project($vrtour_id)->link_vrtour, '/');
+        $url = $this->project($vrtour_id)->vrtourBaseUrl();
+        abort_if($url === '', 422, 'Dự án chưa cấu hình link VRTour.');
+        return $url;
     }
 
     private function fetch($vrtour_id, string $file): array

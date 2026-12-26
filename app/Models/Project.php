@@ -841,4 +841,17 @@ class Project extends Model
     {
         return $this->hasMany(VrtourHotspotPosition::class, 'vrtour_id', 'id');
     }
+
+    public function vrtourBaseUrl(): string
+    {
+        $link = trim((string) $this->link_vrtour); // đã đi qua accessor ở trên
+
+        if ($link === '' || preg_match('#^https?://#i', $link)) {
+            return rtrim($link, '/');
+        }
+
+        $host = config('cms.vrtour_base_url') ?: request()->getSchemeAndHttpHost();
+
+        return rtrim($host, '/') . '/' . trim($link, '/');
+    }
 }
