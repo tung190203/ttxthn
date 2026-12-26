@@ -148,7 +148,7 @@ return [
             'edit' => 'Sửa',
             'delete' => 'Xóa',
         ],
-        'super_admin_only' => true,
+        'super_admin_only' => false,
     ],
     'setting' => [
         'label' => 'Setting',
@@ -172,6 +172,14 @@ return [
             'prompts' => 'Kịch bản',
             'blacklist' => 'Rào chắn',
             'sessions' => 'Lịch sử & Insight',
+            'page_scenarios' => 'Kịch bản theo trang',
+            'quality' => 'Chất lượng trả lời',
+            'weekly_reports' => 'Báo cáo tuần LĐ',
+            'citations' => 'Nguồn trích dẫn',
+            'model_cycle' => 'Chu kỳ cải tiến & Model',
+            'procedures' => 'Kho thủ tục HC',
+            'config_history' => 'Lịch sử & Bản nháp',
+            'alert_emails' => 'Email cảnh báo AI',
         ],
         'super_admin_only' => false,
     ]

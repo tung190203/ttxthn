@@ -1135,6 +1135,11 @@
                 @if($hasNews)
                 <li><a href="#tin-tuc">{{ __('app.news') }}</a></li>
                 @endif
+                <li id="pj-ask-ai-nav-item">
+                    <button type="button" id="pj-ask-ai-btn" style="border:none;border-radius:6px;font-weight:600;font-size:13px;padding:8px 13px;line-height:1.25;white-space:nowrap;cursor:pointer;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;">
+                        <i class="fas fa-robot me-1"></i> {{ app()->getLocale() === 'en' ? 'Ask AI about this project' : 'Hỏi AI về dự án này' }}
+                    </button>
+                </li>
             </ul>
         </div>
     </nav>
@@ -1379,7 +1384,7 @@
             
             @if($effectiveVrtourLink)
             <div class="mt-4 d-flex justify-content-center align-items-center flex-wrap gap-3" style="pointer-events: auto; position: relative; z-index: 20;">
-                <a href="{{ $effectiveVrtourLink }}" class="btn btn-warning text-white custom-btn-vrtour"
+                <a href="{{ route('show_Vrtour', ['slug' => $project->slug]) }}" class="btn btn-warning text-white custom-btn-vrtour"
                     target="_blank" rel="noopener noreferrer">
                     {{ __('app.view_vr_tour') }}
                 </a>
@@ -1853,6 +1858,35 @@
 @endsection
 
 @push('bottom')
+<script>
+    // Thiết lập ngữ cảnh trang dự án cho Trợ lý AI GĐ2 (mục 3.5 & 3.6)
+    window.TTXT_CHAT_CONTEXT = {
+        page: 'project',
+        projectId: {{ (int) $project->id }},
+        projectName: @json($project->name),
+        scene: null
+    };
+    // Kiểm tra dự án đã có trong dữ liệu AI chưa (404 -> ẩn nút "Hỏi AI")
+    (function initProjectAskAiButton() {
+        const btn = document.getElementById('pj-ask-ai-btn');
+        const navItem = document.getElementById('pj-ask-ai-nav-item');
+        if (btn) {
+            btn.addEventListener('click', function () {
+                if (typeof window.openAiChatForProject === 'function') {
+                    window.openAiChatForProject({{ (int) $project->id }}, @json($project->name));
+                }
+            });
+        }
+        const locale = @json(app()->getLocale() === 'en' ? 'en' : 'vi');
+        fetch(`/chat/projects/{{ (int) $project->id }}/ask-ai?language=${locale}`)
+            .then(r => {
+                if (r.status === 404 && navItem) {
+                    navItem.style.display = 'none';
+                }
+            })
+            .catch(() => {});
+    })();
+</script>
 <script>
     $(document).ready(function() {
         $('body').addClass('pj-detail-page');

@@ -91,6 +91,33 @@ class SettingController extends Controller
     public function chatbotKnowledge() { return $this->renderChatbotTab('knowledge'); }
     public function chatbotUsage() { return $this->renderChatbotTab('usage'); }
 
+    private function renderChatbotV2Tab(string $tab, string $pageTitle)
+    {
+        if (!Gate::allows("chatbot_management/{$tab}") && !Gate::allows('chatbot_management')) {
+            abort(403, self::MESSAGE_UNAUTHORIZED);
+        }
+
+        $this->selectedMainMenu = 'chatbot_management';
+        \Illuminate\Support\Facades\View::share('selectedMainMenu', $this->selectedMainMenu);
+        $this->selectedSubMenu($tab);
+
+        $user = auth('web')->user();
+        $groupName = mb_strtolower((string) ($user?->group?->name ?? ''), 'UTF-8');
+        $canApproveManager = (bool) ($user && ($user->isSuperAdmin() || str_contains($groupName, 'quản lý') || str_contains($groupName, 'quan ly') || str_contains($groupName, '(ql)')));
+        $canApproveLeader = (bool) ($user && ($user->isSuperAdmin() || str_contains($groupName, 'lãnh đạo') || str_contains($groupName, 'lanh dao') || str_contains($groupName, '(lđ)')));
+
+        return view('backend.setting.chatbot_v2', compact('tab', 'pageTitle', 'canApproveManager', 'canApproveLeader'));
+    }
+
+    public function chatbotPageScenarios() { return $this->renderChatbotV2Tab('page_scenarios', 'Kịch bản theo trang'); }
+    public function chatbotQuality() { return $this->renderChatbotV2Tab('quality', 'Giám sát chất lượng trả lời'); }
+    public function chatbotWeeklyReports() { return $this->renderChatbotV2Tab('weekly_reports', 'Báo cáo tuần cho lãnh đạo'); }
+    public function chatbotCitations() { return $this->renderChatbotV2Tab('citations', 'Thống kê nguồn được trích dẫn'); }
+    public function chatbotModelCycle() { return $this->renderChatbotV2Tab('model_cycle', 'Chu kỳ cải tiến & Model AI'); }
+    public function chatbotProcedures() { return $this->renderChatbotV2Tab('procedures', 'Kho thủ tục hành chính AI'); }
+    public function chatbotConfigHistory() { return $this->renderChatbotV2Tab('config_history', 'Lịch sử cấu hình & Bản nháp'); }
+    public function chatbotAlertEmails() { return $this->renderChatbotV2Tab('alert_emails', 'Email cảnh báo sự cố AI'); }
+
 
     public function author()
     {

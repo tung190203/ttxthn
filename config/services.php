@@ -33,6 +33,7 @@ return [
         'api_key' => env('AI_CHAT_API_KEY'),
         'api_admin_key' => env('AI_CHAT_ADMIN_KEY'),
         'api_url' => env('AI_CHAT_API_URL'),
+        'api_version' => env('AI_CHAT_API_VERSION', 'v2'),
         'webhook_secret' => env('TTXT_WEBHOOK_SECRET'),
     ],
     'maptiler' => [

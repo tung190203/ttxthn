@@ -41,6 +41,9 @@ class RolePermissionSyncSeeder extends Seeder
             'guest', 'guest/edit',
             'file_manager',
             'chatbot_management', 'chatbot_management/overview', 'chatbot_management/sessions', 'chatbot_management/knowledge',
+            'chatbot_management/page_scenarios', 'chatbot_management/quality', 'chatbot_management/weekly_reports',
+            'chatbot_management/citations', 'chatbot_management/model_cycle', 'chatbot_management/procedures',
+            'chatbot_management/config_history', 'chatbot_management/alert_emails',
         ];
 
         $ldPermissions = [
@@ -55,6 +58,8 @@ class RolePermissionSyncSeeder extends Seeder
             'reports',
             'map', 'map/map_layer', 'map/map_monitor',
             'chatbot_management', 'chatbot_management/overview', 'chatbot_management/sessions',
+            'chatbot_management/quality', 'chatbot_management/weekly_reports', 'chatbot_management/citations',
+            'chatbot_management/model_cycle',
         ];
 
         $qthtPermissions = $this->getAllPermissionKeys();
@@ -74,6 +79,12 @@ class RolePermissionSyncSeeder extends Seeder
                 $group->name = $name;
             }
             $group->permission_data = array_values(array_unique($perms));
+            // Đảm bảo nhóm có quyền quản trị nhóm vai trò không bị kẹt scope_data['user'] cục bộ
+            if (in_array('group', $perms, true)) {
+                $scopeData = is_array($group->scope_data) ? $group->scope_data : [];
+                $scopeData['user'] = [];
+                $group->scope_data = $scopeData;
+            }
             $group->save();
         }
 

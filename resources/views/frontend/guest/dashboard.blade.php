@@ -388,7 +388,7 @@
                                                     @endphp
                                                     <span>{{ $formattedArea }}</span>
                                                 </li>
-                                                <li><img class="me-2" src="{{ asset('/images/icon-save-money.svg') }}" alt="" /><span>{{ $item->price !== null && $item->price !== '' ? formatDecimalByLocale($item->price, null, 0) . ' ' . __('app.billion_vnd') : __('app.updating') }}</span></li>
+                                                <li><img class="me-2" src="{{ asset('/images/icon-save-money.svg') }}" alt="" /><span>{{ $item->price !== null && $item->price !== '' ? formatPriceByLocale($item->price) . ' ' . __('app.billion_vnd') : __('app.updating') }}</span></li>
                                             </ul>
                                             @if($item->interest_tag || $item->interest_notes)
                                                 <div class="mt-2 p-2 bg-light rounded text-start" style="font-size: 13px;">

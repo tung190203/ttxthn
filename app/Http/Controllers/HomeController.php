@@ -231,9 +231,15 @@ class HomeController extends Controller
             ];
         })->toArray();
 
+        $isInvestFilter = $request->is_invest;
+        $hasIsInvestFilter = !is_null($isInvestFilter) && $isInvestFilter !== '';
+
         $list_districts = District::withCount([
-            'projects as invest_count' => function ($query) {
-                $query->where('is_invest', 0)->where('is_draft', 0)->where('status', 'approved');
+            'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
+                $query->publicVisible()
+                    ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
+                        $q->where('is_invest', $isInvestFilter);
+                    });
             }
         ])
         ->get()
@@ -247,8 +253,11 @@ class HomeController extends Controller
         ->toArray();        
 
         $list_industries = ProjectIndustries::withCount([
-            'projects as invest_count' => function ($query) {
-                $query->where('is_invest', 0)->where('is_draft', 0);
+            'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
+                $query->publicVisible()
+                    ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
+                        $q->where('is_invest', $isInvestFilter);
+                    });
             }
         ])
         ->get()
@@ -275,9 +284,9 @@ class HomeController extends Controller
             ->when($request->industries, function ($query) use ($request) {
                 $query->whereIn('industry_number', $request->industries);
             })
-            ->when(!is_null($request->is_invest), function ($query) use ($request) {
+            ->when($hasIsInvestFilter, function ($query) use ($isInvestFilter) {
                 // lọc theo dự án có/không có nhà đầu tư
-                $query->where('is_invest', $request->is_invest);
+                $query->where('is_invest', $isInvestFilter);
             })
             ->orderBy('is_pinned', 'desc')
             ->orderByRaw('CASE WHEN pin_order IS NULL THEN 999999 ELSE pin_order END ASC')
@@ -604,12 +613,25 @@ class HomeController extends Controller
         }
 
         $scene = $embedOptions['scene'] ?? request()->query('scene');
-        if (!empty($scene)) {
+        if ($scene !== null && $scene !== '') {
             $params['scene'] = $scene;
+            if (is_numeric($scene)) {
+                $params['media-index'] = (int) $scene;
+            }
         }
 
         if ($activeHotspot) {
-            $params['hotspot'] = $activeHotspot->potision ?: $activeHotspot->id;
+            $position = $activeHotspot->potision ?: $activeHotspot->id;
+            $params['hotspot'] = $position;
+
+            // Tham số deep-link chuẩn của 3DVista để xoay & mở đúng hotspot
+            if (!isset($params['media-index']) && $project->media_index !== null && $project->media_index !== '') {
+                $params['media-index'] = $project->media_index;
+            }
+            $params['focus-overlay-name'] = $position;
+            $params['trigger-overlay-name'] = $position;
+            $params['show-overlays-names'] = $position;
+            $params['skip-loading'] = '1';
         }
 
         if (empty($params)) {
@@ -624,17 +646,6 @@ class HomeController extends Controller
     {
         $project = $this->resolveVrtourProject($slug);
         $activeHotspot = $this->resolveVrtourHotspot($project, $hotspot);
-        $hasDeepLink = $activeHotspot !== null || $request->filled('hotspot') || $request->filled('scene');
-
-        // Nếu không có deep-link hotspot/scene, redirect thẳng sang link VR Tour (hỗ trợ cả relative path /vrtour360/... và link ngoài)
-        if (!$hasDeepLink) {
-            if (str_starts_with($project->link_vrtour, '/')) {
-                return redirect()->to($project->link_vrtour);
-            }
-            if (str_starts_with($project->link_vrtour, 'http://') || str_starts_with($project->link_vrtour, 'https://')) {
-                return redirect()->away($project->link_vrtour);
-            }
-        }
 
         $embedOptions = [
             'autoplay' => $request->boolean('autoplay', true),

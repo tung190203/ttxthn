@@ -180,6 +180,12 @@ class UserController extends Controller
         if (!$checkUser->isSuperAdmin() && ($requestedSuperAdmin || $requestedGroupId === 1)) {
             abort(403, 'Bạn không có quyền cấp quyền Super Admin hoặc nhóm Root Admin.');
         }
+        if (!$checkUser->isSuperAdmin() && !$checkUser->hasPermission('group') && $requestedGroupId > 0) {
+            $targetGroup = Group::find($requestedGroupId);
+            if ($targetGroup && is_array($targetGroup->permission_data) && in_array('group', $targetGroup->permission_data, true)) {
+                abort(403, 'Bạn không có quyền cấp nhóm vai trò cao hơn quyền hiện tại của mình.');
+            }
+        }
 
         $email = trim(strip_tags((string) $request->get('email')));
         $request->merge(['email' => $email]);
@@ -195,13 +201,14 @@ class UserController extends Controller
         ];
 
         if (!$user->exists) {
-            $rules['password'] = 'required|string|min:8';
+            $rules['password'] = 'required|string|min:8|confirmed';
         } else {
-            $rules['password'] = 'nullable|string|min:8';
+            $rules['password'] = 'nullable|string|min:8|confirmed';
         }
 
         $validated = $request->validate($rules, [
             'email.unique' => 'Email đã tồn tại trong hệ thống.',
+            'password.confirmed' => 'Xác nhận mật khẩu không khớp.',
         ]);
 
         $password = trim((string) $request->get('password', ''));
@@ -227,8 +234,10 @@ class UserController extends Controller
                 $targetUser->password = Hash::make($password);
             }
 
-            if ($checkUser->isSuperAdmin()) {
-                $targetUser->is_super_admin = $requestedSuperAdmin ? 1 : 0;
+            $canDirectManage = $checkUser->isSuperAdmin() || $checkUser->hasPermission('group');
+
+            if ($canDirectManage) {
+                $targetUser->is_super_admin = ($checkUser->isSuperAdmin() && $requestedSuperAdmin) ? 1 : 0;
                 $targetUser->is_approve = intval($request->get('is_approve'));
                 $targetUser->group_id = $requestedGroupId;
                 $targetUser->approval_level = 2;
@@ -264,7 +273,7 @@ class UserController extends Controller
             }
 
             if ($isNew && Gate::allows('user/add')) {
-                $this->addUserToScope($targetUser, $targetUser->id);
+                $this->addUserToScope($checkUser, $targetUser->id);
             }
 
             // Audit log khi tạo mới hoặc cấp quyền Super Admin
@@ -398,7 +407,11 @@ class UserController extends Controller
 
         $user = auth('web')->user();
 
-        if ($user->is_super_admin) {
+        if ($targetUser->is_super_admin && !$user->isSuperAdmin()) {
+            abort(403, 'Chỉ Quản trị tối cao mới được xóa tài khoản Super Admin.');
+        }
+
+        if ($user->is_super_admin || $user->hasPermission('group')) {
             if ($targetUser->is_draft) {
                  $targetUser->delete();
                  return redirect()->to(route('backend_user'))->with('success', 'Xóa bản nháp thành công');
@@ -439,8 +452,10 @@ class UserController extends Controller
         $scopeData = $group->scope_data ?? [];
         $resource = 'user';
 
-        if (!isset($scopeData[$resource])) {
-            $scopeData[$resource] = [];
+        // Nếu scope đang rỗng (= toàn quyền xem/sửa tất cả user) thì KHÔNG thêm ID vào,
+        // tránh biến full-scope thành chỉ quản lý được đúng 1 user vừa tạo!
+        if (empty($scopeData[$resource]) || !is_array($scopeData[$resource])) {
+            return;
         }
 
         if (!in_array((string)$userId, $scopeData[$resource])) {

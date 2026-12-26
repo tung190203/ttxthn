@@ -142,6 +142,8 @@ class ChatbotAdminController extends Controller
             'title' => 'nullable|string|max:500',
             'language' => 'nullable|in:auto,vi,en',
             'summary_mode' => 'nullable|in:none,auto,short,normal,detailed',
+            'doc_status' => 'nullable|in:published,draft',
+            'expires_at' => 'nullable|string|max:64',
         ]);
 
         if (!empty($validated['file_url'])) {
@@ -156,6 +158,24 @@ class ChatbotAdminController extends Controller
         }
 
         return $this->proxyResponse($response);
+    }
+
+    public function updateKnowledgeDoc(Request $request, $docId)
+    {
+        return $this->proxyResponse($this->aiChatService->updateKnowledgeDoc($docId, $request->all()));
+    }
+
+    public function exportKnowledgeDocs(Request $request)
+    {
+        $response = $this->aiChatService->exportKnowledgeDocs($request->query());
+        if (!$response->successful()) {
+            return $this->proxyResponse($response);
+        }
+        $contentType = $response->header('Content-Type') ?? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        $contentDisposition = $response->header('Content-Disposition') ?? 'attachment; filename="tai_lieu_noi_bo.xlsx"';
+        return response($response->body(), $response->status())
+            ->header('Content-Type', $contentType)
+            ->header('Content-Disposition', $contentDisposition);
     }
 
     public function getKnowledgeJobs(Request $request)
@@ -352,5 +372,286 @@ class ChatbotAdminController extends Controller
     public function getFeedbackList(Request $request)
     {
         return $this->proxyResponse($this->aiChatService->getAdminFeedbackList($request->all()));
+    }
+
+    // === Phase 2 Admin Endpoints (4.5 - 4.18) ===
+
+    public function getSessionStats(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getAdminSessionStats($request->query()));
+    }
+
+    public function getCitationsStats(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getAdminCitationsStats($request->query()));
+    }
+
+    public function getAlertEmails()
+    {
+        return $this->proxyResponse($this->aiChatService->getAlertEmails());
+    }
+
+    public function updateAlertEmails(Request $request)
+    {
+        $validated = $request->validate([
+            'emails' => 'present|array',
+            'emails.*' => 'email',
+        ]);
+        return $this->proxyResponse($this->aiChatService->updateAlertEmails($validated['emails']));
+    }
+
+    public function testAlertEmails()
+    {
+        return $this->proxyResponse($this->aiChatService->testAlertEmails());
+    }
+
+    public function getPageScenarios()
+    {
+        return $this->proxyResponse($this->aiChatService->getPageScenarios());
+    }
+
+    public function updatePageScenario(Request $request, $page, $language)
+    {
+        return $this->proxyResponse($this->aiChatService->updatePageScenario($page, $language, $request->all()));
+    }
+
+    public function resetPageScenario($page, $language)
+    {
+        return $this->proxyResponse($this->aiChatService->resetPageScenario($page, $language));
+    }
+
+    public function getConfigHistory(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getConfigHistory($request->query()));
+    }
+
+    public function restoreConfigHistory(Request $request, $id)
+    {
+        $version = in_array($request->input('version'), ['before', 'after'], true)
+            ? $request->input('version')
+            : 'before';
+        return $this->proxyResponse($this->aiChatService->restoreConfigHistory($id, $version));
+    }
+
+    public function getQualityReport(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getQualityReport($request->query()));
+    }
+
+    public function getQualityReview(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getQualityReview($request->query()));
+    }
+
+    public function getQualityImprovements(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getQualityImprovements($request->query()));
+    }
+
+    public function createQualityImprovement(Request $request)
+    {
+        $validated = $request->validate([
+            'message_id' => 'required|string|max:120',
+            'note' => 'nullable|string|max:1000',
+        ]);
+        return $this->proxyResponse($this->aiChatService->createQualityImprovement($validated));
+    }
+
+    public function updateQualityImprovement(Request $request, $id)
+    {
+        return $this->proxyResponse($this->aiChatService->updateQualityImprovement($id, $request->all()));
+    }
+
+    public function deleteQualityImprovement($id)
+    {
+        return $this->proxyResponse($this->aiChatService->deleteQualityImprovement($id));
+    }
+
+    public function getWeeklyReportSettings()
+    {
+        return $this->proxyResponse($this->aiChatService->getWeeklyReportSettings());
+    }
+
+    public function updateWeeklyReportSettings(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->updateWeeklyReportSettings($request->all()));
+    }
+
+    public function previewWeeklyReport(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->previewWeeklyReport($request->query()));
+    }
+
+    public function sendWeeklyReportNow(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->sendWeeklyReportNow($request->query()));
+    }
+
+    public function getModelRollout()
+    {
+        return $this->proxyResponse($this->aiChatService->getModelRollout());
+    }
+
+    public function updateModelRollout(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->updateModelRollout($request->all()));
+    }
+
+    public function rollbackModelRollout()
+    {
+        return $this->proxyResponse($this->aiChatService->rollbackModelRollout());
+    }
+
+    public function createRolloutApproval(Request $request)
+    {
+        $user = auth('web')->user();
+        $validated = $request->validate([
+            'eval_run_id' => 'required|integer|min:1',
+            'note' => 'nullable|string|max:1000',
+        ]);
+        $validated['requested_by'] = $user?->name ?: 'Admin';
+        return $this->proxyResponse($this->aiChatService->createRolloutApproval($validated));
+    }
+
+    public function getRolloutApprovals(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getRolloutApprovals($request->query()));
+    }
+
+    public function decideRolloutApproval(Request $request, $id)
+    {
+        $user = auth('web')->user();
+        if (!$user) {
+            return response()->json(['detail' => 'Chưa đăng nhập'], 401);
+        }
+
+        // Mục 4.15: Website tự kiểm tra vai trò Quản lý / Lãnh đạo, không cho người dùng tự nhập level/name
+        $groupName = mb_strtolower((string) ($user->group->name ?? ''), 'UTF-8');
+        $allowedLevels = [];
+        if ($user->isSuperAdmin()) {
+            $allowedLevels = ['manager', 'leader'];
+        } elseif (str_contains($groupName, 'lãnh đạo') || str_contains($groupName, 'lanh dao') || str_contains($groupName, '(lđ)')) {
+            $allowedLevels = ['leader'];
+        } elseif (str_contains($groupName, 'quản lý') || str_contains($groupName, 'quan ly') || str_contains($groupName, '(ql)')) {
+            $allowedLevels = ['manager'];
+        }
+
+        if (empty($allowedLevels)) {
+            return response()->json([
+                'detail' => 'Chỉ tài khoản vai trò Quản lý hoặc Lãnh đạo mới có quyền phê duyệt triển khai model AI.',
+            ], 403);
+        }
+
+        $requestedLevel = $request->input('level');
+        $level = in_array($requestedLevel, $allowedLevels, true) ? $requestedLevel : $allowedLevels[0];
+
+        $validated = $request->validate([
+            'approve' => 'required|boolean',
+            'note' => 'nullable|string|max:1000',
+        ]);
+
+        if (!$validated['approve'] && trim((string) ($validated['note'] ?? '')) === '') {
+            return response()->json(['detail' => 'Vui lòng nhập lý do khi từ chối phê duyệt.'], 422);
+        }
+
+        return $this->proxyResponse($this->aiChatService->decideRolloutApproval($id, [
+            'level' => $level,
+            'approve' => (bool) $validated['approve'],
+            'name' => (string) $user->name,
+            'note' => (string) ($validated['note'] ?? ''),
+        ]));
+    }
+
+    public function compareModelRollout(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->compareModelRollout($request->query()));
+    }
+
+    public function getConfigDrafts()
+    {
+        return $this->proxyResponse($this->aiChatService->getConfigDrafts());
+    }
+
+    public function saveConfigDraft(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->saveConfigDraft($request->all()));
+    }
+
+    public function applyConfigDrafts(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->applyConfigDrafts($request->all()));
+    }
+
+    public function deleteConfigDraft(Request $request)
+    {
+        $scope = (string) $request->query('scope', '');
+        $target = (string) $request->query('target', '');
+        return $this->proxyResponse($this->aiChatService->deleteConfigDraft($scope, $target));
+    }
+
+    public function startEvalRun(Request $request)
+    {
+        $payload = [];
+        if ($request->filled('model')) {
+            $payload['model'] = (string) $request->input('model');
+        }
+        return $this->proxyResponse($this->aiChatService->startEvalRun($payload));
+    }
+
+    public function getEvalRuns(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->getEvalRuns($request->query()));
+    }
+
+    public function getEvalRunDetail($id)
+    {
+        return $this->proxyResponse($this->aiChatService->getEvalRunDetail($id));
+    }
+
+    public function compareEvalRuns(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->compareEvalRuns($request->query()));
+    }
+
+    public function getEvalSettings()
+    {
+        return $this->proxyResponse($this->aiChatService->getEvalSettings());
+    }
+
+    public function updateEvalSettings(Request $request)
+    {
+        return $this->proxyResponse($this->aiChatService->updateEvalSettings($request->all()));
+    }
+
+    public function getProceduresStatus()
+    {
+        return $this->proxyResponse($this->aiChatService->getProceduresStatus());
+    }
+
+    public function exportProceduresExcel()
+    {
+        $response = $this->aiChatService->exportProceduresExcel();
+        if (!$response->successful()) {
+            return $this->proxyResponse($response);
+        }
+        $contentType = $response->header('Content-Type') ?? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        $contentDisposition = $response->header('Content-Disposition') ?? 'attachment; filename="kho_thu_tuc.xlsx"';
+        return response($response->body(), $response->status())
+            ->header('Content-Type', $contentType)
+            ->header('Content-Disposition', $contentDisposition);
+    }
+
+    public function importProceduresExcel(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx|max:5120',
+        ], [
+            'file.required' => 'Vui lòng chọn file Excel (.xlsx).',
+            'file.mimes' => 'Chỉ hỗ trợ file định dạng .xlsx.',
+            'file.max' => 'File không được vượt quá 5MB.',
+        ]);
+
+        $dryRun = filter_var($request->query('dry_run', 'true'), FILTER_VALIDATE_BOOLEAN);
+        return $this->proxyResponse($this->aiChatService->importProceduresExcel($request->file('file'), $dryRun));
     }
 }

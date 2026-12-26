@@ -153,7 +153,7 @@ if (!function_exists('formatLegalStatusSummary')) {
                             <button class="btn btn-sm text-muted float-end" title="Ẩn tiêu chí này" onclick="hideCriteria(this)"><i class="fal fa-eye-slash"></i></button></td>
                             @foreach($projects as $p)
                             <td class="p-3 price-cell cursor-pointer" data-val="{{ $p->price ?? 0 }}" onclick="showCriteriaDetail('{{ __('app.criteria_4') }}', '{{ rawurlencode($p->name) }}', '{{ rawurlencode(formatCriteriaDetail($p->estimated_cost)) }}', '')">
-        {{ $p->price ? formatDecimalByLocale($p->price, null, 0) . ' ' . __('app.billion_vnd') : __('app.updating') }} <i class="fal fa-info-circle text-muted ms-1"></i>
+        {{ $p->price ? formatPriceByLocale($p->price) . ' ' . __('app.billion_vnd') : __('app.updating') }} <i class="fal fa-info-circle text-muted ms-1"></i>
     </td>
                             @endforeach
                         </tr>
@@ -213,6 +213,62 @@ if (!function_exists('formatLegalStatusSummary')) {
                 </div>
             </div>
         </div>
+
+        <!-- NHẬN XÉT AI CHO TRANG SO SÁNH DỰ ÁN (v2 section 3.8) -->
+        @php
+            $aiCompareProjectIds = $projects->take(3)->pluck('id')->map(fn($id) => (int) $id)->values()->all();
+            $isEnCompare = app()->getLocale() === 'en';
+        @endphp
+        @if(count($aiCompareProjectIds) >= 2)
+        <div class="card shadow-sm border-0 rounded-3 mt-4" id="ai-compare-review-card">
+            <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h5 class="fw-bold text-primary mb-0">
+                        <i class="fas fa-robot me-2"></i>{{ $isEnCompare ? 'AI Comparison Review' : 'Nhận xét & Phân tích từ Trợ lý AI' }}
+                    </h5>
+                    @if(count($projects) > 3)
+                        <small class="text-muted">{{ $isEnCompare ? 'AI review compares up to 3 projects (using the first 3 projects above).' : 'Trợ lý AI hỗ trợ nhận xét tối đa 3 dự án (đang phân tích 3 dự án đầu tiên).' }}</small>
+                    @endif
+                </div>
+                <span class="badge bg-light text-secondary border" id="ai-compare-cache-badge" style="display:none;"></span>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-9">
+                        <label for="ai-compare-needs" class="form-label small fw-semibold text-secondary mb-1">
+                            {{ $isEnCompare ? 'Your investment needs (optional, max 500 chars)' : 'Nhu cầu đầu tư của bạn (tùy chọn, tối đa 500 ký tự)' }}
+                        </label>
+                        <input type="text" id="ai-compare-needs" maxlength="500" class="form-control"
+                               placeholder="{{ $isEnCompare ? 'e.g. Need ~5 ha for electronics factory near airport...' : 'VD: Cần khoảng 5 ha đất làm nhà máy điện tử, gần sân bay...' }}">
+                    </div>
+                    <div class="col-md-3 d-grid">
+                        <button type="button" class="btn btn-primary text-white" id="btn-run-ai-compare" onclick="runAiCompareReview()">
+                            <i class="fas fa-magic me-1"></i>{{ $isEnCompare ? 'Analyze with AI' : 'Phân tích bằng AI' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div id="ai-compare-loading" style="display:none;" class="text-center py-4 text-secondary">
+                    <div class="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
+                    <span>{{ $isEnCompare ? 'AI is analyzing project profiles (takes ~5–8 seconds)...' : 'Trợ lý AI đang đối chiếu hồ sơ các dự án (mất khoảng 5–8 giây)...' }}</span>
+                </div>
+
+                <div id="ai-compare-error" style="display:none;" class="alert alert-warning mb-0"></div>
+
+                <div id="ai-compare-result" style="display:none;">
+                    <div class="alert alert-primary bg-opacity-10 border-primary-subtle mb-3">
+                        <div class="fw-bold mb-1"><i class="fas fa-lightbulb me-1"></i>{{ $isEnCompare ? 'Summary' : 'Nhận xét tổng quan' }}</div>
+                        <div id="ai-compare-summary"></div>
+                    </div>
+                    <div class="row g-3 mb-3" id="ai-compare-projects-grid"></div>
+                    <div class="bg-light rounded p-3 border" id="ai-compare-diff-box" style="display:none;">
+                        <div class="fw-bold text-dark mb-2"><i class="fas fa-exchange-alt me-1 text-primary"></i>{{ $isEnCompare ? 'Key Differences' : 'Điểm khác biệt chính' }}</div>
+                        <ul class="mb-0 ps-3" id="ai-compare-differences"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 </div>
 
@@ -237,6 +293,110 @@ if (!function_exists('formatLegalStatusSummary')) {
 
 @push('bottom')
 <script>
+    const AI_COMPARE_PROJECT_IDS = @json($projects->take(3)->pluck('id')->map(fn($id) => (int) $id)->values()->all());
+    const AI_COMPARE_LOCALE = @json(app()->getLocale() === 'en' ? 'en' : 'vi');
+
+    function escapeCompareHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    async function runAiCompareReview() {
+        if (!AI_COMPARE_PROJECT_IDS || AI_COMPARE_PROJECT_IDS.length < 2) return;
+        const btn = document.getElementById('btn-run-ai-compare');
+        const loading = document.getElementById('ai-compare-loading');
+        const errBox = document.getElementById('ai-compare-error');
+        const resBox = document.getElementById('ai-compare-result');
+        const badge = document.getElementById('ai-compare-cache-badge');
+        const needs = (document.getElementById('ai-compare-needs')?.value || '').trim();
+
+        if (btn) btn.disabled = true;
+        if (loading) loading.style.display = 'block';
+        if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+        if (resBox) resBox.style.display = 'none';
+        if (badge) badge.style.display = 'none';
+
+        try {
+            const resp = await fetch('/chat/compare-review', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                body: JSON.stringify({
+                    project_ids: AI_COMPARE_PROJECT_IDS,
+                    language: AI_COMPARE_LOCALE,
+                    needs: needs || undefined
+                })
+            });
+
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                throw new Error(data.detail || data.message || (AI_COMPARE_LOCALE === 'en' ? 'Unable to generate AI review right now.' : 'Hiện chưa tạo được nhận xét AI. Vui lòng thử lại sau.'));
+            }
+
+            document.getElementById('ai-compare-summary').textContent = data.summary || '';
+            if (badge && data.cached) {
+                badge.textContent = AI_COMPARE_LOCALE === 'en' ? 'Cached result' : 'Kết quả từ bộ nhớ đệm';
+                badge.style.display = 'inline-block';
+            }
+
+            const grid = document.getElementById('ai-compare-projects-grid');
+            grid.innerHTML = '';
+            const colClass = (data.projects && data.projects.length === 2) ? 'col-md-6' : 'col-md-4';
+            (data.projects || []).forEach(p => {
+                const strengths = (p.strengths || []).map(s => `<li>${escapeCompareHtml(s)}</li>`).join('') || `<li class="text-muted">${AI_COMPARE_LOCALE === 'en' ? 'No data' : 'Chưa có dữ liệu'}</li>`;
+                const limitations = (p.limitations || []).map(s => `<li>${escapeCompareHtml(s)}</li>`).join('') || `<li class="text-muted">${AI_COMPARE_LOCALE === 'en' ? 'None noted' : 'Không có ghi nhận'}</li>`;
+                const missing = (p.missing || []).length
+                    ? (p.missing || []).map(s => `<span class="badge bg-light text-secondary border me-1 mb-1">${escapeCompareHtml(s)}</span>`).join('')
+                    : `<span class="text-muted small">${AI_COMPARE_LOCALE === 'en' ? 'Complete' : 'Đầy đủ'}</span>`;
+
+                grid.insertAdjacentHTML('beforeend', `
+                    <div class="${colClass}">
+                        <div class="card h-100 border">
+                            <div class="card-header bg-light fw-bold">
+                                ${p.url ? `<a href="${escapeCompareHtml(p.url)}" target="_blank" rel="noopener" class="text-dark text-decoration-none">${escapeCompareHtml(p.name)}</a>` : escapeCompareHtml(p.name)}
+                            </div>
+                            <div class="card-body small">
+                                <div class="fw-semibold text-success mb-1"><i class="fas fa-check-circle me-1"></i>${AI_COMPARE_LOCALE === 'en' ? 'Strengths' : 'Điểm mạnh'}</div>
+                                <ul class="ps-3 mb-2">${strengths}</ul>
+                                <div class="fw-semibold text-warning mb-1"><i class="fas fa-exclamation-circle me-1"></i>${AI_COMPARE_LOCALE === 'en' ? 'Limitations' : 'Hạn chế'}</div>
+                                <ul class="ps-3 mb-2">${limitations}</ul>
+                                <div class="fw-semibold text-secondary mb-1"><i class="fas fa-info-circle me-1"></i>${AI_COMPARE_LOCALE === 'en' ? 'Missing data' : 'Hồ sơ chưa có'}</div>
+                                <div>${missing}</div>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            });
+
+            const diffBox = document.getElementById('ai-compare-diff-box');
+            const diffList = document.getElementById('ai-compare-differences');
+            diffList.innerHTML = '';
+            if (Array.isArray(data.differences) && data.differences.length > 0) {
+                data.differences.forEach(d => {
+                    diffList.insertAdjacentHTML('beforeend', `<li class="mb-1">${escapeCompareHtml(d)}</li>`);
+                });
+                diffBox.style.display = 'block';
+            } else {
+                diffBox.style.display = 'none';
+            }
+
+            if (resBox) resBox.style.display = 'block';
+        } catch (err) {
+            if (errBox) {
+                errBox.textContent = err.message || 'Lỗi kết nối Trợ lý AI.';
+                errBox.style.display = 'block';
+            }
+        } finally {
+            if (loading) loading.style.display = 'none';
+            if (btn) btn.disabled = false;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         highlightBestWorst('.area-cell', true); // Area: higher is better
         highlightBestWorst('.occ-cell', true);  // Occupancy: higher is better

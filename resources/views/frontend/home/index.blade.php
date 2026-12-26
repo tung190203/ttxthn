@@ -207,12 +207,12 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 var pjSearchFull = document.getElementById('pjSearchFull');
                 var pjSearchMini = document.getElementById('pjSearchMini');
                 if (pjSearchFull) {
-                    pjSearchFull.style.visibility = '';
+                    pjSearchFull.style.visibility = 'visible';
                     pjSearchFull.style.opacity = '1';
                     pjSearchFull.style.pointerEvents = 'auto';
                 }
                 if (pjSearchMini) {
-                    pjSearchMini.style.visibility = '';
+                    pjSearchMini.style.visibility = 'visible';
                     pjSearchMini.style.opacity = '1';
                     pjSearchMini.style.pointerEvents = 'auto';
                 }
@@ -299,7 +299,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                 </div>
             </div>
 
-            <div class="pj-search" id="pjSearchFull" style="visibility: hidden;">
+            <div class="pj-search" id="pjSearchFull">
                 <div class="container py-3"
                     style="position: absolute; top:50%;left:50%;transform: translate(-50%,-100%);">
                     <!-- FORM: TÌM KIẾM DỰ ÁN -->
@@ -444,7 +444,7 @@ $isDirectMap = request()->has('skip_intro') || request()->get('skip_intro') === 
                     </div>
                 </div>
             </div>
-            <div class="pj-search" id="pjSearchMini" style="visibility: hidden;">
+            <div class="pj-search" id="pjSearchMini">
             <div class="container py-3" style="position: absolute; top:50%;left:50%;transform: translate(-50%,-100%);">
                     <div class="pj-search__body custom_body tab-content active" id="projectTabContentMini"
                         style="border-bottom-left-radius:8px !important">
@@ -1451,7 +1451,8 @@ html {
 }
 
 .page__sections {
-    height: calc(100vh - 0px);
+    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
     scroll-snap-type: y mandatory;
     scroll-behavior: smooth;
@@ -1460,7 +1461,8 @@ html {
 
 .page__sections>section,
 .page__sections>.pj-search {
-    min-height: calc(100vh - 0px);
+    min-height: 100vh;
+    min-height: 100dvh;
     scroll-snap-align: start;
     scroll-snap-stop: always;
 }
@@ -2648,12 +2650,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const pjSearchFull = document.getElementById('pjSearchFull');
         const pjSearchMini = document.getElementById('pjSearchMini');
         if (pjSearchFull) {
-            pjSearchFull.style.visibility = '';
+            pjSearchFull.style.visibility = 'visible';
             pjSearchFull.style.opacity = '1';
             pjSearchFull.style.pointerEvents = 'auto';
         }
         if (pjSearchMini) {
-            pjSearchMini.style.visibility = '';
+            pjSearchMini.style.visibility = 'visible';
             pjSearchMini.style.opacity = '1';
             pjSearchMini.style.pointerEvents = 'auto';
         }
@@ -3828,12 +3830,12 @@ window.portalFlyToProject = function(item) {
     const pjSearchFull = document.getElementById('pjSearchFull');
     const pjSearchMini = document.getElementById('pjSearchMini');
     if (pjSearchFull) {
-        pjSearchFull.style.visibility = '';
+        pjSearchFull.style.visibility = 'visible';
         pjSearchFull.style.opacity = '1';
         pjSearchFull.style.pointerEvents = 'auto';
     }
     if (pjSearchMini) {
-        pjSearchMini.style.visibility = '';
+        pjSearchMini.style.visibility = 'visible';
         pjSearchMini.style.opacity = '1';
         pjSearchMini.style.pointerEvents = 'auto';
     }
@@ -5923,11 +5925,10 @@ function createProjectPopupContent(loc) {
     const detailUrl = localizePopupUrl(loc.link);
     const tourUrl = loc.link_vrtour;
     let tourButtonHtml = '';
-    if (tourUrl) {
-        if (tourUrl !== 'null' && tourUrl.trim() !== '') {
-            tourButtonHtml =
-                `<a href="${tourUrl}" target="_blank" class="btn btn-sm btn-secondary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.virtual_tour') }}</a>`;
-        }
+    if (tourUrl && tourUrl !== 'null' && tourUrl.trim() !== '') {
+        const vrTargetUrl = loc.slug ? localizePopupUrl('/vrtour/' + encodeURIComponent(loc.slug)) : tourUrl;
+        tourButtonHtml =
+            `<a href="${vrTargetUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary text-white" style="font-size:11.5px; padding:4px 8px; white-space:nowrap; line-height:1.3;">{{ __('app.virtual_tour') }}</a>`;
     }
 
     const districtText = Array.isArray(loc.districts) ?

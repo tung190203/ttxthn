@@ -148,14 +148,7 @@ class AIChatMonitorController extends Controller
             $endDate = $request->get('end_date', now()->format('Y-m-d'));
 
             $baseUrl = config('services.ai_chat.api_url');
-            $apiKey = config('services.ai_chat.api_key');
-            $adminKey = config('services.ai_chat.api_admin_key');
-
-            $headers = [
-                'X-API-Key' => $apiKey,
-                'X-Admin-API-Key' => $adminKey,
-                'Content-Type' => 'application/json'
-            ];
+            $headers = $this->aiChatService->buildAdminHeaders(true);
 
             // Using Http Pool to fetch data in parallel to avoid blocking the single-threaded server.
             $responses = Http::pool(fn ($pool) => [
@@ -228,14 +221,7 @@ class AIChatMonitorController extends Controller
             $endDate = $request->get('end_date', now()->format('Y-m-d'));
 
             $baseUrl = config('services.ai_chat.api_url');
-            $apiKey = config('services.ai_chat.api_key');
-            $adminKey = config('services.ai_chat.api_admin_key');
-
-            $headers = [
-                'X-API-Key' => $apiKey,
-                'X-Admin-API-Key' => $adminKey,
-                'Content-Type' => 'application/json'
-            ];
+            $headers = $this->aiChatService->buildAdminHeaders(true);
 
             $responses = Http::pool(fn ($pool) => [
                 $pool->as('latency')->withHeaders($headers)->timeout(10)->get($baseUrl . '/api/v1/admin/stats/latency', [

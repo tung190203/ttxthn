@@ -188,13 +188,20 @@ class LegalDocumentController extends Controller
             $fileSize = (int) $file->getSize();
             $fileExt = $ext;
 
-            // Tự động trích xuất text toàn văn từ file PDF/DOCX/TXT vừa upload
+            // Tự động trích xuất text toàn văn từ file PDF/DOCX/TXT vừa upload (bọc try/catch tránh lỗi 500)
             $absPath = Storage::disk('local')->path($storedPath);
-            $autoText = $extractor->extract($absPath, $ext);
-            if (mb_strlen(trim($autoText)) >= 20) {
+            $autoText = '';
+            try {
+                $autoText = $extractor->extract($absPath, $ext);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('LegalDocument PDF extract failed: ' . $e->getMessage(), [
+                    'file' => $fileName,
+                ]);
+            }
+            if (mb_strlen(trim($autoText), 'UTF-8') >= 20) {
                 $extractedText = $autoText;
                 $ocrWarning = null;
-            } elseif (mb_strlen(trim($extractedText)) < 20) {
+            } elseif (mb_strlen(trim($extractedText), 'UTF-8') < 20) {
                 // Báo lỗi OCR rõ ràng cho BTV, không lập chỉ mục rỗng âm thầm
                 $ocrWarning = 'Tệp đính kèm không trích xuất được nội dung văn bản (có thể là file scan dạng ảnh hoặc PDF mã hóa). Vui lòng thực hiện OCR hoặc nhập nội dung toàn văn thủ công để đảm bảo tìm kiếm toàn văn và lập chỉ mục AI.';
             } else {

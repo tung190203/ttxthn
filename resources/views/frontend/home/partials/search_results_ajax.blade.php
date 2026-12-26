@@ -43,7 +43,7 @@
                                     <img class="me-2" src="{{ asset('/images/icon-save-money.svg') }}" alt=""/>
                                     <span>
                                         @if($item->price !== null && $item->price !== '')
-                                            {{ formatDecimalByLocale($item->price, null, 0)}} {{ __('app.billion_vnd') }}
+                                            {{ formatPriceByLocale($item->price) }} {{ __('app.billion_vnd') }}
                                         @else
                                             {{ __('app.updating') }}
                                         @endif

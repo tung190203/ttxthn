@@ -222,6 +222,38 @@ return [
                         'sessions' => [
                             'title' => 'Lịch sử & Insight',
                             'route' => 'backend_chatbot_sessions'
+                        ],
+                        'page_scenarios' => [
+                            'title' => 'Kịch bản theo trang',
+                            'route' => 'backend_chatbot_page_scenarios'
+                        ],
+                        'quality' => [
+                            'title' => 'Chất lượng trả lời',
+                            'route' => 'backend_chatbot_quality'
+                        ],
+                        'weekly_reports' => [
+                            'title' => 'Báo cáo tuần LĐ',
+                            'route' => 'backend_chatbot_weekly_reports'
+                        ],
+                        'citations' => [
+                            'title' => 'Nguồn trích dẫn',
+                            'route' => 'backend_chatbot_citations'
+                        ],
+                        'model_cycle' => [
+                            'title' => 'Chu kỳ cải tiến & Model',
+                            'route' => 'backend_chatbot_model_cycle'
+                        ],
+                        'procedures' => [
+                            'title' => 'Kho thủ tục HC',
+                            'route' => 'backend_chatbot_procedures'
+                        ],
+                        'config_history' => [
+                            'title' => 'Lịch sử & Bản nháp',
+                            'route' => 'backend_chatbot_config_history'
+                        ],
+                        'alert_emails' => [
+                            'title' => 'Email cảnh báo AI',
+                            'route' => 'backend_chatbot_alert_emails'
                         ]
                     ]
                 ],

@@ -22,11 +22,43 @@ class DocumentTextExtractor
             default => '',
         };
 
+        $text = $this->sanitizeUtf8($text);
+        if ($text === '') {
+            return '';
+        }
+
         $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', ' ', $text) ?? $text;
         $text = preg_replace('/[ \t]+/u', ' ', $text) ?? $text;
         $text = preg_replace('/\R{3,}/u', "\n\n", $text) ?? $text;
 
-        return mb_substr(trim($text), 0, 200000);
+        return mb_substr(trim($text), 0, 200000, 'UTF-8');
+    }
+
+    /**
+     * Loại bỏ toàn bộ byte UTF-8 không hợp lệ và ký tự replacement (U+FFFD)
+     * để tránh lỗi MySQL 1366 (Incorrect string value) khi lưu vào cột utf8mb4.
+     */
+    protected function sanitizeUtf8(string $text): string
+    {
+        if ($text === '') {
+            return '';
+        }
+
+        if (function_exists('iconv')) {
+            $cleaned = @iconv('UTF-8', 'UTF-8//IGNORE', $text);
+            if (is_string($cleaned)) {
+                $text = $cleaned;
+            }
+        }
+
+        if (function_exists('mb_convert_encoding')) {
+            $text = @mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+        }
+
+        // Loại bỏ ký tự thay thế Unicode bị lỗi font () và các byte null
+        $text = str_replace(["\0", "\u{FFFD}"], '', (string) $text);
+
+        return $text;
     }
 
     protected function extractDocx(string $path): string
@@ -64,39 +96,80 @@ class DocumentTextExtractor
             }
         }
 
-        // 2. Fallback thuần PHP: giải nén FlateDecode streams và đọc chuỗi text PDF
+        // 2. Fallback thuần PHP: giải nén FlateDecode streams và đọc chuỗi text PDF (bỏ qua stream quá lớn / ảnh)
+        $fileSize = @filesize($path);
+        if ($fileSize === false || $fileSize > 15 * 1024 * 1024) {
+            return '';
+        }
+
         $raw = @file_get_contents($path);
         if (!is_string($raw) || $raw === '') {
             return '';
         }
 
         $chunks = [];
-        if (preg_match_all('/stream[\r\n]+(.*?)[\r\n]+endstream/s', $raw, $matches)) {
-            foreach ($matches[1] as $stream) {
-                $decoded = @gzuncompress($stream);
-                if ($decoded === false) {
-                    $decoded = @gzinflate($stream);
-                }
-                if ($decoded === false) {
-                    $decoded = $stream;
-                }
+        $offset = 0;
+        $totalLen = strlen($raw);
+        $maxStreams = 800;
+        $streamCount = 0;
 
-                if (preg_match_all('/\(([^()]*)\)\s*Tj/s', $decoded, $tjMatches)) {
-                    foreach ($tjMatches[1] as $t) {
-                        $chunks[] = $this->unescapePdfString($t);
-                    }
+        while ($streamCount < $maxStreams && ($startPos = strpos($raw, 'stream', $offset)) !== false) {
+            $streamCount++;
+            $dataStart = $startPos + 6;
+            if ($dataStart < $totalLen && $raw[$dataStart] === "\r") {
+                $dataStart++;
+            }
+            if ($dataStart < $totalLen && $raw[$dataStart] === "\n") {
+                $dataStart++;
+            }
+
+            $endPos = strpos($raw, 'endstream', $dataStart);
+            if ($endPos === false) {
+                break;
+            }
+            $offset = $endPos + 9;
+
+            $streamLen = $endPos - $dataStart;
+            // Bỏ qua stream ảnh / nhị phân quá lớn (> 512KB) để tránh tràn RAM
+            if ($streamLen <= 0 || $streamLen > 524288) {
+                continue;
+            }
+
+            $stream = substr($raw, $dataStart, $streamLen);
+            $decoded = @gzuncompress($stream);
+            if ($decoded === false) {
+                $decoded = @gzinflate($stream);
+            }
+            if ($decoded === false) {
+                $decoded = $stream;
+            }
+
+            if (preg_match_all('/\(([^()]*)\)\s*Tj/s', $decoded, $tjMatches)) {
+                foreach ($tjMatches[1] as $t) {
+                    $chunks[] = $this->unescapePdfString($t);
                 }
-                if (preg_match_all('/\[(.*?)\]\s*TJ/s', $decoded, $arrMatches)) {
-                    foreach ($arrMatches[1] as $arr) {
-                        if (preg_match_all('/\(([^()]*)\)/s', $arr, $inner)) {
-                            $chunks[] = implode('', array_map([$this, 'unescapePdfString'], $inner[1]));
-                        }
+            }
+            if (preg_match_all('/\[(.*?)\]\s*TJ/s', $decoded, $arrMatches)) {
+                foreach ($arrMatches[1] as $arr) {
+                    if (preg_match_all('/\(([^()]*)\)/s', $arr, $inner)) {
+                        $chunks[] = implode('', array_map([$this, 'unescapePdfString'], $inner[1]));
                     }
                 }
             }
         }
 
-        return implode("\n", array_filter($chunks, fn($c) => trim($c) !== ''));
+        $joined = implode("\n", array_filter($chunks, fn($c) => trim($c) !== ''));
+        $cleaned = $this->sanitizeUtf8($joined);
+
+        // Nếu PDF dùng font CID mã hóa nên fallback PHP chỉ đọc được ký tự rác -> trả rỗng để hiện cảnh báo OCR
+        if ($cleaned !== '' && mb_strlen($cleaned, 'UTF-8') >= 20) {
+            $readable = preg_replace('/[^\p{L}\p{N}\s.,;:\/\-()]+/u', '', $cleaned) ?? '';
+            if (mb_strlen($readable, 'UTF-8') / max(1, mb_strlen($cleaned, 'UTF-8')) < 0.45) {
+                return '';
+            }
+        }
+
+        return $cleaned;
     }
 
     protected function unescapePdfString(string $str): string

@@ -50,6 +50,19 @@ function formatDecimalByLocale($value, ?string $locale = null, int $fractionDigi
     return number_format((float) ($value ?? 0), $fractionDigits, $decimalSeparator, $thousandSeparator);
 }
 
+if (!function_exists('formatPriceByLocale')) {
+    function formatPriceByLocale($value, ?string $locale = null): string
+    {
+        $numeric = (float) ($value ?? 0);
+        $formattedNormalized = rtrim(rtrim(number_format($numeric, 2, '.', ''), '0'), '.');
+        $fractionDigits = str_contains($formattedNormalized, '.')
+            ? strlen(explode('.', $formattedNormalized)[1])
+            : 0;
+
+        return formatDecimalByLocale($numeric, $locale, $fractionDigits);
+    }
+}
+
 if (!function_exists('primary_url')) {
     function primary_url(string $path = ''): string
     {
