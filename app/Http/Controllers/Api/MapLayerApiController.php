@@ -53,7 +53,7 @@ class MapLayerApiController extends Controller
             if (!File::exists($gzFile) || File::lastModified($gzFile) < File::lastModified($cacheFile)) {
                 $raw = @file_get_contents($cacheFile);
                 if (is_string($raw) && $raw !== '') {
-                    $gz = gzencode($raw, 6);
+                    $gz = gzencode($raw, 9);
                     if ($gz !== false) {
                         $tmpGz = $gzFile . '.tmp_' . uniqid('', true);
                         if (@file_put_contents($tmpGz, $gz) !== false) {
@@ -79,11 +79,11 @@ class MapLayerApiController extends Controller
     {
         $request = $request ?? request();
         $sourcePath = public_path('js/boundaries.js');
-        $cacheFile = storage_path('framework/cache/layer_geojson_boundary.json');
+        $cacheFile = storage_path('framework/cache/layer_geojson_boundary_v2.json');
 
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
-            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
+            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 86400) {
                 return $this->serveCachedGeoJson($request, $cacheFile);
             }
         }
@@ -101,7 +101,7 @@ class MapLayerApiController extends Controller
                         $polyCoords = [];
                         foreach ($coords as $pt) {
                             if (is_array($pt) && count($pt) >= 2) {
-                                $polyCoords[] = [(float)$pt[1], (float)$pt[0]];
+                                $polyCoords[] = [round((float)$pt[1], 5), round((float)$pt[0], 5)];
                             }
                         }
                         if (!empty($polyCoords) && $polyCoords[0] !== end($polyCoords)) {
@@ -150,11 +150,11 @@ class MapLayerApiController extends Controller
     {
         $request = $request ?? request();
         $sourcePath = public_path('js/railways/railways.js');
-        $cacheFile = storage_path('framework/cache/layer_geojson_railway.json');
+        $cacheFile = storage_path('framework/cache/layer_geojson_railway_v2.json');
 
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
-            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
+            if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 86400) {
                 return $this->serveCachedGeoJson($request, $cacheFile);
             }
         }
@@ -178,7 +178,7 @@ class MapLayerApiController extends Controller
                                     $subPts = [];
                                     foreach ($subLine as $pt) {
                                         if (is_array($pt) && count($pt) >= 2) {
-                                            $subPts[] = [(float)$pt[1], (float)$pt[0]];
+                                            $subPts[] = [round((float)$pt[1], 6), round((float)$pt[0], 6)];
                                         }
                                     }
                                     if (!empty($subPts)) {
@@ -193,7 +193,7 @@ class MapLayerApiController extends Controller
                                 $linePts = [];
                                 foreach ($rawCoords as $pt) {
                                     if (is_array($pt) && count($pt) >= 2) {
-                                        $linePts[] = [(float)$pt[1], (float)$pt[0]];
+                                        $linePts[] = [round((float)$pt[1], 6), round((float)$pt[0], 6)];
                                     }
                                 }
                                 $geometry = [

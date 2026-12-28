@@ -57,7 +57,7 @@ class HomeController extends Controller
         $activeIndustryId = $request->industry;
         $cacheKey = 'home_index_public_' . $locale . '_' . ($activeIndustryId ?: 'all');
 
-        $cachedData = Cache::remember($cacheKey, 60, function () use ($locale, $activeIndustryId) {
+        $cachedData = Cache::remember($cacheKey, 180, function () use ($locale, $activeIndustryId) {
             $setting = Setting::getAllSetting();
             $setting['meta_title'] = $locale === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
             $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve', 'approved')->get();
@@ -259,7 +259,7 @@ class HomeController extends Controller
         $hasIsInvestFilter = !is_null($isInvestFilter) && $isInvestFilter !== '';
         $sidebarCacheKey = 'projects_sidebar_' . app()->getLocale() . '_' . ($hasIsInvestFilter ? $isInvestFilter : 'all');
 
-        $sidebarData = Cache::remember($sidebarCacheKey, 60, function () use ($hasIsInvestFilter, $isInvestFilter) {
+        $sidebarData = Cache::remember($sidebarCacheKey, 180, function () use ($hasIsInvestFilter, $isInvestFilter) {
             $list_post_popular = Post::popular(Post::POSTS_TAKE)->where('status', Post::STATUS_ACTIVE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())->get();
 
             $list_types = ProjectType::all()->map(function ($type) {
@@ -1663,7 +1663,7 @@ class HomeController extends Controller
         ];
 
         if (!$guest) {
-            Cache::put($guestUpdatesCacheKey, $payload, 60);
+            Cache::put($guestUpdatesCacheKey, $payload, 180);
         }
 
         return response()->json($payload);

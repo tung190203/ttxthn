@@ -41,7 +41,7 @@ class DashboardController extends Controller
         // they can see the same reporting screen without receiving permissions
         // for any content or system-management module.
         if ($user->isSuperAdmin() || $user->hasPermission('dashboard')) {
-            $coreStats = Cache::remember('dashboard_core_project_stats_v1', 60, function () {
+            $coreStats = Cache::remember('dashboard_core_project_stats_v1', 300, function () {
                 $quantityProjects = Project::publicVisible()->count() ?? 0;
                 $quantityUser = Guest::count() ?? 0;
                 $quantityPost = Post::count() ?? 0;
@@ -330,7 +330,7 @@ class DashboardController extends Controller
             if ($range <= 0 || $range > 24) $range = 6; // Limit range for performance
 
             $chartCacheKey = 'dashboard_monthly_industry_' . $range . '_' . app()->getLocale();
-            $chartStats = Cache::remember($chartCacheKey, 60, function () use ($range) {
+            $chartStats = Cache::remember($chartCacheKey, 300, function () use ($range) {
                 $rangeStartDate = now()->startOfMonth()->subMonths($range - 1);
 
                 $projectByMonth = Project::where('created_at', '>=', $rangeStartDate)
@@ -434,7 +434,7 @@ class DashboardController extends Controller
             };
 
             if (!$activitySearch && !$activityEvent && $activityPage === 1 && !$request->ajax()) {
-                $activities = Cache::remember('dashboard_default_activities_p1', 30, $queryActivities);
+                $activities = Cache::remember('dashboard_default_activities_p1', 120, $queryActivities);
             } else {
                 $activities = $queryActivities();
             }
