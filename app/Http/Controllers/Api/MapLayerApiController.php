@@ -39,20 +39,52 @@ class MapLayerApiController extends Controller
         ]);
     }
 
+    private function serveCachedGeoJson(Request $request, string $cacheFile)
+    {
+        $headers = [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Cache-Control' => 'public, max-age=3600',
+            'Vary' => 'Accept-Encoding',
+        ];
+
+        $acceptEncoding = strtolower((string) $request->header('Accept-Encoding', ''));
+        $gzFile = $cacheFile . '.gz';
+        if (str_contains($acceptEncoding, 'gzip') && function_exists('gzencode')) {
+            if (!File::exists($gzFile) || File::lastModified($gzFile) < File::lastModified($cacheFile)) {
+                $raw = @file_get_contents($cacheFile);
+                if (is_string($raw) && $raw !== '') {
+                    $gz = gzencode($raw, 6);
+                    if ($gz !== false) {
+                        $tmpGz = $gzFile . '.tmp_' . uniqid('', true);
+                        if (@file_put_contents($tmpGz, $gz) !== false) {
+                            @rename($tmpGz, $gzFile);
+                        }
+                    }
+                }
+            }
+
+            if (File::exists($gzFile) && File::size($gzFile) > 0) {
+                $headers['Content-Encoding'] = 'gzip';
+                return response()->file($gzFile, $headers);
+            }
+        }
+
+        return response()->file($cacheFile, $headers);
+    }
+
     /**
      * Endpoint cung cấp dữ liệu GeoJSON cho Ranh giới hành chính Thủ đô Hà Nội
      */
-    public function getBoundaryGeoJson()
+    public function getBoundaryGeoJson(?Request $request = null)
     {
+        $request = $request ?? request();
         $sourcePath = public_path('js/boundaries.js');
         $cacheFile = storage_path('framework/cache/layer_geojson_boundary.json');
 
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
             if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
-                return response()->file($cacheFile, [
-                    'Content-Type' => 'application/json; charset=utf-8',
-                ]);
+                return $this->serveCachedGeoJson($request, $cacheFile);
             }
         }
 
@@ -100,8 +132,12 @@ class MapLayerApiController extends Controller
         $encoded = json_encode($geoJson, JSON_UNESCAPED_UNICODE);
         if ($encoded !== false) {
             File::ensureDirectoryExists(dirname($cacheFile));
-            File::put($cacheFile, $encoded);
-            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8']);
+            $tmp = $cacheFile . '.tmp_' . uniqid('', true);
+            if (@file_put_contents($tmp, $encoded) !== false) {
+                @rename($tmp, $cacheFile);
+                return $this->serveCachedGeoJson($request, $cacheFile);
+            }
+            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
         }
 
         return response()->json($geoJson);
@@ -110,17 +146,16 @@ class MapLayerApiController extends Controller
     /**
      * Endpoint cung cấp dữ liệu GeoJSON cho Tuyến đường sắt đô thị Hà Nội
      */
-    public function getRailwayGeoJson()
+    public function getRailwayGeoJson(?Request $request = null)
     {
+        $request = $request ?? request();
         $sourcePath = public_path('js/railways/railways.js');
         $cacheFile = storage_path('framework/cache/layer_geojson_railway.json');
 
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
             if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 3600) {
-                return response()->file($cacheFile, [
-                    'Content-Type' => 'application/json; charset=utf-8',
-                ]);
+                return $this->serveCachedGeoJson($request, $cacheFile);
             }
         }
 
@@ -192,8 +227,12 @@ class MapLayerApiController extends Controller
         $encoded = json_encode($geoJson, JSON_UNESCAPED_UNICODE);
         if ($encoded !== false) {
             File::ensureDirectoryExists(dirname($cacheFile));
-            File::put($cacheFile, $encoded);
-            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8']);
+            $tmp = $cacheFile . '.tmp_' . uniqid('', true);
+            if (@file_put_contents($tmp, $encoded) !== false) {
+                @rename($tmp, $cacheFile);
+                return $this->serveCachedGeoJson($request, $cacheFile);
+            }
+            return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
         }
 
         return response()->json($geoJson);

@@ -11,6 +11,8 @@ use App\Models\Project;
 use App\Models\ProjectIndustries;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
@@ -272,9 +274,23 @@ class BiDashboardController extends Controller
 
     public function getData(Request $request)
     {
+        $user = auth('web')->user();
+        $scope = ($user && !$user->isSuperAdmin()) ? (array) $user->getScope('project') : [];
+        $scopeKey = empty($scope) ? 'all' : md5(json_encode($scope));
+        $cacheKey = 'bi_dashboard_data_' . md5(json_encode([
+            'period' => $request->input('period', 'all'),
+            'industry_id' => $request->input('industry_id', 'all'),
+            'district_id' => $request->input('district_id', 'all'),
+            'invest_status' => $request->input('invest_status', 'all'),
+            'compare_mode' => $request->input('compare_mode', 'year'),
+            'scope' => $scopeKey,
+        ]));
+
+        $data = Cache::remember($cacheKey, 60, fn () => $this->computeBiPayload($request));
+
         return response()->json([
             'success' => true,
-            'data' => $this->computeBiPayload($request),
+            'data' => $data,
         ]);
     }
 
@@ -381,8 +397,34 @@ class BiDashboardController extends Controller
      */
     public function exportPdf(Request $request)
     {
-        $payload = $this->computeBiPayload($request);
         $user = auth('web')->user();
+        $scope = ($user && !$user->isSuperAdmin()) ? (array) $user->getScope('project') : [];
+        $scopeKey = empty($scope) ? 'all' : md5(json_encode($scope));
+        $filterKey = md5(json_encode([
+            'period' => $request->input('period', 'all'),
+            'industry_id' => $request->input('industry_id', 'all'),
+            'district_id' => $request->input('district_id', 'all'),
+            'invest_status' => $request->input('invest_status', 'all'),
+            'compare_mode' => $request->input('compare_mode', 'year'),
+            'scope' => $scopeKey,
+            'exportedBy' => $user->name ?? 'Quản trị viên',
+        ]));
+
+        $latestVersion = Cache::remember('bi_pdf_data_version', 30, function () {
+            return (string) (Project::max('updated_at') ?? '0');
+        });
+
+        $cacheDir = storage_path('framework/cache/pdf_bi');
+        $cacheFile = $cacheDir . '/bi_' . md5($filterKey . '_' . $latestVersion) . '.pdf';
+        $downloadName = 'dashboard-bi-hanoi-' . now()->format('Ymd_His') . '.pdf';
+
+        if (File::exists($cacheFile) && (time() - File::lastModified($cacheFile)) < 180 && File::size($cacheFile) > 0) {
+            return response()->download($cacheFile, $downloadName, [
+                'Content-Type' => 'application/pdf',
+            ]);
+        }
+
+        $payload = $this->computeBiPayload($request);
 
         $pdf = Pdf::loadView('backend.bi_dashboard.pdf', [
             'payload' => $payload,
@@ -390,6 +432,21 @@ class BiDashboardController extends Controller
             'period' => $request->input('period', 'all'),
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download('dashboard-bi-hanoi-' . now()->format('Ymd_His') . '.pdf');
+        $binary = $pdf->output();
+        try {
+            File::ensureDirectoryExists($cacheDir);
+            $tmpFile = $cacheDir . '/tmp_' . uniqid('', true) . '.pdf';
+            if (file_put_contents($tmpFile, $binary) !== false) {
+                @rename($tmpFile, $cacheFile);
+            }
+        } catch (\Throwable $e) {
+            // fallback: vẫn trả PDF bình thường nếu không ghi được cache
+        }
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+            'Content-Length' => strlen($binary),
+        ]);
     }
 }

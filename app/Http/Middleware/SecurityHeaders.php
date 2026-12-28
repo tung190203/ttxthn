@@ -15,12 +15,14 @@ class SecurityHeaders
     {
         header_remove('X-Powered-By');
 
-        try {
-            $bucket = 'portal_rpm_' . now()->format('YmdHi');
-            $store = \Illuminate\Support\Facades\Cache::store('file');
-            $store->put($bucket, ((int) $store->get($bucket, 0)) + 1, 600);
-        } catch (\Throwable $e) {
-            // ignore
+        if (mt_rand(1, 10) === 1) {
+            try {
+                $bucket = 'portal_rpm_' . now()->format('YmdHi');
+                $store = \Illuminate\Support\Facades\Cache::store('file');
+                $store->put($bucket, ((int) $store->get($bucket, 0)) + 10, 600);
+            } catch (\Throwable $e) {
+                // ignore
+            }
         }
 
         $nonce = base64_encode(random_bytes(16));

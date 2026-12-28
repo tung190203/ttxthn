@@ -32,142 +32,6 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
-        $guestId = Auth::guard('guest')->id();
-        $interestedProjectIds = $guestId
-            ? \App\Models\Interest::where('guest_id', $guestId)
-                ->where('interestable_type', Project::class)
-                ->pluck('interestable_id')
-                ->flip()
-                ->all()
-            : [];
-        $interestedPostIds = $guestId
-            ? \App\Models\Interest::where('guest_id', $guestId)
-                ->where('interestable_type', Post::class)
-                ->pluck('interestable_id')
-                ->flip()
-                ->all()
-            : [];
-
-        $setting = Setting::getAllSetting();
-        $setting['meta_title'] = app()->getLocale() === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
-        $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve','approved')->get();
-        $rawProjects = Project::withRelations()->publicVisible()->get();
-        $projects = $rawProjects->map([ProjectTransformer::class, 'transform']);
-        $types = ProjectType::all()->map(function ($type) {
-            return [
-                'id' => $type->id,
-                'name' => $type->name,
-            ];
-        })->toArray();
-        $activeIndustryId = $request->industry;
-
-        $allIndustries = ProjectIndustries::all();
-        $industries = $allIndustries
-            ->sortBy(function ($industry) use ($activeIndustryId) {
-                // industry active → sort = 0 (lên đầu)
-                return $industry->id == $activeIndustryId ? 0 : 1;
-            })
-            ->values() // reset key
-            ->map(function ($industry) {
-                return [
-                    'id' => $industry->id,
-                    'name' => $industry->name,
-                ];
-            })
-            ->toArray();
-        
-        $list_projects = $rawProjects->whereIn('industry_number', [6, 16])->map(function ($project) {
-            return [
-                'id' => $project->id,
-                'name' => $project->name,
-            ];
-        })->values()->toArray();
-        $product_types = ProductType::all()->map(function ($productType) {
-            return [
-                'id' => $productType->id,
-                'name' => $productType->name,
-            ];
-        })->toArray();
-        $posts = Post::with(['category'])
-            ->where('status', Post::STATUS_ACTIVE)
-            ->where('published_at', '<=', Carbon::now())
-            ->whereNull('parent_id')
-            ->where('status_approve','approved')
-            ->orderBy('published_at', 'desc')
-            ->take(10)
-            ->get()
-            ->map(function ($post) use ($interestedPostIds) {
-                return [
-                    'id' => $post->id,
-                    'name' => $post->name,
-                    'slug' => $post->slug,
-                    'image' => $post->image,
-                    'published_at' => $post->published_at,
-                    'description' => $post->description,
-                    'category_name' => $post->category ? $post->category->name : 'TIN TỨC',
-                    'is_interested' => isset($interestedPostIds[$post->id]),
-                ];
-            })->toArray();
-        $list_industries = $allIndustries->map(function ($industry) {
-            return [
-                'id' => $industry->id,
-                'name' => $industry->name,
-            ];
-        })->toArray();
-
-        $filteredProjects = $rawProjects
-            ->when($request->industry, fn($col) => $col->where('industry_number', $request->industry))
-            ->sort(function ($a, $b) {
-                if ((int) $a->is_pinned !== (int) $b->is_pinned) {
-                    return (int) $b->is_pinned <=> (int) $a->is_pinned;
-                }
-                $pinA = $a->pin_order === null ? 999999 : (int) $a->pin_order;
-                $pinB = $b->pin_order === null ? 999999 : (int) $b->pin_order;
-                if ($pinA !== $pinB) {
-                    return $pinA <=> $pinB;
-                }
-                return ($b->updated_at?->timestamp ?? 0) <=> ($a->updated_at?->timestamp ?? 0);
-            })
-            ->values();
-
-        $project_category = $filteredProjects->map(function ($project) use ($interestedProjectIds) {
-            return [
-                'id' => $project->id,
-                'detail_image' => $project->detail_image,
-                'name' => $project->name,
-                'slug' => $project->slug,
-                'type_number' => $project->type_number,
-                'industry_number' => $project->industry_number,
-                'industry_name' => $project->industry ? $project->industry->name : '',
-                'area' => $project->area,
-                'unit' => $project->unit_type_text,
-                'price' => $project->price,
-                'districts' => $project->districts->pluck('name')->implode(', '),
-                'is_invest' => $project->is_invest,
-                'is_interested' => isset($interestedProjectIds[$project->id]),
-            ];
-        })->toArray();
-        $maxPrice = $rawProjects->max('price');
-        $maxPriceSp = $rawProjects->where('industry_number', 6)->max('price');
-        $popups = Popup::where('status_approve', 'approved')->get();
-
-        $investment_guides = InvestmentGuide::whereNull('parent_id')
-            ->where('status_approve','approved')
-            ->where('published_at', '<=', Carbon::now())
-            ->where('status', InvestmentGuide::STATUS_ACTIVE)
-            ->orderBy('published_at', 'desc')
-            ->take(7)
-            ->get();
-
-        $guide_category_parent = Category::where('id', Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)->first();
-        if (!$guide_category_parent) {
-            $guide_category_parent = Category::where('type', Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)->whereNull('parent_id')->first();
-        }
-
-        $guide_categories = Category::where('parent_id', $guide_category_parent ? $guide_category_parent->id : Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)
-            ->where('status_approve', 'approved')
-            ->get();
-
         if ($request->ajax() && $request->has('ajax_investment_guide')) {
             $cat_id = $request->get('cat_id');
             $query = InvestmentGuide::whereNull('parent_id')
@@ -187,6 +51,175 @@ class HomeController extends Controller
 
             $investment_guides = $query->take(7)->get();
             return view('frontend.home.partials.investment_guides', compact('investment_guides'))->render();
+        }
+
+        $locale = app()->getLocale();
+        $activeIndustryId = $request->industry;
+        $cacheKey = 'home_index_public_' . $locale . '_' . ($activeIndustryId ?: 'all');
+
+        $cachedData = Cache::remember($cacheKey, 60, function () use ($locale, $activeIndustryId) {
+            $setting = Setting::getAllSetting();
+            $setting['meta_title'] = $locale === 'en' ? 'Hanoi Investment Map' : 'Bản đồ đầu tư Hà Nội';
+            $list_post_popular = Post::where('status', Post::STATUS_ACTIVE)->where('published_at', '<=', Carbon::now())->popular(4)->whereNull('parent_id')->where('status_approve', 'approved')->get();
+            $rawProjects = Project::withRelations()->publicVisible()->get();
+            $projects = $rawProjects->map([ProjectTransformer::class, 'transform']);
+            $types = ProjectType::all()->map(function ($type) {
+                return [
+                    'id' => $type->id,
+                    'name' => $type->name,
+                ];
+            })->toArray();
+
+            $allIndustries = ProjectIndustries::all();
+            $industries = $allIndustries
+                ->sortBy(function ($industry) use ($activeIndustryId) {
+                    return $industry->id == $activeIndustryId ? 0 : 1;
+                })
+                ->values()
+                ->map(function ($industry) {
+                    return [
+                        'id' => $industry->id,
+                        'name' => $industry->name,
+                    ];
+                })
+                ->toArray();
+
+            $list_projects = $rawProjects->whereIn('industry_number', [6, 16])->map(function ($project) {
+                return [
+                    'id' => $project->id,
+                    'name' => $project->name,
+                ];
+            })->values()->toArray();
+            $product_types = ProductType::all()->map(function ($productType) {
+                return [
+                    'id' => $productType->id,
+                    'name' => $productType->name,
+                ];
+            })->toArray();
+            $posts = Post::with(['category'])
+                ->where('status', Post::STATUS_ACTIVE)
+                ->where('published_at', '<=', Carbon::now())
+                ->whereNull('parent_id')
+                ->where('status_approve', 'approved')
+                ->orderBy('published_at', 'desc')
+                ->take(10)
+                ->get()
+                ->map(function ($post) {
+                    return [
+                        'id' => $post->id,
+                        'name' => $post->name,
+                        'slug' => $post->slug,
+                        'image' => $post->image,
+                        'published_at' => $post->published_at,
+                        'description' => $post->description,
+                        'category_name' => $post->category ? $post->category->name : 'TIN TỨC',
+                        'is_interested' => false,
+                    ];
+                })->toArray();
+            $list_industries = $allIndustries->map(function ($industry) {
+                return [
+                    'id' => $industry->id,
+                    'name' => $industry->name,
+                ];
+            })->toArray();
+
+            $filteredProjects = $rawProjects
+                ->when($activeIndustryId, fn($col) => $col->where('industry_number', $activeIndustryId))
+                ->sort(function ($a, $b) {
+                    if ((int) $a->is_pinned !== (int) $b->is_pinned) {
+                        return (int) $b->is_pinned <=> (int) $a->is_pinned;
+                    }
+                    $pinA = $a->pin_order === null ? 999999 : (int) $a->pin_order;
+                    $pinB = $b->pin_order === null ? 999999 : (int) $b->pin_order;
+                    if ($pinA !== $pinB) {
+                        return $pinA <=> $pinB;
+                    }
+                    return ($b->updated_at?->timestamp ?? 0) <=> ($a->updated_at?->timestamp ?? 0);
+                })
+                ->values();
+
+            $project_category = $filteredProjects->map(function ($project) {
+                return [
+                    'id' => $project->id,
+                    'detail_image' => $project->detail_image,
+                    'name' => $project->name,
+                    'slug' => $project->slug,
+                    'type_number' => $project->type_number,
+                    'industry_number' => $project->industry_number,
+                    'industry_name' => $project->industry ? $project->industry->name : '',
+                    'area' => $project->area,
+                    'unit' => $project->unit_type_text,
+                    'price' => $project->price,
+                    'districts' => $project->districts->pluck('name')->implode(', '),
+                    'is_invest' => $project->is_invest,
+                    'is_interested' => false,
+                ];
+            })->toArray();
+            $maxPrice = $rawProjects->max('price');
+            $maxPriceSp = $rawProjects->where('industry_number', 6)->max('price');
+            $popups = Popup::where('status_approve', 'approved')->get();
+
+            $investment_guides = InvestmentGuide::whereNull('parent_id')
+                ->where('status_approve', 'approved')
+                ->where('published_at', '<=', Carbon::now())
+                ->where('status', InvestmentGuide::STATUS_ACTIVE)
+                ->orderBy('published_at', 'desc')
+                ->take(7)
+                ->get();
+
+            $guide_category_parent = Category::where('id', Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)->first();
+            if (!$guide_category_parent) {
+                $guide_category_parent = Category::where('type', Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)->whereNull('parent_id')->first();
+            }
+
+            $guide_categories = Category::where('parent_id', $guide_category_parent ? $guide_category_parent->id : Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK)
+                ->where('status_approve', 'approved')
+                ->get();
+
+            return compact(
+                'project_category',
+                'setting',
+                'list_post_popular',
+                'projects',
+                'types',
+                'industries',
+                'list_projects',
+                'product_types',
+                'posts',
+                'maxPrice',
+                'maxPriceSp',
+                'list_industries',
+                'popups',
+                'investment_guides',
+                'guide_categories',
+                'guide_category_parent'
+            );
+        });
+
+        extract($cachedData);
+
+        $guestId = Auth::guard('guest')->id();
+        if ($guestId) {
+            $interestedProjectIds = \App\Models\Interest::where('guest_id', $guestId)
+                ->where('interestable_type', Project::class)
+                ->pluck('interestable_id')
+                ->flip()
+                ->all();
+            $interestedPostIds = \App\Models\Interest::where('guest_id', $guestId)
+                ->where('interestable_type', Post::class)
+                ->pluck('interestable_id')
+                ->flip()
+                ->all();
+
+            foreach ($project_category as &$item) {
+                $item['is_interested'] = isset($interestedProjectIds[$item['id']]);
+            }
+            unset($item);
+
+            foreach ($posts as &$postItem) {
+                $postItem['is_interested'] = isset($interestedPostIds[$postItem['id']]);
+            }
+            unset($postItem);
         }
 
         if ($request->ajax() && $request->has('ajax_project_slider')) {

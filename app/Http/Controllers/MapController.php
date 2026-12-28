@@ -165,6 +165,14 @@ class MapController extends Controller
             $request->filled('district');
 
         $hasGeoFilter = $request->filled('geo_mode');
+        $isDefaultGeoJson = ($format === 'geojson' && $tab === 'project' && !$hasFilters && !$hasGeoFilter && !$request->filled(['minLat', 'maxLat', 'minLng', 'maxLng']));
+        $defaultCacheFile = storage_path('framework/cache/map_export_default_' . app()->getLocale() . '.geojson');
+
+        if ($isDefaultGeoJson && file_exists($defaultCacheFile) && (time() - filemtime($defaultCacheFile)) < 120 && filesize($defaultCacheFile) > 0) {
+            return response()->download($defaultCacheFile, 'hanoi_gis_projects_' . date('Ymd_His') . '.geojson', [
+                'Content-Type' => 'application/geo+json; charset=UTF-8',
+            ]);
+        }
 
         if ($tab === 'project') {
             $query = Project::with(['type', 'industry', 'districts']);
@@ -215,7 +223,23 @@ class MapController extends Controller
             return $this->exportKml($data, "hanoi_gis_projects_{$timestamp}.kml");
         }
 
-        return $this->exportGeoJson($data, "hanoi_gis_projects_{$timestamp}.geojson");
+        $response = $this->exportGeoJson($data, "hanoi_gis_projects_{$timestamp}.geojson");
+        if ($isDefaultGeoJson) {
+            try {
+                $content = $response->getContent();
+                if (is_string($content) && $content !== '') {
+                    @mkdir(dirname($defaultCacheFile), 0775, true);
+                    $tmp = $defaultCacheFile . '.tmp_' . uniqid('', true);
+                    if (@file_put_contents($tmp, $content) !== false) {
+                        @rename($tmp, $defaultCacheFile);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // ignore cache write failure
+            }
+        }
+
+        return $response;
     }
 
     private function exportGeoJson($data, $filename)

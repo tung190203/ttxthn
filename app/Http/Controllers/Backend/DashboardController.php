@@ -41,150 +41,158 @@ class DashboardController extends Controller
         // they can see the same reporting screen without receiving permissions
         // for any content or system-management module.
         if ($user->isSuperAdmin() || $user->hasPermission('dashboard')) {
-            $quantityProjects = Project::publicVisible()->count() ?? 0;
-            $quantityUser = Guest::count() ?? 0;
-            $quantityPost = Post::count() ?? 0;
-            $quantityInvestmentGuide = InvestmentGuide::count() ?? 0;
+            $coreStats = Cache::remember('dashboard_core_project_stats_v1', 60, function () {
+                $quantityProjects = Project::publicVisible()->count() ?? 0;
+                $quantityUser = Guest::count() ?? 0;
+                $quantityPost = Post::count() ?? 0;
+                $quantityInvestmentGuide = InvestmentGuide::count() ?? 0;
 
-            // Project completion stats (cùng bộ lọc dự án công khai với tổng số dự án)
-            $totalInvestment = Project::publicVisible()->sum('price') ?? 0;
-            
-            $allProjects = Project::publicVisible()
-                ->select('id', 'name', 'lat', 'lng', 'link_vrtour', 'vrtour_code', 'legal_file', 'legal_description', 'is_invest')
-                ->get();
+                // Project completion stats (cùng bộ lọc dự án công khai với tổng số dự án)
+                $totalInvestment = Project::publicVisible()->sum('price') ?? 0;
 
-            $has_general_info_count = 0;
-            $has_general_info = collect();
-            $missing_general_info = collect();
-            $has_location_count = 0;
-            $has_location = collect();
-            $missing_location = collect();
-            $has_vrtour_count = 0;
-            $has_vrtour = collect();
-            $missing_vrtour = collect();
-            $has_legal_count = 0;
-            $has_legal_projects = collect();
-            $missing_legal = collect();
-            $has_investor_count = 0;
-            $has_investor = collect();
-            $missing_investor = collect();
-            $has_calling_investment_count = 0;
-            $has_calling_investment = collect();
-            $missing_calling_investment = collect();
-            $has_proposed_investor_count = 0;
-            $has_proposed_investor = collect();
-            $missing_proposed_investor = collect();
+                $allProjects = Project::publicVisible()
+                    ->select('id', 'name', 'lat', 'lng', 'link_vrtour', 'vrtour_code', 'legal_file', 'legal_description', 'is_invest')
+                    ->get();
 
-            foreach ($allProjects as $p) {
-                // General info
-                if (!empty($p->name)) {
-                    $has_general_info_count++;
-                    $has_general_info->push($p);
-                } else {
-                    $missing_general_info->push($p);
-                }
+                $has_general_info_count = 0;
+                $has_general_info = collect();
+                $missing_general_info = collect();
+                $has_location_count = 0;
+                $has_location = collect();
+                $missing_location = collect();
+                $has_vrtour_count = 0;
+                $has_vrtour = collect();
+                $missing_vrtour = collect();
+                $has_legal_count = 0;
+                $has_legal_projects = collect();
+                $missing_legal = collect();
+                $has_investor_count = 0;
+                $has_investor = collect();
+                $missing_investor = collect();
+                $has_calling_investment_count = 0;
+                $has_calling_investment = collect();
+                $missing_calling_investment = collect();
+                $has_proposed_investor_count = 0;
+                $has_proposed_investor = collect();
+                $missing_proposed_investor = collect();
 
-                // Location
-                if (!empty($p->lat) && !empty($p->lng)) {
-                    $has_location_count++;
-                    $has_location->push($p);
-                } else {
-                    $missing_location->push($p);
-                }
+                foreach ($allProjects as $p) {
+                    if (!empty($p->name)) {
+                        $has_general_info_count++;
+                        $has_general_info->push($p);
+                    } else {
+                        $missing_general_info->push($p);
+                    }
 
-                // VR Tour
-                if (!empty($p->link_vrtour)) {
-                    $has_vrtour_count++;
-                    $has_vrtour->push($p);
-                } else {
-                    $missing_vrtour->push($p);
-                }
+                    if (!empty($p->lat) && !empty($p->lng)) {
+                        $has_location_count++;
+                        $has_location->push($p);
+                    } else {
+                        $missing_location->push($p);
+                    }
 
-                // Legal
-                $has_legal = false;
-                if (!empty($p->legal_file) && $p->legal_file !== 'null') {
-                    $has_legal = true;
-                }
-                
-                if (!$has_legal && !empty($p->legal_description)) {
-                    $vi = $p->getTranslation('legal_description', 'vi', false);
-                    $en = $p->getTranslation('legal_description', 'en', false);
-                    
-                    // Decode if it's a JSON string like "[]" or "["..."]"
-                    $vi_decoded = is_string($vi) ? json_decode($vi, true) : $vi;
-                    $en_decoded = is_string($en) ? json_decode($en, true) : $en;
-                    
-                    // Check if decoded is an array and not empty, or if it's a non-empty string
-                    $vi_has_content = (!empty($vi) && $vi !== '[]' && $vi !== 'null' && (!is_array($vi_decoded) || count($vi_decoded) > 0));
-                    $en_has_content = (!empty($en) && $en !== '[]' && $en !== 'null' && (!is_array($en_decoded) || count($en_decoded) > 0));
-                    
-                    if ($vi_has_content || $en_has_content) {
+                    if (!empty($p->link_vrtour)) {
+                        $has_vrtour_count++;
+                        $has_vrtour->push($p);
+                    } else {
+                        $missing_vrtour->push($p);
+                    }
+
+                    $has_legal = false;
+                    if (!empty($p->legal_file) && $p->legal_file !== 'null') {
                         $has_legal = true;
+                    }
+
+                    if (!$has_legal && !empty($p->legal_description)) {
+                        $vi = $p->getTranslation('legal_description', 'vi', false);
+                        $en = $p->getTranslation('legal_description', 'en', false);
+
+                        $vi_decoded = is_string($vi) ? json_decode($vi, true) : $vi;
+                        $en_decoded = is_string($en) ? json_decode($en, true) : $en;
+
+                        $vi_has_content = (!empty($vi) && $vi !== '[]' && $vi !== 'null' && (!is_array($vi_decoded) || count($vi_decoded) > 0));
+                        $en_has_content = (!empty($en) && $en !== '[]' && $en !== 'null' && (!is_array($en_decoded) || count($en_decoded) > 0));
+
+                        if ($vi_has_content || $en_has_content) {
+                            $has_legal = true;
+                        }
+                    }
+
+                    if ($has_legal) {
+                        $has_legal_count++;
+                        $has_legal_projects->push($p);
+                    } else {
+                        $missing_legal->push($p);
+                    }
+
+                    $investStatus = (int) ($p->is_invest ?? 0);
+
+                    if ($investStatus === 0) {
+                        $has_calling_investment_count++;
+                        $has_calling_investment->push($p);
+                    } else {
+                        $missing_calling_investment->push($p);
+                    }
+
+                    if ($investStatus === 1) {
+                        $has_investor_count++;
+                        $has_investor->push($p);
+                    } else {
+                        $missing_investor->push($p);
+                    }
+
+                    if ($investStatus === 2) {
+                        $has_proposed_investor_count++;
+                        $has_proposed_investor->push($p);
+                    } else {
+                        $missing_proposed_investor->push($p);
                     }
                 }
 
-                if ($has_legal) {
-                    $has_legal_count++;
-                    $has_legal_projects->push($p);
-                } else {
-                    $missing_legal->push($p);
-                }
+                $projectStats = [
+                    'total' => $quantityProjects,
+                    'has_general_info' => $has_general_info_count,
+                    'has_location' => $has_location_count,
+                    'has_vrtour' => $has_vrtour_count,
+                    'has_legal' => $has_legal_count,
+                    'has_calling_investment' => $has_calling_investment_count,
+                    'has_investor' => $has_investor_count,
+                    'has_proposed_investor' => $has_proposed_investor_count,
+                ];
 
-                // Investor status
-                $investStatus = (int) ($p->is_invest ?? 0);
+                $missingProjects = [
+                    'general_info' => $missing_general_info,
+                    'location' => $missing_location,
+                    'vrtour' => $missing_vrtour,
+                    'legal' => $missing_legal,
+                    'calling_investment' => $missing_calling_investment,
+                    'investor' => $missing_investor,
+                    'proposed_investor' => $missing_proposed_investor,
+                ];
 
-                if ($investStatus === 0) {
-                    $has_calling_investment_count++;
-                    $has_calling_investment->push($p);
-                } else {
-                    $missing_calling_investment->push($p);
-                }
+                $hasProjects = [
+                    'general_info' => $has_general_info,
+                    'location' => $has_location,
+                    'vrtour' => $has_vrtour,
+                    'legal' => $has_legal_projects,
+                    'calling_investment' => $has_calling_investment,
+                    'investor' => $has_investor,
+                    'proposed_investor' => $has_proposed_investor,
+                ];
 
-                if ($investStatus === 1) {
-                    $has_investor_count++;
-                    $has_investor->push($p);
-                } else {
-                    $missing_investor->push($p);
-                }
+                return compact(
+                    'quantityProjects',
+                    'quantityUser',
+                    'quantityPost',
+                    'quantityInvestmentGuide',
+                    'totalInvestment',
+                    'projectStats',
+                    'missingProjects',
+                    'hasProjects'
+                );
+            });
 
-                if ($investStatus === 2) {
-                    $has_proposed_investor_count++;
-                    $has_proposed_investor->push($p);
-                } else {
-                    $missing_proposed_investor->push($p);
-                }
-            }
-
-            $projectStats = [
-                'total' => $quantityProjects,
-                'has_general_info' => $has_general_info_count,
-                'has_location' => $has_location_count,
-                'has_vrtour' => $has_vrtour_count,
-                'has_legal' => $has_legal_count,
-                'has_calling_investment' => $has_calling_investment_count,
-                'has_investor' => $has_investor_count,
-                'has_proposed_investor' => $has_proposed_investor_count,
-            ];
-
-            $missingProjects = [
-                'general_info' => $missing_general_info,
-                'location' => $missing_location,
-                'vrtour' => $missing_vrtour,
-                'legal' => $missing_legal,
-                'calling_investment' => $missing_calling_investment,
-                'investor' => $missing_investor,
-                'proposed_investor' => $missing_proposed_investor,
-            ];
-
-            $hasProjects = [
-                'general_info' => $has_general_info,
-                'location' => $has_location,
-                'vrtour' => $has_vrtour,
-                'legal' => $has_legal_projects,
-                'calling_investment' => $has_calling_investment,
-                'investor' => $has_investor,
-                'proposed_investor' => $has_proposed_investor,
-            ];
+            extract($coreStats);
 
             // Visitor Stats
             $todayDate = now()->toDateString();
@@ -317,97 +325,119 @@ class DashboardController extends Controller
                 $botChartData[] = $visitData['bot'];
             }
 
-            // Monthly Activity Chart Data (gom nhóm GROUP BY 1 query/bảng thay vì N*4 query trong vòng lặp)
+            // Monthly Activity Chart Data + Industry distribution (cached 60s)
             $range = (int) $request->get('range', 6);
             if ($range <= 0 || $range > 24) $range = 6; // Limit range for performance
 
-            $rangeStartDate = now()->startOfMonth()->subMonths($range - 1);
+            $chartCacheKey = 'dashboard_monthly_industry_' . $range . '_' . app()->getLocale();
+            $chartStats = Cache::remember($chartCacheKey, 60, function () use ($range) {
+                $rangeStartDate = now()->startOfMonth()->subMonths($range - 1);
 
-            $projectByMonth = Project::where('created_at', '>=', $rangeStartDate)
-                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
-                ->groupBy('ym')
-                ->pluck('total', 'ym');
-            $postByMonth = Post::where('created_at', '>=', $rangeStartDate)
-                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
-                ->groupBy('ym')
-                ->pluck('total', 'ym');
-            $guestByMonth = Guest::where('created_at', '>=', $rangeStartDate)
-                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
-                ->groupBy('ym')
-                ->pluck('total', 'ym');
-            $guideByMonth = InvestmentGuide::where('created_at', '>=', $rangeStartDate)
-                ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
-                ->groupBy('ym')
-                ->pluck('total', 'ym');
+                $projectByMonth = Project::where('created_at', '>=', $rangeStartDate)
+                    ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                    ->groupBy('ym')
+                    ->pluck('total', 'ym');
+                $postByMonth = Post::where('created_at', '>=', $rangeStartDate)
+                    ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                    ->groupBy('ym')
+                    ->pluck('total', 'ym');
+                $guestByMonth = Guest::where('created_at', '>=', $rangeStartDate)
+                    ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                    ->groupBy('ym')
+                    ->pluck('total', 'ym');
+                $guideByMonth = InvestmentGuide::where('created_at', '>=', $rangeStartDate)
+                    ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
+                    ->groupBy('ym')
+                    ->pluck('total', 'ym');
 
-            $chartLabels = [];
-            $projectChartData = [];
-            $postChartData = [];
-            $guestChartData = [];
-            $investmentGuideChartData = [];
+                $chartLabels = [];
+                $projectChartData = [];
+                $postChartData = [];
+                $guestChartData = [];
+                $investmentGuideChartData = [];
 
-            for ($i = $range - 1; $i >= 0; $i--) {
-                $date = now()->startOfMonth()->subMonths($i);
-                $ym = $date->format('Y-m');
-                $month = $date->format('m');
+                for ($i = $range - 1; $i >= 0; $i--) {
+                    $date = now()->startOfMonth()->subMonths($i);
+                    $ym = $date->format('Y-m');
+                    $month = $date->format('m');
 
-                $chartLabels[] = 'Tháng ' . (int)$month;
-                $projectChartData[] = (int) ($projectByMonth[$ym] ?? 0);
-                $postChartData[] = (int) ($postByMonth[$ym] ?? 0);
-                $guestChartData[] = (int) ($guestByMonth[$ym] ?? 0);
-                $investmentGuideChartData[] = (int) ($guideByMonth[$ym] ?? 0);
-            }
+                    $chartLabels[] = 'Tháng ' . (int)$month;
+                    $projectChartData[] = (int) ($projectByMonth[$ym] ?? 0);
+                    $postChartData[] = (int) ($postByMonth[$ym] ?? 0);
+                    $guestChartData[] = (int) ($guestByMonth[$ym] ?? 0);
+                    $investmentGuideChartData[] = (int) ($guideByMonth[$ym] ?? 0);
+                }
 
-            // Project Distribution by Industry (1 query GROUP BY thay vì 12+ query trong vòng lặp)
-            $industries = ProjectIndustries::all();
-            $industryCounts = Project::publicVisible()
-                ->selectRaw('industry_number, COUNT(*) as total')
-                ->groupBy('industry_number')
-                ->pluck('total', 'industry_number');
-            $industryLabels = [];
-            $industryData = [];
-            foreach ($industries as $industry) {
-                $industryLabels[] = $industry->getTranslation('name', app()->getLocale());
-                $industryData[] = (int) ($industryCounts[$industry->id] ?? 0);
-            }
+                $industries = ProjectIndustries::all();
+                $industryCounts = Project::publicVisible()
+                    ->selectRaw('industry_number, COUNT(*) as total')
+                    ->groupBy('industry_number')
+                    ->pluck('total', 'industry_number');
+                $industryLabels = [];
+                $industryData = [];
+                foreach ($industries as $industry) {
+                    $industryLabels[] = $industry->getTranslation('name', app()->getLocale());
+                    $industryData[] = (int) ($industryCounts[$industry->id] ?? 0);
+                }
+
+                return compact(
+                    'chartLabels',
+                    'projectChartData',
+                    'postChartData',
+                    'guestChartData',
+                    'investmentGuideChartData',
+                    'industryLabels',
+                    'industryData'
+                );
+            });
+            extract($chartStats);
 
             // Activity Logs
             $activitySearch = $request->get('search_log');
             $activityEvent = $request->get('event_log');
+            $activityPage = (int) $request->get('activity_page', 1);
 
-            $activities = Activity::with(['causer', 'subject'])
-                ->whereNotNull('causer_id')
-                ->latest()
-                ->when($activitySearch, function ($query) use ($activitySearch) {
-                    return $query->where('description', 'like', "%{$activitySearch}%")
-                        ->orWhere('properties', 'like', "%{$activitySearch}%")
-                        ->orWhereHasMorph('causer', [User::class], function ($q) use ($activitySearch) {
-                            $q->where('name', 'like', "%{$activitySearch}%");
-                        });
-                })
-                ->when($activityEvent, function ($query) use ($activityEvent) {
-                    return $query->where('event', $activityEvent);
-                })
-                ->where(function ($query) {
-                    $query->where('event', '!=', 'created')
-                          ->orWhere(function ($q) {
-                              $q->where('properties', 'not like', '%"is_draft":1%')
-                                ->where('properties', 'not like', '%"is_draft":true%')
-                                ->where('properties', 'not like', '%"status_approve":"draft"%');
-                          });
-                })
-                ->where(function ($query) {
-                    $query->where('event', '!=', 'updated')
-                          ->orWhere(function ($q) {
-                              $q->whereNotNull('properties')
-                                ->where('properties', '!=', '[]')
-                                ->where('properties', '!=', '{}')
-                                ->where('properties', '!=', '{"attributes":[],"old":[]}')
-                                ->where('properties', '!=', '{"old":[],"attributes":[]}');
-                          });
-                })
-                ->paginate(10, ['*'], 'activity_page')
-                ->appends($request->all());
+            $queryActivities = function () use ($activitySearch, $activityEvent, $request) {
+                return Activity::with(['causer', 'subject'])
+                    ->whereNotNull('causer_id')
+                    ->latest()
+                    ->when($activitySearch, function ($query) use ($activitySearch) {
+                        return $query->where('description', 'like', "%{$activitySearch}%")
+                            ->orWhere('properties', 'like', "%{$activitySearch}%")
+                            ->orWhereHasMorph('causer', [User::class], function ($q) use ($activitySearch) {
+                                $q->where('name', 'like', "%{$activitySearch}%");
+                            });
+                    })
+                    ->when($activityEvent, function ($query) use ($activityEvent) {
+                        return $query->where('event', $activityEvent);
+                    })
+                    ->where(function ($query) {
+                        $query->where('event', '!=', 'created')
+                              ->orWhere(function ($q) {
+                                  $q->where('properties', 'not like', '%"is_draft":1%')
+                                    ->where('properties', 'not like', '%"is_draft":true%')
+                                    ->where('properties', 'not like', '%"status_approve":"draft"%');
+                              });
+                    })
+                    ->where(function ($query) {
+                        $query->where('event', '!=', 'updated')
+                              ->orWhere(function ($q) {
+                                  $q->whereNotNull('properties')
+                                    ->where('properties', '!=', '[]')
+                                    ->where('properties', '!=', '{}')
+                                    ->where('properties', '!=', '{"attributes":[],"old":[]}')
+                                    ->where('properties', '!=', '{"old":[],"attributes":[]}');
+                              });
+                    })
+                    ->paginate(10, ['*'], 'activity_page')
+                    ->appends($request->all());
+            };
+
+            if (!$activitySearch && !$activityEvent && $activityPage === 1 && !$request->ajax()) {
+                $activities = Cache::remember('dashboard_default_activities_p1', 30, $queryActivities);
+            } else {
+                $activities = $queryActivities();
+            }
 
             if ($request->ajax()) {
                 return view('backend.dashboard.partials._activity_log_table', compact('activities'))->render();

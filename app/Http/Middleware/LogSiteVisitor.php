@@ -25,8 +25,12 @@ class LogSiteVisitor
                 return $response;
             }
 
-            // Bỏ qua các request AJAX, JSON, hoặc API
-            if ($request->ajax() || $request->wantsJson() || $request->is('api/*')) {
+            // Bỏ qua các request AJAX, JSON, API, hoặc trang quản trị
+            if (
+                $request->ajax()
+                || $request->wantsJson()
+                || $request->is('api/*', '*/api/*', 'backend', 'backend/*', '*/backend', '*/backend/*', 'ckfinder/*', 'ajax-*')
+            ) {
                 return $response;
             }
 
@@ -39,16 +43,26 @@ class LogSiteVisitor
             $ip = $request->ip();
             if ($ip) {
                 $date = now()->toDateString();
-                $visitor = \App\Models\SiteVisitor::firstOrCreate(
-                    ['ip_address' => $ip, 'visit_date' => $date],
-                    ['hits' => 0]
+                $ipHash = md5($ip);
+                $idCacheKey = "site_visitor_id_{$ipHash}_{$date}";
+                $visitorId = \Illuminate\Support\Facades\Cache::remember(
+                    $idCacheKey,
+                    now()->endOfDay(),
+                    function () use ($ip, $date) {
+                        $visitor = \App\Models\SiteVisitor::firstOrCreate(
+                            ['ip_address' => $ip, 'visit_date' => $date],
+                            ['hits' => 0]
+                        );
+                        return $visitor->id;
+                    }
                 );
-                
-                // Increment without triggering timestamps if not needed, but increment() does trigger it which is fine.
-                // We use DB to avoid retrieving the model again if we just want to increment
-                \DB::table('site_visitors')
-                    ->where('id', $visitor->id)
-                    ->increment('hits');
+
+                // Giảm tranh chấp row-lock MySQL khi cùng 1 IP gửi nhiều request đồng thời
+                if ($visitorId && \Illuminate\Support\Facades\Cache::add("site_visitor_hit_{$ipHash}_{$date}", 1, 5)) {
+                    \DB::table('site_visitors')
+                        ->where('id', $visitorId)
+                        ->increment('hits');
+                }
             }
         } catch (\Exception $e) {
             // Silently fail if database is not available or other issues

@@ -401,11 +401,37 @@ class PeriodicReportController extends Controller
         $this->authorizeReportAccess($report);
         $report->loadMissing(['creator:id,name', 'signer:id,name']);
 
+        $cacheDir = storage_path('framework/cache/pdf_periodic');
+        $version = ($report->updated_at?->timestamp ?? 0) . '_' . ($report->signed_at?->timestamp ?? 0);
+        $cacheFile = $cacheDir . '/report_' . $report->id . '_' . $version . '.pdf';
+        $downloadName = $report->report_code . '.pdf';
+
+        if (\Illuminate\Support\Facades\File::exists($cacheFile) && \Illuminate\Support\Facades\File::size($cacheFile) > 0) {
+            return response()->download($cacheFile, $downloadName, [
+                'Content-Type' => 'application/pdf',
+            ]);
+        }
+
         $pdf = Pdf::loadView('backend.periodic_report.pdf', [
             'report' => $report,
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download($report->report_code . '.pdf');
+        $binary = $pdf->output();
+        try {
+            \Illuminate\Support\Facades\File::ensureDirectoryExists($cacheDir);
+            $tmpFile = $cacheDir . '/tmp_' . uniqid('', true) . '.pdf';
+            if (file_put_contents($tmpFile, $binary) !== false) {
+                @rename($tmpFile, $cacheFile);
+            }
+        } catch (\Throwable $e) {
+            // fallback: vẫn trả PDF bình thường nếu không ghi được cache
+        }
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+            'Content-Length' => strlen($binary),
+        ]);
     }
 
     public function downloadExcel(PeriodicReport $report)
