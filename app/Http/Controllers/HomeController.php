@@ -255,53 +255,59 @@ class HomeController extends Controller
         $setting['menu_active'] = __('app.project_link');
         $setting['meta_title'] = __('app.investment_projects');
         
-        $list_post_popular = Post::popular(Post::POSTS_TAKE)->where('status', Post::STATUS_ACTIVE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())->get();
-
-        $list_types = ProjectType::all()->map(function ($type) {
-            return [
-                'id' => $type->id,
-                'name' => $type->name,
-            ];
-        })->toArray();
-
         $isInvestFilter = $request->is_invest;
         $hasIsInvestFilter = !is_null($isInvestFilter) && $isInvestFilter !== '';
+        $sidebarCacheKey = 'projects_sidebar_' . app()->getLocale() . '_' . ($hasIsInvestFilter ? $isInvestFilter : 'all');
 
-        $list_districts = District::withCount([
-            'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
-                $query->publicVisible()
-                    ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
-                        $q->where('is_invest', $isInvestFilter);
-                    });
-            }
-        ])
-        ->get()
-        ->map(function ($district) {
-            return [
-                'id' => $district->id,
-                'name' => $district->name,
-                'invest_count' => $district->invest_count,
-            ];
-        })
-        ->toArray();        
+        $sidebarData = Cache::remember($sidebarCacheKey, 60, function () use ($hasIsInvestFilter, $isInvestFilter) {
+            $list_post_popular = Post::popular(Post::POSTS_TAKE)->where('status', Post::STATUS_ACTIVE)->whereNull('parent_id')->where('status_approve','approved')->where('published_at', '<=', Carbon::now())->get();
 
-        $list_industries = ProjectIndustries::withCount([
-            'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
-                $query->publicVisible()
-                    ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
-                        $q->where('is_invest', $isInvestFilter);
-                    });
-            }
-        ])
-        ->get()
-        ->map(function ($industry) {
-            return [
-                'id' => $industry->id,
-                'name' => $industry->name,
-                'invest_count' => $industry->invest_count,
-            ];
-        })
-        ->toArray();
+            $list_types = ProjectType::all()->map(function ($type) {
+                return [
+                    'id' => $type->id,
+                    'name' => $type->name,
+                ];
+            })->toArray();
+
+            $list_districts = District::withCount([
+                'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
+                    $query->publicVisible()
+                        ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
+                            $q->where('is_invest', $isInvestFilter);
+                        });
+                }
+            ])
+            ->get()
+            ->map(function ($district) {
+                return [
+                    'id' => $district->id,
+                    'name' => $district->name,
+                    'invest_count' => $district->invest_count,
+                ];
+            })
+            ->toArray();
+
+            $list_industries = ProjectIndustries::withCount([
+                'projects as invest_count' => function ($query) use ($hasIsInvestFilter, $isInvestFilter) {
+                    $query->publicVisible()
+                        ->when($hasIsInvestFilter, function ($q) use ($isInvestFilter) {
+                            $q->where('is_invest', $isInvestFilter);
+                        });
+                }
+            ])
+            ->get()
+            ->map(function ($industry) {
+                return [
+                    'id' => $industry->id,
+                    'name' => $industry->name,
+                    'invest_count' => $industry->invest_count,
+                ];
+            })
+            ->toArray();
+
+            return compact('list_post_popular', 'list_types', 'list_districts', 'list_industries');
+        });
+        extract($sidebarData);
         $projects = Project::withRelations()->publicVisible()
             ->when($request->keyword, function ($query) use ($request) {
                 return $query->searchByName($request->keyword);
@@ -468,16 +474,19 @@ class HomeController extends Controller
         }
         $currentMonth = now()->format('Y-m');
 
-        // Nếu sang tháng mới → reset views_month
-        if ($project->views_month_code !== $currentMonth) {
-            $project->views_month = 0;
-            $project->views_month_code = $currentMonth;
+        $viewThrottleKey = 'project_view_' . $project->id . '_' . md5((string) $request->ip());
+        if (Cache::add($viewThrottleKey, 1, 30)) {
+            // Nếu sang tháng mới → reset views_month
+            if ($project->views_month_code !== $currentMonth) {
+                $project->views_month = 0;
+                $project->views_month_code = $currentMonth;
+            }
+
+            // Tăng tổng lượt xem (không cập nhật updated_at và không ghi activity log)
+            $project->views_month += 1;
+            $project->view_num += 1;
+            Project::withoutTimestamps(fn () => $project->saveQuietly());
         }
-        
-        // Tăng tổng lượt xem (không cập nhật updated_at và không ghi activity log)
-        $project->views_month += 1;
-        $project->view_num += 1;
-        Project::withoutTimestamps(fn () => $project->saveQuietly());
 
         // Log view history if guest is logged in
         if (auth('guest')->check()) {
@@ -1222,28 +1231,31 @@ class HomeController extends Controller
     public function ajaxSuggestions(Request $request)
     {
         $keyword = $request->get('keyword');
+        $cacheKey = 'ajax_suggestions_' . app()->getLocale() . '_' . md5((string) $keyword);
 
-        $query = Project::with('districts')
-            ->where('status', 'approved')
-            ->whereNull('parent_id')
-            ->whereIn('industry_number', [6, 16]);
+        $results = Cache::remember($cacheKey, 60, function () use ($keyword) {
+            $query = Project::with('districts')
+                ->where('status', 'approved')
+                ->whereNull('parent_id')
+                ->whereIn('industry_number', [6, 16]);
 
-        if (!empty($keyword)) {
-            $query->searchByName($keyword);
-        }
+            if (!empty($keyword)) {
+                $query->searchByName($keyword);
+            }
 
-        $projects = $query->select('id', 'name', 'slug')
-            ->latest() 
-            ->take(10)
-            ->get();
+            $projects = $query->select('id', 'name', 'slug')
+                ->latest()
+                ->take(10)
+                ->get();
 
-        $results = $projects->map(function ($project) {
-            return [
-                'id'   => $project->id,
-                'name' => $project->name,
-                'slug' => route('project_detail', $project->slug),
-                'district_name' => $project->districts->pluck('name')->implode(', ')
-            ];
+            return $projects->map(function ($project) {
+                return [
+                    'id'   => $project->id,
+                    'name' => $project->name,
+                    'slug' => route('project_detail', $project->slug),
+                    'district_name' => $project->districts->pluck('name')->implode(', ')
+                ];
+            })->values()->all();
         });
 
         return response()->json($results);
@@ -1366,6 +1378,10 @@ class HomeController extends Controller
         Carbon::setLocale($locale);
 
         $guest = Auth::guard('guest')->user();
+        $guestUpdatesCacheKey = 'recent_project_updates_guest_' . $locale;
+        if (!$guest && Cache::has($guestUpdatesCacheKey)) {
+            return response()->json(Cache::get($guestUpdatesCacheKey));
+        }
         $items = collect();
         $addedProjectIds = [];
         $homeMapBaseUrl = $locale === 'en' ? url('/en') : route('home_page');
@@ -1640,11 +1656,17 @@ class HomeController extends Controller
 
         $unique = $items->unique('id')->values()->take(10);
 
-        return response()->json([
+        $payload = [
             'is_logged_in' => $guest ? true : false,
             'guest_name' => $guest ? $guest->name : null,
             'items' => $unique
-        ]);
+        ];
+
+        if (!$guest) {
+            Cache::put($guestUpdatesCacheKey, $payload, 60);
+        }
+
+        return response()->json($payload);
     }
 
     /**

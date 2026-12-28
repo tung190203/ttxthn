@@ -90,15 +90,20 @@ class MapController extends Controller
 
     public function getRailwayProjects()
     {
-        $projects = Project::with(['type', 'industry', 'districts', 'progress.milestones'])
-            ->whereNull('parent_id')
-            ->where('status', 'approved')
-            ->where('industry_number', Project::RAILWAY_INDUSTRY_NUMBER)
-            ->whereNotNull('railway_lines')
-            ->get()
-            ->filter(fn($project) => !empty($project->railway_lines));
+        $cacheKey = 'api_railway_projects_' . app()->getLocale();
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 120, function () {
+            $projects = Project::with(['type', 'industry', 'districts', 'progress.milestones'])
+                ->whereNull('parent_id')
+                ->where('status', 'approved')
+                ->where('industry_number', Project::RAILWAY_INDUSTRY_NUMBER)
+                ->whereNotNull('railway_lines')
+                ->get()
+                ->filter(fn($project) => !empty($project->railway_lines));
 
-        return response()->json($this->returnData($projects)->values());
+            return $this->returnData($projects)->values()->all();
+        });
+
+        return response()->json($data);
     }
 
     private function returnData($projects)
