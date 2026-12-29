@@ -55,6 +55,33 @@ class HomeController extends Controller
 
         $locale = app()->getLocale();
         $activeIndustryId = $request->industry;
+        $guestId = Auth::guard('guest')->id();
+
+        $canUseFullHtmlCache = !$guestId
+            && !$request->ajax()
+            && empty($activeIndustryId)
+            && !$request->query()
+            && !session()->has('errors')
+            && !session()->has('success')
+            && !session()->has('error')
+            && !session()->has('status');
+
+        $htmlCacheFile = storage_path('framework/cache/page_html_home_' . $locale . '.html');
+        $htmlLockKey = 'lock_page_html_home_' . $locale;
+        if ($canUseFullHtmlCache && is_file($htmlCacheFile) && filesize($htmlCacheFile) > 4096) {
+            $age = time() - (int) @filemtime($htmlCacheFile);
+            if ($age < 180 || !Cache::add($htmlLockKey, 1, 30)) {
+                $cachedHtml = @file_get_contents($htmlCacheFile);
+                if (is_string($cachedHtml) && $cachedHtml !== '') {
+                    $csrf = csrf_token();
+                    if (is_string($csrf) && $csrf !== '') {
+                        $cachedHtml = str_replace('__PAGE_CSRF_PH__', $csrf, $cachedHtml);
+                    }
+                    return response($cachedHtml, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+                }
+            }
+        }
+
         $cacheKey = 'home_index_public_' . $locale . '_' . ($activeIndustryId ?: 'all');
 
         $cachedData = Cache::remember($cacheKey, 180, function () use ($locale, $activeIndustryId) {
@@ -198,7 +225,6 @@ class HomeController extends Controller
 
         extract($cachedData);
 
-        $guestId = Auth::guard('guest')->id();
         if ($guestId) {
             $interestedProjectIds = \App\Models\Interest::where('guest_id', $guestId)
                 ->where('interestable_type', Project::class)
@@ -226,7 +252,7 @@ class HomeController extends Controller
             return view('frontend.home.partials.project_slider', compact('project_category'))->render();
         }
 
-        return view(
+        $view = view(
             'frontend.home.index',
             compact(
                 'project_category',
@@ -247,9 +273,36 @@ class HomeController extends Controller
                 'guide_category_parent'
             )
         );
+
+        if ($canUseFullHtmlCache) {
+            $html = $view->render();
+            try {
+                $csrf = csrf_token();
+                $toStore = (is_string($csrf) && strlen($csrf) >= 16)
+                    ? str_replace($csrf, '__PAGE_CSRF_PH__', $html)
+                    : $html;
+                @mkdir(dirname($htmlCacheFile), 0775, true);
+                $tmp = $htmlCacheFile . '.tmp_' . uniqid('', true);
+                if (@file_put_contents($tmp, $toStore) !== false) {
+                    @rename($tmp, $htmlCacheFile);
+                }
+            } catch (\Throwable $e) {
+                // ignore cache write error
+            }
+            return response($html, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+        }
+
+        return $view;
     }
 
     public function projects(Request $request)
+    {
+        return cachedPublicHtmlResponse($request, 'projects_' . app()->getLocale(), function () use ($request) {
+            return $this->renderProjectsPage($request);
+        }, 180);
+    }
+
+    private function renderProjectsPage(Request $request)
     {
         $setting = Setting::getAllSetting();
         $setting['menu_active'] = __('app.project_link');
@@ -428,6 +481,13 @@ class HomeController extends Controller
     }
 
     public function projectDetail(Request $request, $slug = null)
+    {
+        return cachedPublicHtmlResponse($request, 'pdetail_' . app()->getLocale() . '_' . md5((string) $slug), function () use ($request, $slug) {
+            return $this->renderProjectDetailPage($request, $slug);
+        }, 180);
+    }
+
+    private function renderProjectDetailPage(Request $request, $slug = null)
     {
         $setting = Setting::getAllSetting();
         $setting['menu_active'] = 'du-an-keu-goi-dau-tu';
@@ -1000,6 +1060,25 @@ class HomeController extends Controller
 
     public function contact(Request $request, Contact $contact)
     {
+        if ($request->isMethod('get')) {
+            $resp = cachedPublicHtmlResponse($request, 'contact_' . app()->getLocale(), function () {
+                $setting = Setting::getAllSetting();
+                $setting['meta_title'] = __('app.news');
+                $setting['menu_active'] = __('app.contact_link');
+                $submissionToken = '__PAGE_SUBMISSION_TOKEN__';
+                return view('frontend.home.contact', compact('setting', 'submissionToken'));
+            }, 300);
+
+            if ($resp instanceof \Illuminate\Http\Response) {
+                $resp->setContent(str_replace('__PAGE_SUBMISSION_TOKEN__', Str::uuid()->toString(), (string) $resp->getContent()));
+                return $resp;
+            }
+            if ($resp instanceof \Illuminate\Contracts\View\View) {
+                return $resp->with('submissionToken', Str::uuid()->toString());
+            }
+            return $resp;
+        }
+
         $setting = Setting::getAllSetting();
         if ($request->isMethod('post')) {
             $noLinkRule = function (string $fieldLabel) {

@@ -63,6 +63,69 @@ if (!function_exists('formatPriceByLocale')) {
     }
 }
 
+if (!function_exists('cachedPublicHtmlResponse')) {
+    /**
+     * Stale-while-revalidate full-HTML cache for public guest GET pages.
+     * Preserves per-session CSRF tokens, skips logged-in guests/AJAX/query/flash states,
+     * and prevents cache stampede during long endurance load tests.
+     */
+    function cachedPublicHtmlResponse(\Illuminate\Http\Request $request, string $cacheName, callable $renderCallback, int $ttl = 180)
+    {
+        $eligible = $request->isMethod('GET')
+            && !$request->ajax()
+            && !$request->query()
+            && !\Illuminate\Support\Facades\Auth::guard('guest')->check()
+            && !session()->has('errors')
+            && !session()->has('success')
+            && !session()->has('error')
+            && !session()->has('status');
+
+        if (!$eligible) {
+            return $renderCallback();
+        }
+
+        $safeKey = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $cacheName);
+        $cacheFile = storage_path('framework/cache/page_html_' . $safeKey . '.html');
+        $lockKey = 'lock_page_html_' . $safeKey;
+
+        if (is_file($cacheFile) && filesize($cacheFile) > 2048) {
+            $age = time() - (int) @filemtime($cacheFile);
+            if ($age < $ttl || !\Illuminate\Support\Facades\Cache::add($lockKey, 1, 30)) {
+                $cachedHtml = @file_get_contents($cacheFile);
+                if (is_string($cachedHtml) && $cachedHtml !== '') {
+                    $csrf = csrf_token();
+                    if (is_string($csrf) && $csrf !== '') {
+                        $cachedHtml = str_replace('__PAGE_CSRF_PH__', $csrf, $cachedHtml);
+                    }
+                    return response($cachedHtml, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+                }
+            }
+        }
+
+        $result = $renderCallback();
+
+        if ($result instanceof \Illuminate\Contracts\View\View) {
+            $html = $result->render();
+            try {
+                $csrf = csrf_token();
+                $toStore = (is_string($csrf) && strlen($csrf) >= 16)
+                    ? str_replace($csrf, '__PAGE_CSRF_PH__', $html)
+                    : $html;
+                @mkdir(dirname($cacheFile), 0775, true);
+                $tmp = $cacheFile . '.tmp_' . uniqid('', true);
+                if (@file_put_contents($tmp, $toStore) !== false) {
+                    @rename($tmp, $cacheFile);
+                }
+            } catch (\Throwable $e) {
+                // ignore cache write error
+            }
+            return response($html, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+        }
+
+        return $result;
+    }
+}
+
 if (!function_exists('primary_url')) {
     function primary_url(string $path = ''): string
     {

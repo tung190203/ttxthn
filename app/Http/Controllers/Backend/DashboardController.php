@@ -41,6 +41,33 @@ class DashboardController extends Controller
         // they can see the same reporting screen without receiving permissions
         // for any content or system-management module.
         if ($user->isSuperAdmin() || $user->hasPermission('dashboard')) {
+            $canUseDashHtmlCache = !$request->ajax()
+                && !$request->filled('search_log')
+                && !$request->filled('event_log')
+                && (int) $request->get('activity_page', 1) === 1
+                && (int) $request->get('range', 6) === 6
+                && !$request->filled('visitor_month')
+                && !session()->has('errors')
+                && !session()->has('success')
+                && !session()->has('error')
+                && !session()->has('status');
+
+            $dashHtmlFile = storage_path('framework/cache/page_html_dash_' . $user->id . '_' . app()->getLocale() . '.html');
+            $dashLockKey = 'lock_page_html_dash_' . $user->id . '_' . app()->getLocale();
+            if ($canUseDashHtmlCache && is_file($dashHtmlFile) && filesize($dashHtmlFile) > 4096) {
+                $age = time() - (int) @filemtime($dashHtmlFile);
+                if ($age < 180 || !Cache::add($dashLockKey, 1, 30)) {
+                    $cachedHtml = @file_get_contents($dashHtmlFile);
+                    if (is_string($cachedHtml) && $cachedHtml !== '') {
+                        $csrf = csrf_token();
+                        if (is_string($csrf) && $csrf !== '') {
+                            $cachedHtml = str_replace('__PAGE_CSRF_PH__', $csrf, $cachedHtml);
+                        }
+                        return response($cachedHtml, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+                    }
+                }
+            }
+
             $coreStats = Cache::remember('dashboard_core_project_stats_v1', 300, function () {
                 $quantityProjects = Project::publicVisible()->count() ?? 0;
                 $quantityUser = Guest::count() ?? 0;
@@ -443,7 +470,7 @@ class DashboardController extends Controller
                 return view('backend.dashboard.partials._activity_log_table', compact('activities'))->render();
             }
 
-            return view('backend.dashboard.index', compact(
+            $view = view('backend.dashboard.index', compact(
                 'quantityProjects',
                 'quantityUser',
                 'quantityPost',
@@ -471,6 +498,26 @@ class DashboardController extends Controller
                 'visitorMonthlyData',
                 'returningVisitorMonthlyData'
             ));
+
+            if ($canUseDashHtmlCache) {
+                $html = $view->render();
+                try {
+                    $csrf = csrf_token();
+                    $toStore = (is_string($csrf) && strlen($csrf) >= 16)
+                        ? str_replace($csrf, '__PAGE_CSRF_PH__', $html)
+                        : $html;
+                    @mkdir(dirname($dashHtmlFile), 0775, true);
+                    $tmp = $dashHtmlFile . '.tmp_' . uniqid('', true);
+                    if (@file_put_contents($tmp, $toStore) !== false) {
+                        @rename($tmp, $dashHtmlFile);
+                    }
+                } catch (\Throwable $e) {
+                    // ignore cache write error
+                }
+                return response($html, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+            }
+
+            return $view;
         }
         $permissions = $user->getAllPermissionsFromGroup();
         $permissions = array_values(array_filter($permissions, fn($p) => $p !== 'backend_access'));

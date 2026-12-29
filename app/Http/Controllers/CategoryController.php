@@ -10,31 +10,33 @@ class CategoryController extends Controller
     public function index(Request $request, $slug)
     {
         $locale = app()->getLocale();
-        $availableLocales = config('app.available_locales', ['vi', 'en']);
-    
-        $category = Category::where('status', 1)
-            ->where(function ($query) use ($slug, $locale, $availableLocales) {
-                $query->where("slug->{$locale}", $slug);
-                foreach ($availableLocales as $loc) {
-                    if ($loc !== $locale) {
-                        $query->orWhere("slug->{$loc}", $slug);
+        return cachedPublicHtmlResponse($request, 'cat_' . $locale . '_' . md5((string) $slug), function () use ($request, $slug, $locale) {
+            $availableLocales = config('app.available_locales', ['vi', 'en']);
+
+            $category = Category::where('status', 1)
+                ->where(function ($query) use ($slug, $locale, $availableLocales) {
+                    $query->where("slug->{$locale}", $slug);
+                    foreach ($availableLocales as $loc) {
+                        if ($loc !== $locale) {
+                            $query->orWhere("slug->{$loc}", $slug);
+                        }
                     }
-                }
-            })
-            ->firstOrFail();
+                })
+                ->firstOrFail();
 
-        $type = $category->type;
+            $type = $category->type;
 
-        switch ($type) {
-            case Category::CATEGORY_TYPE_POST:
-                $controller = new PostController();
-                return $controller->index($request, $category);
-            case Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK:
-                $controller = new HomeController();
-                return $controller->introducePotential($request);
-    
-            default:
-                return view('errors.404');
-        }
+            switch ($type) {
+                case Category::CATEGORY_TYPE_POST:
+                    $controller = new PostController();
+                    return $controller->index($request, $category);
+                case Category::CATEGORY_TYPE_INVESTMENT_HANDBOOK:
+                    $controller = new HomeController();
+                    return $controller->introducePotential($request);
+
+                default:
+                    return view('errors.404');
+            }
+        }, 180);
     }
 }
