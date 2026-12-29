@@ -66,7 +66,7 @@ class PostController extends Controller
                     'status_approve',
                     'approval_level',
                     'cat_id',
-                    'user_id',
+                    'parent_id',
                 ])
                 ->visibleFor($user)
                 ->orderBy('id', 'desc');
