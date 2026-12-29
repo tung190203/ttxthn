@@ -58,10 +58,12 @@ class PostController extends Controller
                 ->select([
                     'id',
                     'name',
+                    'slug',
                     'image',
                     'status',
                     'priority',
                     'created_at',
+                    'updated_at',
                     'is_draft',
                     'status_approve',
                     'approval_level',
