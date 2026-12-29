@@ -42,51 +42,86 @@ class PostController extends Controller
     {
         $language = App::getLocale();
         $this->selectedSubMenu('post');
-        $category = new Category();
-        $category->getParentArray();
-        
+
         $activeTab = $request->get('tab', 'approved');
 
         $filter['name'] = $request->get('name', '');
         $filter['cat_id'] = $request->get('cat_id', 0);
         $filter['status'] = $request->get('status', -1);
-        $query = $this->post->with(['category', 'user'])
-            ->visibleFor(auth('web')->user())
-            ->orderBy('id', 'desc');
-        if ($filter['name'] !== '') {
-            $query->where('name', 'like', '%' . $filter['name'] . '%');
-        }
-        if ($filter['cat_id'] > 0) {
-            $all_cat = $category->getAllCatStr($filter['cat_id']);
-            $all_cat[] = (int)$filter['cat_id'];
-            $query->whereIn('cat_id', $all_cat);
-        }
-        if ($filter['status'] > -1) {
-            if ($filter['status'] == 2) {
-                $query->onlyTrashed();
-            } else {
-                $query->where('status', $filter['status']);
-            }
-        }
+
         $user = auth('web')->user();
+        $page = (int) $request->get('page', 1);
+        $isDefaultList = ($filter['name'] === '' && (int) $filter['cat_id'] === 0 && (int) $filter['status'] === -1 && $page === 1);
 
-        $scope = $user->getScope('post');
-        if (!empty($scope)) {
-            $query->whereIn('id', $scope);
-        }
+        $buildListData = function () use ($filter, $user, $activeTab) {
+            $query = $this->post
+                ->select([
+                    'id',
+                    'name',
+                    'image',
+                    'status',
+                    'priority',
+                    'created_at',
+                    'is_draft',
+                    'status_approve',
+                    'approval_level',
+                    'cat_id',
+                    'user_id',
+                ])
+                ->visibleFor($user)
+                ->orderBy('id', 'desc');
 
-        $pendingCount = (clone $query)->whereIn('status_approve', ['pending', 'pending_delete'])->count();
+            if ($filter['name'] !== '') {
+                $query->where('name', 'like', '%' . $filter['name'] . '%');
+            }
+            if ($filter['cat_id'] > 0) {
+                $category = new Category();
+                $category->getParentArray();
+                $all_cat = $category->getAllCatStr($filter['cat_id']);
+                $all_cat[] = (int)$filter['cat_id'];
+                $query->whereIn('cat_id', $all_cat);
+            }
+            if ($filter['status'] > -1) {
+                if ($filter['status'] == 2) {
+                    $query->onlyTrashed();
+                } else {
+                    $query->where('status', $filter['status']);
+                }
+            }
 
-        if ($activeTab === 'pending') {
-            $query->whereIn('status_approve', ['pending', 'pending_delete']);
+            $scope = $user->getScope('post');
+            if (!empty($scope)) {
+                $query->whereIn('id', $scope);
+            }
+
+            $pendingCount = (clone $query)->whereIn('status_approve', ['pending', 'pending_delete'])->count();
+
+            if ($activeTab === 'pending') {
+                $query->whereIn('status_approve', ['pending', 'pending_delete']);
+            } else {
+                $query->whereNotIn('status_approve', ['pending', 'pending_delete']);
+            }
+
+            $posts = $query->paginate(20);
+            return compact('posts', 'pendingCount');
+        };
+
+        if ($isDefaultList) {
+            $listCacheKey = 'admin_posts_default_' . ($user?->id ?? 0) . '_' . $language . '_' . $activeTab;
+            $listData = \Illuminate\Support\Facades\Cache::remember($listCacheKey, 30, $buildListData);
         } else {
-            $query->whereNotIn('status_approve', ['pending', 'pending_delete']);
+            $listData = $buildListData();
         }
 
-        $posts = $query->paginate(20);
-        $options['categories'] = Category::makeListCategoryForPost(0,'', $filter['cat_id']);
+        $posts = $listData['posts'];
+        $pendingCount = $listData['pendingCount'];
+
+        $options['categories'] = \Illuminate\Support\Facades\Cache::remember(
+            'admin_post_cat_options_' . $language . '_' . (int) $filter['cat_id'],
+            180,
+            fn () => Category::makeListCategoryForPost(0, '', $filter['cat_id'])
+        );
         $options['status'] = Util::makeHTMLOptions(Post::STATUS_ARRAY, $filter['status']);
-        $option_categories = Category::makeArrayListCategory(0, Category::CATEGORY_TYPE_POST);
 
         $paginate = 20;
         $route_name = 'backend_post_edit';

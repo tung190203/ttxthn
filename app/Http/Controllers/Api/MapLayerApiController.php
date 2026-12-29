@@ -17,8 +17,8 @@ class MapLayerApiController extends Controller
      */
     public function index()
     {
-        $layers = Cache::remember('public_map_layers', 60, function () {
-            return MapLayer::active()
+        $json = Cache::remember('public_map_layers_json', 300, function () {
+            $layers = MapLayer::active()
                 ->ordered()
                 ->select([
                     'id',
@@ -31,12 +31,113 @@ class MapLayerApiController extends Controller
                     'layer_options'
                 ])
                 ->get();
+
+            return json_encode([
+                'status' => 'success',
+                'data' => $layers,
+            ], JSON_UNESCAPED_UNICODE);
         });
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $layers
+        try {
+            $staticPath = public_path('cache-gis/layers.json');
+            if (!File::exists($staticPath) && is_string($json) && $json !== '') {
+                File::ensureDirectoryExists(dirname($staticPath));
+                $tmp = $staticPath . '.tmp_' . uniqid('', true);
+                if (@file_put_contents($tmp, $json) !== false) {
+                    @rename($tmp, $staticPath);
+                }
+            }
+        } catch (\Throwable $e) {
+            // ignore static mirror write error
+        }
+
+        return response($json, 200, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'Cache-Control' => 'public, max-age=60',
         ]);
+    }
+
+    private function simplifyCoords(array $pts, float $tolerance): array
+    {
+        $n = count($pts);
+        if ($n <= 4 || $tolerance <= 0) {
+            return $pts;
+        }
+        $stack = [[0, $n - 1]];
+        $keep = array_fill(0, $n, false);
+        $keep[0] = true;
+        $keep[$n - 1] = true;
+        $tolSq = $tolerance * $tolerance;
+
+        while (!empty($stack)) {
+            [$s, $e] = array_pop($stack);
+            $maxD = 0.0;
+            $idx = $s;
+            $x1 = $pts[$s][0];
+            $y1 = $pts[$s][1];
+            $x2 = $pts[$e][0];
+            $y2 = $pts[$e][1];
+            $dx = $x2 - $x1;
+            $dy = $y2 - $y1;
+            $lenSq = $dx * $dx + $dy * $dy;
+
+            for ($i = $s + 1; $i < $e; $i++) {
+                $px = $pts[$i][0];
+                $py = $pts[$i][1];
+                if ($lenSq == 0.0) {
+                    $d = ($px - $x1) ** 2 + ($py - $y1) ** 2;
+                } else {
+                    $t = max(0.0, min(1.0, (($px - $x1) * $dx + ($py - $y1) * $dy) / $lenSq));
+                    $d = ($px - ($x1 + $t * $dx)) ** 2 + ($py - ($y1 + $t * $dy)) ** 2;
+                }
+                if ($d > $maxD) {
+                    $maxD = $d;
+                    $idx = $i;
+                }
+            }
+
+            if ($maxD > $tolSq) {
+                $keep[$idx] = true;
+                $stack[] = [$s, $idx];
+                $stack[] = [$idx, $e];
+            }
+        }
+
+        $out = [];
+        for ($i = 0; $i < $n; $i++) {
+            if ($keep[$i]) {
+                $out[] = $pts[$i];
+            }
+        }
+        return $out;
+    }
+
+    private function syncStaticGisMirror(string $cacheFile, string $publicName): void
+    {
+        try {
+            $dir = public_path('cache-gis');
+            File::ensureDirectoryExists($dir);
+            $pubJson = $dir . '/' . $publicName . '.json';
+            $pubGz = $pubJson . '.gz';
+            $cacheMtime = File::lastModified($cacheFile);
+
+            if (!File::exists($pubJson) || File::lastModified($pubJson) < $cacheMtime) {
+                $tmp = $pubJson . '.tmp_' . uniqid('', true);
+                if (@copy($cacheFile, $tmp)) {
+                    @rename($tmp, $pubJson);
+                }
+            }
+
+            $srcGz = $cacheFile . '.gz';
+            if (File::exists($srcGz) && (!File::exists($pubGz) || File::lastModified($pubGz) < File::lastModified($srcGz))) {
+                $tmpGz = $pubGz . '.tmp_' . uniqid('', true);
+                if (@copy($srcGz, $tmpGz)) {
+                    @rename($tmpGz, $pubGz);
+                }
+            }
+        } catch (\Throwable $e) {
+            // ignore static mirror error
+        }
     }
 
     private function serveCachedGeoJson(Request $request, string $cacheFile)
@@ -79,12 +180,14 @@ class MapLayerApiController extends Controller
     {
         $request = $request ?? request();
         $sourcePath = public_path('js/boundaries.js');
-        $cacheFile = storage_path('framework/cache/layer_geojson_boundary_v2.json');
+        $cacheFile = storage_path('framework/cache/layer_geojson_boundary_v3.json');
 
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
             if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 86400) {
-                return $this->serveCachedGeoJson($request, $cacheFile);
+                $resp = $this->serveCachedGeoJson($request, $cacheFile);
+                $this->syncStaticGisMirror($cacheFile, 'boundary');
+                return $resp;
             }
         }
 
@@ -104,6 +207,7 @@ class MapLayerApiController extends Controller
                                 $polyCoords[] = [round((float)$pt[1], 5), round((float)$pt[0], 5)];
                             }
                         }
+                        $polyCoords = $this->simplifyCoords($polyCoords, 0.000005);
                         if (!empty($polyCoords) && $polyCoords[0] !== end($polyCoords)) {
                             $polyCoords[] = $polyCoords[0];
                         }
@@ -135,7 +239,9 @@ class MapLayerApiController extends Controller
             $tmp = $cacheFile . '.tmp_' . uniqid('', true);
             if (@file_put_contents($tmp, $encoded) !== false) {
                 @rename($tmp, $cacheFile);
-                return $this->serveCachedGeoJson($request, $cacheFile);
+                $resp = $this->serveCachedGeoJson($request, $cacheFile);
+                $this->syncStaticGisMirror($cacheFile, 'boundary');
+                return $resp;
             }
             return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
         }
@@ -155,7 +261,9 @@ class MapLayerApiController extends Controller
         if (File::exists($cacheFile) && File::exists($sourcePath)) {
             $cacheMtime = File::lastModified($cacheFile);
             if ($cacheMtime >= File::lastModified($sourcePath) && (time() - $cacheMtime) < 86400) {
-                return $this->serveCachedGeoJson($request, $cacheFile);
+                $resp = $this->serveCachedGeoJson($request, $cacheFile);
+                $this->syncStaticGisMirror($cacheFile, 'railway');
+                return $resp;
             }
         }
 
@@ -230,7 +338,9 @@ class MapLayerApiController extends Controller
             $tmp = $cacheFile . '.tmp_' . uniqid('', true);
             if (@file_put_contents($tmp, $encoded) !== false) {
                 @rename($tmp, $cacheFile);
-                return $this->serveCachedGeoJson($request, $cacheFile);
+                $resp = $this->serveCachedGeoJson($request, $cacheFile);
+                $this->syncStaticGisMirror($cacheFile, 'railway');
+                return $resp;
             }
             return response($encoded, 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
         }

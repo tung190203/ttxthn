@@ -172,10 +172,23 @@ class MapController extends Controller
         $hasGeoFilter = $request->filled('geo_mode');
         $isDefaultGeoJson = ($format === 'geojson' && $tab === 'project' && !$hasFilters && !$hasGeoFilter && !$request->filled(['minLat', 'maxLat', 'minLng', 'maxLng']));
         $defaultCacheFile = storage_path('framework/cache/map_export_default_' . app()->getLocale() . '.geojson');
+        $defaultCacheGz = $defaultCacheFile . '.gz';
 
-        if ($isDefaultGeoJson && file_exists($defaultCacheFile) && (time() - filemtime($defaultCacheFile)) < 120 && filesize($defaultCacheFile) > 0) {
-            return response()->download($defaultCacheFile, 'hanoi_gis_projects_' . date('Ymd_His') . '.geojson', [
+        if ($isDefaultGeoJson && file_exists($defaultCacheFile) && (time() - filemtime($defaultCacheFile)) < 300 && filesize($defaultCacheFile) > 0) {
+            $downloadName = 'hanoi_gis_projects_' . date('Ymd_His') . '.geojson';
+            $acceptEnc = strtolower((string) $request->header('Accept-Encoding', ''));
+            if (str_contains($acceptEnc, 'gzip') && file_exists($defaultCacheGz) && filesize($defaultCacheGz) > 0) {
+                return response()->file($defaultCacheGz, [
+                    'Content-Type' => 'application/geo+json; charset=UTF-8',
+                    'Content-Disposition' => 'attachment; filename="' . $downloadName . '"',
+                    'Content-Encoding' => 'gzip',
+                    'Vary' => 'Accept-Encoding',
+                    'Cache-Control' => 'public, max-age=300',
+                ]);
+            }
+            return response()->download($defaultCacheFile, $downloadName, [
                 'Content-Type' => 'application/geo+json; charset=UTF-8',
+                'Cache-Control' => 'public, max-age=300',
             ]);
         }
 
@@ -237,6 +250,15 @@ class MapController extends Controller
                     $tmp = $defaultCacheFile . '.tmp_' . uniqid('', true);
                     if (@file_put_contents($tmp, $content) !== false) {
                         @rename($tmp, $defaultCacheFile);
+                    }
+                    if (function_exists('gzencode')) {
+                        $gz = gzencode($content, 9);
+                        if ($gz !== false) {
+                            $tmpGz = $defaultCacheGz . '.tmp_' . uniqid('', true);
+                            if (@file_put_contents($tmpGz, $gz) !== false) {
+                                @rename($tmpGz, $defaultCacheGz);
+                            }
+                        }
                     }
                 }
             } catch (\Throwable $e) {

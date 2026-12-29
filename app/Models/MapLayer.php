@@ -97,7 +97,9 @@ class MapLayer extends Model
     public static function clearPublicCache(): void
     {
         Cache::forget('public_map_layers');
+        Cache::forget('public_map_layers_json');
         Cache::forget('public_map_layers_admin');
+        @unlink(public_path('cache-gis/layers.json'));
     }
 
     protected static function booted()

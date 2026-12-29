@@ -26,6 +26,29 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # 3. Serve static cached GIS layers directly via Apache (0 PHP workers)
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{DOCUMENT_ROOT}/cache-gis/layers.json -f
+    RewriteRule ^(?:(?:vn|en)/)?api/layers$ cache-gis/layers.json [L]
+
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{HTTP:Accept-Encoding} gzip
+    RewriteCond %{DOCUMENT_ROOT}/cache-gis/boundary.json.gz -f
+    RewriteRule ^(?:(?:vn|en)/)?api/layers/data/boundary$ cache-gis/boundary.json.gz [L]
+
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{DOCUMENT_ROOT}/cache-gis/boundary.json -f
+    RewriteRule ^(?:(?:vn|en)/)?api/layers/data/boundary$ cache-gis/boundary.json [L]
+
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{HTTP:Accept-Encoding} gzip
+    RewriteCond %{DOCUMENT_ROOT}/cache-gis/railway.json.gz -f
+    RewriteRule ^(?:(?:vn|en)/)?api/layers/data/railway$ cache-gis/railway.json.gz [L]
+
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{DOCUMENT_ROOT}/cache-gis/railway.json -f
+    RewriteRule ^(?:(?:vn|en)/)?api/layers/data/railway$ cache-gis/railway.json [L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -38,6 +61,14 @@
     Header always merge Vary "Origin"
     Header always set Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" env=CORS_ALLOW_ORIGIN
     Header always set Access-Control-Allow-Headers "Content-Type, X-Requested-With, Authorization, X-CSRF-TOKEN, Accept" env=CORS_ALLOW_ORIGIN
+
+    <FilesMatch "\.json\.gz$">
+        ForceType "application/json; charset=utf-8"
+        Header set Content-Encoding gzip
+        Header append Vary Accept-Encoding
+        Header set Cache-Control "public, max-age=3600"
+        SetEnv no-gzip 1
+    </FilesMatch>
 </IfModule>
 
 <IfModule mod_deflate.c>

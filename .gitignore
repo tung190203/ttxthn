@@ -4,6 +4,7 @@
 /public/vrtour
 /public/vrtour360
 /public/storage
+/public/cache-gis
 /storage/*.key
 .env
 .phpunit.result.cache
