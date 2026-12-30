@@ -693,6 +693,21 @@ class Project extends Model
         return $this->hasMany(Panorama::class, 'vrtour_id', 'id');
     }
 
+    public function welcomeScreen()
+    {
+        return $this->hasOne(WelcomeScreen::class, 'vrtour_id', 'id');
+    }
+
+    public function isVrtourReady()
+    {
+        return $this->panoramas()->where('is_draft', false)->exists() && $this->welcomeScreen()->exists();
+    }
+
+    public function canShowVrtour()
+    {
+        return filled($this->link_vrtour) && !$this->hide_vrtour && $this->isVrtourReady();
+    }
+
     /**
      * Ghi lại vrtour/<vrtour_code>/pano.js theo panorama đã xuất bản.
      * Trả về danh sách panorama vừa ghi để nơi gọi dùng lại, không phải query lần 2.

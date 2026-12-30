@@ -1506,7 +1506,7 @@ class HomeController extends Controller
                     $addedProjectIds[] = $p->id;
                     $district = $p->districts->pluck('name')->first() ?? __('app.noti_hanoi_city');
                     $info = $this->resolveProjectEventInfo($p, true, $latestLogsByProject[$p->id] ?? null);
-                    $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
+                    $hasVr = $p->canShowVrtour();
                     $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
                     $detailUrl = $buildProjectDetailUrl($p);
                     $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
@@ -1541,7 +1541,7 @@ class HomeController extends Controller
                         'occupancy_rate' => $p->occupancy_rate ?? 0,
                         'boundary' => $p->boundary,
                         'progress' => $p->progress ? $p->progress->toMapSummary($locale) : null,
-                        'link_vrtour' => $p->link_vrtour,
+                        'link_vrtour' => $hasVr ? $p->link_vrtour : null,
                         'vr_url' => $vrUrl,
                         'detail_url' => $detailUrl,
                         'map_url' => $mapUrl,
@@ -1579,7 +1579,7 @@ class HomeController extends Controller
             $addedProjectIds[] = $p->id;
             $district = $p->districts->pluck('name')->first() ?? __('app.noti_hanoi_city');
             $info = $this->resolveProjectEventInfo($p, false, $latestLogsByProject[$p->id] ?? null);
-            $hasVr = (!empty($p->link_vrtour) && empty($p->hide_vrtour));
+            $hasVr = $p->canShowVrtour();
             $vrUrl = $hasVr ? ($p->link_vrtour ?: route('show_Vrtour', ['slug' => $p->slug])) : null;
             $detailUrl = $buildProjectDetailUrl($p);
             $mapUrl = ($p->lat && $p->lng) ? ($homeMapBaseUrl . '?lat=' . $p->lat . '&lng=' . $p->lng . '&zoom=16&skip_intro=1&project_id=' . $p->id) : null;
@@ -1614,7 +1614,7 @@ class HomeController extends Controller
                 'occupancy_rate' => $p->occupancy_rate ?? 0,
                 'boundary' => $p->boundary,
                 'progress' => $p->progress ? $p->progress->toMapSummary($locale) : null,
-                'link_vrtour' => $p->link_vrtour,
+                'link_vrtour' => $hasVr ? $p->link_vrtour : null,
                 'vr_url' => $vrUrl,
                 'detail_url' => $detailUrl,
                 'map_url' => $mapUrl,
@@ -1631,7 +1631,7 @@ class HomeController extends Controller
                 continue;
             }
             $attrs = array_keys(($log->properties ? $log->properties->toArray() : [])['attributes'] ?? []);
-            if (in_array('link_vrtour', $attrs, true) || in_array('vrtour_code', $attrs, true)) {
+            if (array_intersect(['link_vrtour', 'vrtour_code', 'hide_vrtour'], $attrs)) {
                 $vrChangedProjectIds[] = $pid;
             }
         }
@@ -1647,6 +1647,7 @@ class HomeController extends Controller
                 ->where('hide_vrtour', 0)
                 ->whereIn('id', $vrChangedProjectIds)
                 ->get()
+                ->filter(fn ($p) => $p->canShowVrtour())
                 ->sortByDesc(fn ($p) => optional($latestLogsByProject[$p->id] ?? null)->created_at)
                 ->take(2)
             : collect();
@@ -1795,6 +1796,11 @@ class HomeController extends Controller
                         if (in_array($key, $ignoredFields, true)) {
                             continue;
                         }
+
+                        if (($key === 'link_vrtour' && blank($value)) || ($key === 'hide_vrtour' && $value)) {
+                            continue;
+                        }
+
                         if (!is_array($old) || !array_key_exists($key, $old) || $old[$key] != $value) {
                             $hasMeaningfulChange = true;
                             break;
@@ -1855,7 +1861,7 @@ class HomeController extends Controller
             }
 
             // 2. Mới thêm hoặc cập nhật VR Tour 360°
-            if (in_array('link_vrtour', $attrs, true) || in_array('vrtour_code', $attrs, true)) {
+            if (array_intersect(['link_vrtour', 'vrtour_code', 'hide_vrtour'], $attrs) && $p->canShowVrtour()) {
                 return [
                     'badge' => $prefix . __('app.noti_badge_vr_new'),
                     'icon' => 'fa-vr-cardboard',
@@ -1911,7 +1917,7 @@ class HomeController extends Controller
             ];
         }
 
-        if (!empty($p->link_vrtour) && empty($p->hide_vrtour)) {
+        if ($p->canShowVrtour()) {
             return [
                 'badge' => __('app.noti_badge_vr_new'),
                 'icon' => 'fa-vr-cardboard',
